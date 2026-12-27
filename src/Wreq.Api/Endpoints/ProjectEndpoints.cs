@@ -1,4 +1,6 @@
+using Wreq.Core.Common;
 using Wreq.Core.Projects;
+using Wreq.Core.Workflows;
 
 namespace Wreq.Api.Endpoints;
 
@@ -56,5 +58,32 @@ internal static class ProjectEndpoints
         })
         .Produces<WorkflowDetailsResponse>()
         .ProducesProblem(StatusCodes.Status404NotFound);
+
+        // The item types of the pinned workflow version; ?kind=document lists only the document types.
+        group.MapGet("/{key}/item-types", async (string key, string? kind, IProjectService service, CancellationToken ct) =>
+        {
+            if (!TryParseKind(kind, out var filter))
+            {
+                return Error.Validation("itemTypes.invalidKind", "The query is not valid.", [new ValidationError("kind", "Use item or document.")])
+                    .ToProblem();
+            }
+
+            var result = await service.GetItemTypesAsync(key, filter, ct);
+            return result.IsSuccess ? TypedResults.Ok(result.Value!) : result.Error!.ToProblem();
+        })
+        .Produces<IReadOnlyList<ItemTypeDefinition>>()
+        .ProducesValidationProblem()
+        .ProducesProblem(StatusCodes.Status404NotFound);
+    }
+
+    private static bool TryParseKind(string? value, out ItemKind? kind)
+    {
+        kind = value switch
+        {
+            "item" => ItemKind.Item,
+            "document" => ItemKind.Document,
+            _ => null,
+        };
+        return value is null || kind is not null;
     }
 }

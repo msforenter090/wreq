@@ -62,6 +62,19 @@ public sealed partial class ProjectService(IProjectRepository projects, IWorkflo
         return WorkflowService.ToDetails(workflow);
     }
 
+    public async Task<Result<IReadOnlyList<ItemTypeDefinition>>> GetItemTypesAsync(string key, ItemKind? kind, CancellationToken ct = default)
+    {
+        var workflow = await GetWorkflowAsync(key, ct);
+        if (!workflow.IsSuccess)
+        {
+            return workflow.Error!;
+        }
+
+        IReadOnlyList<ItemTypeDefinition> types =
+            [.. workflow.Value!.Definition.ItemTypes.Where(t => kind is null || t.Kind == kind)];
+        return Result<IReadOnlyList<ItemTypeDefinition>>.Success(types);
+    }
+
     private static List<ValidationError> Validate(CreateProject request)
     {
         var errors = new List<ValidationError>();

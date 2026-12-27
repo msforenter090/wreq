@@ -10,14 +10,14 @@ internal static class TestData
 
     public static WorkflowDetails Details(int version = 1) => new(
         Summary(version),
-        "schemaVersion: 1\n",
+        "schemaVersion: 2\n",
         new WorkflowDefinition(
-            1,
+            2,
             "default",
-            [new ItemTypeDefinition("requirement", "REQ", [new FieldDefinition("kind", FieldType.Enum, true, ["functional"])])],
-            [],
-            ["draft"],
-            "draft"));
+            [
+                new ItemTypeDefinition("requirement", "REQ", ItemKind.Item, [new FieldDefinition("kind", FieldType.Enum, true, ["functional"])], ["draft"], "draft"),
+            ],
+            []));
 
     public static Uri Url(string path) => new(path, UriKind.Relative);
 }

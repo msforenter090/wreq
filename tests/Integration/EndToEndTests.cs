@@ -57,6 +57,50 @@ public sealed class EndToEndTests : IDisposable
     }
 
     [Fact]
+    public async Task Item_types_of_a_project_list_the_document_types_of_its_workflow()
+    {
+        Assert.Equal(HttpStatusCode.Created, (await UploadAsync(ExampleWorkflow())).StatusCode);
+        await _client.PostAsJsonAsync(
+            new Uri("/projects", UriKind.Relative), new { key = "WREQ", name = "wreq", workflow = new { name = "default" } });
+
+        using var all = JsonDocument.Parse(await _client.GetStringAsync(new Uri("/projects/WREQ/item-types", UriKind.Relative)));
+        using var documents = JsonDocument.Parse(
+            await _client.GetStringAsync(new Uri("/projects/WREQ/item-types?kind=document", UriKind.Relative)));
+
+        Assert.Equal(10, all.RootElement.GetArrayLength());
+        Assert.Equal(
+            ["testStrategy", "testPlan", "testReport", "visionAndScope", "designDocument", "environments"],
+            documents.RootElement.EnumerateArray().Select(t => t.GetProperty("name").GetString()));
+        Assert.All(documents.RootElement.EnumerateArray(), t => Assert.Equal("document", t.GetProperty("kind").GetString()));
+    }
+
+    [Fact]
+    public async Task Project_on_a_version_1_workflow_still_reads_its_item_types()
+    {
+        const string legacy = """
+            schemaVersion: 1
+            name: legacy
+            itemTypes:
+              requirement:
+                prefix: REQ
+                fields:
+                  title: { type: string, required: true }
+            statuses: [draft, approved]
+            initialStatus: draft
+            """;
+        Assert.Equal(HttpStatusCode.Created, (await UploadAsync(legacy)).StatusCode);
+        await _client.PostAsJsonAsync(
+            new Uri("/projects", UriKind.Relative), new { key = "OLD", name = "old", workflow = new { name = "legacy" } });
+
+        using var types = JsonDocument.Parse(await _client.GetStringAsync(new Uri("/projects/OLD/item-types", UriKind.Relative)));
+
+        var requirement = types.RootElement.EnumerateArray().Single();
+        Assert.Equal("item", requirement.GetProperty("kind").GetString());
+        Assert.Equal(["draft", "approved"], requirement.GetProperty("statuses").EnumerateArray().Select(x => x.GetString()));
+        Assert.Equal("draft", requirement.GetProperty("initialStatus").GetString());
+    }
+
+    [Fact]
     public async Task Validate_example_workflow_stores_nothing()
     {
         var response = await _client.PostAsync(
@@ -65,7 +109,7 @@ public sealed class EndToEndTests : IDisposable
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         Assert.True(body.RootElement.GetProperty("valid").GetBoolean());
-        Assert.Equal(2, body.RootElement.GetProperty("definition").GetProperty("itemTypes").GetArrayLength());
+        Assert.Equal(10, body.RootElement.GetProperty("definition").GetProperty("itemTypes").GetArrayLength());
         Assert.Equal("[]", await _client.GetStringAsync(new Uri("/workflows", UriKind.Relative)));
     }
 

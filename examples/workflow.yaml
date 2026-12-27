@@ -9,8 +9,8 @@
 #   with min <= max). values is only allowed on enum fields, min and max only on integer fields
 # - id, type, status, version, path, links, createdAtUtc, createdBy, updatedAtUtc and updatedBy are set by the
 #   system and cannot be field names
-# - kind: item (the default) or document. A document type also gets a system field  body  (markdown, required),
-#   which holds the whole document; it can declare more fields like any other type. body cannot be declared
+# - kind: item (the default) or document. A document is an item like any other; its content is in the fields it
+#   declares, and it needs at least one markdown field
 #
 # Every item also has a path, set per item (not here): a virtual location used only for search and filtering,
 # e.g. ~/requirements/functional. Items are not stored there. Rules:
@@ -57,12 +57,13 @@ itemTypes:
     statuses: [draft, ready, automated, obsolete]
     initialStatus: draft
 
-  # Documents: free-standing Markdown documents; the content is the system field body.
+  # Documents: free-standing Markdown documents; the content is in the field text.
   testStrategy:
     kind: document
     prefix: TS
     fields:
       title: { type: string, required: true }
+      text:  { type: markdown, required: true }
     statuses: [draft, in-review, approved, obsolete]
     initialStatus: draft
 
@@ -71,6 +72,7 @@ itemTypes:
     prefix: TP
     fields:
       title: { type: string, required: true }
+      text:  { type: markdown, required: true }
     statuses: [draft, in-review, approved, obsolete]
     initialStatus: draft
 
@@ -80,6 +82,7 @@ itemTypes:
     prefix: TR
     fields:
       title:       { type: string, required: true }
+      text:        { type: markdown, required: true }
       result:      { type: enum, values: [passed, failed, partial], required: true }
       environment: { type: string }   # where the tests ran, e.g. local, ci, staging
     statuses: [draft, final, obsolete]
@@ -91,6 +94,7 @@ itemTypes:
     prefix: VS
     fields:
       title: { type: string, required: true }
+      text:  { type: markdown, required: true }
     statuses: [draft, in-review, approved, obsolete]
     initialStatus: draft
 
@@ -100,6 +104,7 @@ itemTypes:
     prefix: DD
     fields:
       title: { type: string, required: true }
+      text:  { type: markdown, required: true }
     statuses: [draft, in-review, approved, obsolete]
     initialStatus: draft
 
@@ -112,6 +117,7 @@ itemTypes:
     prefix: ENV
     fields:
       title: { type: string, required: true }
+      text:  { type: markdown, required: true }
     statuses: [draft, in-review, approved, obsolete]
     initialStatus: draft
 

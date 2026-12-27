@@ -127,7 +127,7 @@ public class WorkflowServiceTests
     [Fact]
     public void Validate_invalid_file_returns_errors_without_touching_the_repository()
     {
-        var result = CreateService().Validate("schemaVersion: 2\nname: broken\n");
+        var result = CreateService().Validate("schemaVersion: 3\nname: broken\n");
 
         Assert.Equal(ErrorKind.Validation, result.Error!.Kind);
         Assert.Contains(result.Error.Details!, d => d.Path == "schemaVersion");
@@ -146,13 +146,13 @@ public class WorkflowServiceTests
     }
 
     [Fact]
-    public async Task Get_returns_the_parsed_definition()
+    public async Task Get_returns_the_parsed_definition_with_version_1_statuses_on_each_item_type()
     {
         _repository.GetAsync("default", 2, Arg.Any<CancellationToken>()).Returns(Stored(2));
 
         var result = await CreateService().GetAsync("default", 2);
 
-        Assert.Equal(["draft", "approved"], result.Value!.Definition.Statuses);
+        Assert.Equal(["draft", "approved"], result.Value!.Definition.ItemTypes.Single().Statuses);
         await _repository.Received(1).GetAsync("default", 2, Arg.Any<CancellationToken>());
     }
 

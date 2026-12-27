@@ -11,7 +11,8 @@ there is no frontend. See `README.md` for the user-facing description.
 - Dogfooding: wreq's own requirements (`examples/seed.yaml`) will live in a local wreq instance
 
 ## Scope today
-- Done: workflow files (parse, validate, versioned storage, validate-only endpoint) and projects pinned to a workflow version
+- Done: workflow files (parse, validate, versioned storage, validate-only endpoint), projects pinned to a workflow version,
+  and the item types of a project (`GET /projects/{key}/item-types`)
 - Next, in order: authentication and users, items with version history, links and suspect detection, baselines,
   review and approval, agent access (MCP)
 - Out of scope for now: status transitions and per-role permissions in workflow files, process rules, upgrading a
@@ -88,6 +89,11 @@ there is no frontend. See `README.md` for the user-facing description.
 - Services return `Result<T>` for expected failures (validation, not found, conflict) and throw only for bugs;
   endpoints turn errors into problem responses with `ErrorResults.ToProblem()`
 - Validation errors carry a path (e.g. `itemTypes.requirement.prefix`) so clients can point at the problem
+- Workflow schema version 2 is current (`examples/workflow.yaml` lists its rules): statuses per item type, `kind: item | document`,
+  a required string `title`, `integer` fields with `min`/`max`, reserved field names (`WorkflowParser.ReservedFieldNames`).
+  Schema version 1 (statuses for the whole workflow) is still parsed, because stored files never change: the parser maps it
+  onto the same model, so the rest of the code sees only per-type statuses. Never drop a schema version the database still holds
+- A document type is an item like any other: no system content field, its text is in the fields it declares (at least one markdown)
 - Every behaviour change comes with a test; if a test covers an acceptance criterion from `examples/seed.yaml`, cite it (e.g. `// AC-5`)
 - All timestamps are UTC (`DateTime` with `Utc` kind, named `...Utc`). Take the time from the injected `TimeProvider` with
   `clock.UtcNowMilliseconds()`, never `DateTime.UtcNow`: it cuts to whole milliseconds, the stored precision

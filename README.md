@@ -16,10 +16,13 @@ It is also built to be read by AI coding agents, so the requirements stay the re
 ## What it does
 
 Working now:
-- **Workflow files:** a YAML file per project defines its item types (requirement, acceptance criterion), their fields,
-  the link types between them and the statuses. Files are validated with errors that point at the problem, and are
-  versioned: a changed file becomes a new version, and existing versions never change
+- **Workflow files:** a YAML file per project defines its item types, each with its own fields (string, Markdown,
+  enum, integer) and statuses, and the link types between them. Item types are ordinary items (requirement,
+  acceptance criterion, behavioural test, decision) or Markdown documents (test plan, design document, environments).
+  Files are validated with errors that point at the problem, and are versioned: a changed file becomes a new version,
+  and existing versions never change. See `examples/workflow.yaml`
 - **Projects:** each project is pinned to one workflow version when it is created and keeps it
+- **Discovery:** list the item types of a project, or only its document types (`GET /projects/{key}/item-types?kind=document`)
 - **Validation:** check a workflow file without storing it (`POST /workflows/validate`)
 
 Planned:

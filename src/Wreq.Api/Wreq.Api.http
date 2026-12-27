@@ -31,3 +31,9 @@ GET {{host}}/projects
 
 ### The workflow the project is pinned to
 GET {{host}}/projects/WREQ/workflow
+
+### The item types of the project (all, then only the documents)
+GET {{host}}/projects/WREQ/item-types
+
+###
+GET {{host}}/projects/WREQ/item-types?kind=document

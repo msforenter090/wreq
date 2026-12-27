@@ -14,4 +14,7 @@ public interface IProjectService
 
     /// <summary>The workflow version the project is pinned to, parsed.</summary>
     Task<Result<WorkflowDetails>> GetWorkflowAsync(string key, CancellationToken ct = default);
+
+    /// <summary>The item types of the project's pinned workflow version, optionally only those of one kind.</summary>
+    Task<Result<IReadOnlyList<ItemTypeDefinition>>> GetItemTypesAsync(string key, ItemKind? kind, CancellationToken ct = default);
 }

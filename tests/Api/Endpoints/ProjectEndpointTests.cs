@@ -5,6 +5,7 @@ using NSubstitute;
 using Wreq.Api.Tests;
 using Wreq.Core.Common;
 using Wreq.Core.Projects;
+using Wreq.Core.Workflows;
 using static Wreq.Api.Tests.TestData;
 
 namespace Wreq.Api.Tests.Endpoints;
@@ -105,5 +106,57 @@ public sealed class ProjectEndpointTests : IDisposable
         await _api.Projects.Received(1).GetWorkflowAsync("WREQ", Arg.Any<CancellationToken>());
         Assert.Single(_api.Projects.ReceivedCalls());
         Assert.Empty(_api.Workflows.ReceivedCalls());
+    }
+
+    [Fact]
+    public async Task Get_item_types_calls_the_service_once_without_a_kind_filter()
+    {
+        _api.Projects.GetItemTypesAsync("WREQ", null, Arg.Any<CancellationToken>()).Returns(Details(1).Definition.ItemTypes.ToList());
+
+        var response = await _api.Client.GetAsync(Url("/projects/WREQ/item-types"));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var type = body.RootElement.EnumerateArray().Single();
+        Assert.Equal("requirement", type.GetProperty("name").GetString());
+        Assert.Equal("item", type.GetProperty("kind").GetString());
+        Assert.Equal("draft", type.GetProperty("initialStatus").GetString());
+        await _api.Projects.Received(1).GetItemTypesAsync("WREQ", null, Arg.Any<CancellationToken>());
+        Assert.Single(_api.Projects.ReceivedCalls());
+    }
+
+    [Theory]
+    [InlineData("document", ItemKind.Document)]
+    [InlineData("item", ItemKind.Item)]
+    public async Task Get_item_types_passes_the_kind_filter(string query, ItemKind expected)
+    {
+        _api.Projects.GetItemTypesAsync("WREQ", expected, Arg.Any<CancellationToken>()).Returns(new List<ItemTypeDefinition>());
+
+        var response = await _api.Client.GetAsync(Url($"/projects/WREQ/item-types?kind={query}"));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        await _api.Projects.Received(1).GetItemTypesAsync("WREQ", expected, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Get_item_types_with_unknown_kind_is_400_and_does_not_call_the_service()
+    {
+        var response = await _api.Client.GetAsync(Url("/projects/WREQ/item-types?kind=folder"));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        using var problem = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.True(problem.RootElement.GetProperty("errors").TryGetProperty("kind", out _));
+        Assert.Empty(_api.Projects.ReceivedCalls());
+    }
+
+    [Fact]
+    public async Task Get_item_types_of_unknown_project_is_404()
+    {
+        _api.Projects.GetItemTypesAsync("NOPE", null, Arg.Any<CancellationToken>())
+            .Returns(Error.NotFound("project.notFound", "Project 'NOPE' does not exist."));
+
+        var response = await _api.Client.GetAsync(Url("/projects/NOPE/item-types"));
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 }

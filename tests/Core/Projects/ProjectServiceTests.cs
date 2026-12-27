@@ -136,4 +136,69 @@ public class ProjectServiceTests
         Assert.Equal("A1", Assert.Single(result).Key);
         await _projects.Received(1).ListAsync(Arg.Any<CancellationToken>());
     }
+
+    private const string DocumentsYaml = """
+        schemaVersion: 2
+        name: docs
+        itemTypes:
+          requirement:
+            prefix: REQ
+            fields:
+              title: { type: string, required: true }
+            statuses: [draft, approved]
+            initialStatus: draft
+          testPlan:
+            kind: document
+            prefix: TP
+            fields:
+              title: { type: string, required: true }
+              text:  { type: markdown, required: true }
+            statuses: [draft, final]
+            initialStatus: draft
+        """;
+
+    private void PinToDocumentsWorkflow()
+    {
+        _projects.GetAsync("DOCS", Arg.Any<CancellationToken>())
+            .Returns(new StoredProject("DOCS", "docs", "docs", 3, FixedClock.Default.UtcDateTime));
+        _workflows.GetAsync("docs", 3, Arg.Any<CancellationToken>())
+            .Returns(new StoredWorkflow("docs", 3, DocumentsYaml, WorkflowHash.Compute(DocumentsYaml), FixedClock.Default.UtcDateTime));
+    }
+
+    [Fact]
+    public async Task Get_item_types_reads_the_project_and_its_pinned_workflow_once_each()
+    {
+        PinToDocumentsWorkflow();
+
+        var result = await CreateService().GetItemTypesAsync("DOCS", null);
+
+        Assert.Equal(["requirement", "testPlan"], result.Value!.Select(t => t.Name));
+        await _projects.Received(1).GetAsync("DOCS", Arg.Any<CancellationToken>());
+        await _workflows.Received(1).GetAsync("docs", 3, Arg.Any<CancellationToken>());
+        await _workflows.DidNotReceive().GetLatestAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+        Assert.Single(_workflows.ReceivedCalls());
+    }
+
+    [Theory]
+    [InlineData(ItemKind.Document, "testPlan")]
+    [InlineData(ItemKind.Item, "requirement")]
+    public async Task Get_item_types_filters_by_kind(ItemKind kind, string expected)
+    {
+        PinToDocumentsWorkflow();
+
+        var result = await CreateService().GetItemTypesAsync("DOCS", kind);
+
+        Assert.Equal(expected, Assert.Single(result.Value!).Name);
+    }
+
+    [Fact]
+    public async Task Get_item_types_of_unknown_project_does_not_query_workflows()
+    {
+        _projects.GetAsync("NOPE", Arg.Any<CancellationToken>()).Returns((StoredProject?)null);
+
+        var result = await CreateService().GetItemTypesAsync("NOPE", null);
+
+        Assert.Equal(ErrorKind.NotFound, result.Error!.Kind);
+        Assert.Empty(_workflows.ReceivedCalls());
+    }
 }
