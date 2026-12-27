@@ -23,11 +23,16 @@ Working now:
   and existing versions never change. See `examples/workflow.yaml`
 - **Projects:** each project is pinned to one workflow version when it is created and keeps it
 - **Discovery:** list the item types of a project, or only its document types (`GET /projects/{key}/item-types?kind=document`)
+- **Items:** create, read and update items; fields are checked against the project's workflow. Each item has a virtual
+  path for organising (`~/requirements/functional`). Search by type, kind, path and field values:
+  `GET /projects/{key}/items?REQ:field.kind=functional` (or `*:field.kind=...` across all types)
+- **Links:** connect two items with a link type from the workflow (`verifies`, `tests`, ...); the direction is checked,
+  duplicates are refused, and removed links are kept for history
 - **Validation:** check a workflow file without storing it (`POST /workflows/validate`)
 
 Planned:
-- Requirements and acceptance criteria with version history (every edit is a new version, nothing is overwritten)
-- Traceability links and suspect-link impact analysis: when an item changes, the items linked to it are flagged for review
+- Version history for items (today an edit overwrites the item) and status changes
+- Suspect-link impact analysis: when an item changes, the items linked to it are flagged for review
 - Baselines: a snapshot of all items at a point in time, with a change report between two baselines
 - Review and approval of a baseline by clients
 - Agent access through an MCP server

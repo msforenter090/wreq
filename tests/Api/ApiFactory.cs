@@ -2,6 +2,8 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using NSubstitute;
+using Wreq.Core.Items;
+using Wreq.Core.Links;
 using Wreq.Core.Projects;
 using Wreq.Core.Workflows;
 
@@ -25,6 +27,8 @@ public sealed class ApiFactory : IDisposable
             {
                 services.AddSingleton(Workflows);
                 services.AddSingleton(Projects);
+                services.AddSingleton(Items);
+                services.AddSingleton(Links);
             });
         });
         Client = _factory.CreateClient();
@@ -33,6 +37,10 @@ public sealed class ApiFactory : IDisposable
     public IWorkflowService Workflows { get; } = Substitute.For<IWorkflowService>();
 
     public IProjectService Projects { get; } = Substitute.For<IProjectService>();
+
+    public IItemService Items { get; } = Substitute.For<IItemService>();
+
+    public ILinkService Links { get; } = Substitute.For<ILinkService>();
 
     public HttpClient Client { get; }
 

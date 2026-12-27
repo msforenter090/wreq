@@ -1,0 +1,168 @@
+using NSubstitute;
+using Wreq.Core.Common;
+using Wreq.Core.Items;
+using Wreq.Core.Links;
+using Wreq.Core.Projects;
+using Wreq.Core.Tests.Items;
+using Wreq.Core.Workflows;
+
+namespace Wreq.Core.Tests.Links;
+
+/// <summary>LinkService with mocked data providers: what it asks them to do, and how often.</summary>
+public class LinkServiceTests
+{
+    private static readonly Guid Requirement = Guid.Parse("00000000-0000-4000-8000-000000000001");
+    private static readonly Guid Criterion = Guid.Parse("00000000-0000-4000-8000-000000000002");
+    private static readonly Guid LinkId = Guid.Parse("00000000-0000-4000-8000-0000000000aa");
+    private readonly ILinkRepository _links = Substitute.For<ILinkRepository>();
+    private readonly IItemRepository _items = Substitute.For<IItemRepository>();
+    private readonly IProjectRepository _projects = Substitute.For<IProjectRepository>();
+    private readonly IWorkflowRepository _workflows = Substitute.For<IWorkflowRepository>();
+    private readonly FixedClock _clock = new();
+
+    public LinkServiceTests()
+    {
+        TestProject.Setup(_projects, _workflows);
+        _items.GetAsync(TestProject.Key, Requirement, Arg.Any<CancellationToken>()).Returns(Item(Requirement, "requirement"));
+        _items.GetAsync(TestProject.Key, Criterion, Arg.Any<CancellationToken>()).Returns(Item(Criterion, "acceptanceCriterion"));
+        _links.TryAddAsync(Arg.Any<NewLink>(), Arg.Any<CancellationToken>()).Returns(true);
+    }
+
+    private LinkService CreateService() => new(_links, _items, _projects, _workflows, _clock);
+
+    private static StoredItem Item(Guid id, string type) => new(
+        id, TestProject.Key, type, ItemPath.Root, 1, "draft", new Dictionary<string, FieldValue>(),
+        FixedClock.Default.UtcDateTime, SystemUser.Name, FixedClock.Default.UtcDateTime, SystemUser.Name);
+
+    private static StoredLink Stored(string type = "verifies", int targetVersion = 1, int reviewed = 1) => new(
+        LinkId, TestProject.Key, type, new LinkEnd(Criterion, "acceptanceCriterion", 1), new LinkEnd(Requirement, "requirement", targetVersion),
+        reviewed, FixedClock.Default.UtcDateTime, SystemUser.Name);
+
+    [Fact]
+    public async Task Create_looks_up_both_items_once_and_adds_the_link_once()
+    {
+        var result = await CreateService().CreateAsync(TestProject.Key, new CreateLink("verifies", Criterion, Requirement));
+
+        var link = result.Value!;
+        Assert.Equal(("verifies", Criterion, Requirement, false), (link.Type, link.From.Id, link.To.Id, link.Suspect));
+        Assert.Equal(("acceptanceCriterion", "requirement"), (link.From.Type, link.To.Type));
+        await _items.Received(1).GetAsync(TestProject.Key, Criterion, Arg.Any<CancellationToken>());
+        await _items.Received(1).GetAsync(TestProject.Key, Requirement, Arg.Any<CancellationToken>());
+        await _links.Received(1).TryAddAsync(
+            new NewLink(link.Id, TestProject.Key, "verifies", Criterion, Requirement, 1, _clock.Now.UtcDateTime, SystemUser.Name),
+            Arg.Any<CancellationToken>());
+        Assert.Single(_links.ReceivedCalls());
+    }
+
+    [Fact]
+    public async Task Existing_link_is_a_conflict()
+    {
+        _links.TryAddAsync(Arg.Any<NewLink>(), Arg.Any<CancellationToken>()).Returns(false);
+
+        var result = await CreateService().CreateAsync(TestProject.Key, new CreateLink("verifies", Criterion, Requirement));
+
+        Assert.Equal(ErrorKind.Conflict, result.Error!.Kind);
+    }
+
+    [Fact]
+    public async Task Link_in_the_wrong_direction_is_rejected_at_both_ends_and_not_stored()
+    {
+        var result = await CreateService().CreateAsync(TestProject.Key, new CreateLink("verifies", Requirement, Criterion));
+
+        Assert.Equal(["from", "to"], result.Error!.Details!.Select(e => e.Path));
+        Assert.Empty(_links.ReceivedCalls());
+    }
+
+    [Fact]
+    public async Task Unknown_link_type_missing_end_and_unknown_item_are_reported()
+    {
+        var result = await CreateService().CreateAsync(TestProject.Key, new CreateLink("relatesTo", null, Guid.NewGuid()));
+
+        Assert.Equal(["type", "from", "to"], result.Error!.Details!.Select(e => e.Path));
+        Assert.Empty(_links.ReceivedCalls());
+    }
+
+    [Fact]
+    public async Task Item_cannot_link_to_itself()
+    {
+        var result = await CreateService().CreateAsync(TestProject.Key, new CreateLink("verifies", Criterion, Criterion));
+
+        Assert.Equal("to", Assert.Single(result.Error!.Details!).Path);
+        Assert.Empty(_items.ReceivedCalls());
+        Assert.Empty(_links.ReceivedCalls());
+    }
+
+    [Fact]
+    public async Task Create_in_unknown_project_queries_nothing_else()
+    {
+        _projects.GetAsync("NOPE", Arg.Any<CancellationToken>()).Returns((StoredProject?)null);
+
+        var result = await CreateService().CreateAsync("NOPE", new CreateLink("verifies", Criterion, Requirement));
+
+        Assert.Equal(ErrorKind.NotFound, result.Error!.Kind);
+        Assert.Empty(_workflows.ReceivedCalls());
+        Assert.Empty(_items.ReceivedCalls());
+        Assert.Empty(_links.ReceivedCalls());
+    }
+
+    [Fact]
+    public async Task List_passes_the_filters_once()
+    {
+        _links.ListAsync(TestProject.Key, Requirement, "verifies", Arg.Any<CancellationToken>()).Returns([Stored()]);
+
+        var result = await CreateService().ListAsync(TestProject.Key, Requirement, "verifies");
+
+        Assert.Equal(LinkId, Assert.Single(result.Value!).Id);
+        await _links.Received(1).ListAsync(TestProject.Key, Requirement, "verifies", Arg.Any<CancellationToken>());
+        Assert.Single(_links.ReceivedCalls());
+    }
+
+    [Fact]
+    public async Task List_with_unknown_link_type_does_not_query_links()
+    {
+        var result = await CreateService().ListAsync(TestProject.Key, null, "relatesTo");
+
+        Assert.Equal("type", Assert.Single(result.Error!.Details!).Path);
+        Assert.Empty(_links.ReceivedCalls());
+    }
+
+    [Theory]
+    [InlineData("verifies", 2, 1, true)]
+    [InlineData("verifies", 1, 1, false)]
+    [InlineData("plannedIn", 2, 1, false)]
+    public async Task Link_is_suspect_when_its_type_says_so_and_the_target_is_newer(string type, int targetVersion, int reviewed, bool suspect)
+    {
+        _links.GetAsync(TestProject.Key, LinkId, Arg.Any<CancellationToken>()).Returns(Stored(type, targetVersion, reviewed));
+
+        var result = await CreateService().GetAsync(TestProject.Key, LinkId);
+
+        Assert.Equal(suspect, result.Value!.Suspect);
+    }
+
+    [Fact]
+    public async Task Get_missing_link_is_not_found()
+    {
+        var result = await CreateService().GetAsync(TestProject.Key, LinkId);
+
+        Assert.Equal(ErrorKind.NotFound, result.Error!.Kind);
+    }
+
+    [Fact]
+    public async Task Remove_marks_the_link_removed_once_with_time_and_user()
+    {
+        _links.RemoveAsync(TestProject.Key, LinkId, Arg.Any<DateTime>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(true);
+
+        var result = await CreateService().RemoveAsync(TestProject.Key, LinkId);
+
+        Assert.True(result.IsSuccess);
+        await _links.Received(1).RemoveAsync(TestProject.Key, LinkId, _clock.Now.UtcDateTime, SystemUser.Name, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Remove_missing_link_is_not_found()
+    {
+        var result = await CreateService().RemoveAsync(TestProject.Key, LinkId);
+
+        Assert.Equal(ErrorKind.NotFound, result.Error!.Kind);
+    }
+}

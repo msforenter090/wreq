@@ -1,0 +1,97 @@
+namespace Wreq.Infrastructure.Persistence;
+
+/// <summary>An item's identity. <see cref="Id"/> is internal; <see cref="PublicId"/> is the only id that leaves the server.</summary>
+public sealed class ItemRecord
+{
+    public int Id { get; set; }
+
+    public Guid PublicId { get; set; }
+
+    public int ProjectId { get; set; }
+
+    public ProjectRecord Project { get; set; } = null!;
+
+    public required string Type { get; set; }
+
+    /// <summary>The virtual path, stored normalised without <c>~</c> (<c>/</c> for the root). Updated in place, not versioned.</summary>
+    public required string Path { get; set; }
+
+    /// <summary>Always 1 for now: there is no versioning yet, so updates overwrite version 1.</summary>
+    public int CurrentVersion { get; set; }
+
+    public DateTime CreatedAtUtc { get; set; }
+
+    public required string CreatedBy { get; set; }
+
+    public DateTime UpdatedAtUtc { get; set; }
+
+    public required string UpdatedBy { get; set; }
+
+    public List<ItemVersionRecord> Versions { get; set; } = [];
+}
+
+/// <summary>One version of an item. Key: (ItemId, Version).</summary>
+public sealed class ItemVersionRecord
+{
+    public int ItemId { get; set; }
+
+    public int Version { get; set; }
+
+    public required string Status { get; set; }
+
+    public DateTime CreatedAtUtc { get; set; }
+
+    public required string CreatedBy { get; set; }
+
+    public List<ItemFieldValueRecord> Fields { get; set; } = [];
+}
+
+/// <summary>
+/// One field value of one item version. Key: (ItemId, Version, Field). Exactly one value column is set (a CHECK
+/// constraint enforces it): TextValue for string and enum fields, IntegerValue for integer, MarkdownValue for markdown.
+/// </summary>
+public sealed class ItemFieldValueRecord
+{
+    public int ItemId { get; set; }
+
+    public int Version { get; set; }
+
+    public required string Field { get; set; }
+
+    public string? TextValue { get; set; }
+
+    public long? IntegerValue { get; set; }
+
+    public string? MarkdownValue { get; set; }
+}
+
+/// <summary>A link between two items of one project. Removed links are kept, with RemovedAtUtc set.</summary>
+public sealed class LinkRecord
+{
+    public int Id { get; set; }
+
+    public Guid PublicId { get; set; }
+
+    public int ProjectId { get; set; }
+
+    public required string Type { get; set; }
+
+    public int FromItemId { get; set; }
+
+    public ItemRecord FromItem { get; set; } = null!;
+
+    public int ToItemId { get; set; }
+
+    public ItemRecord ToItem { get; set; } = null!;
+
+    /// <summary>The target's version when the link was made or last reviewed; the link is suspect once the target is newer.</summary>
+    public int ReviewedToVersion { get; set; }
+
+    public DateTime CreatedAtUtc { get; set; }
+
+    public required string CreatedBy { get; set; }
+
+    public DateTime? RemovedAtUtc { get; set; }
+
+    public string? RemovedBy { get; set; }
+}

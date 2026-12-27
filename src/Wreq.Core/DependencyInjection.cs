@@ -1,4 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
+using Wreq.Core.Items;
+using Wreq.Core.Links;
 using Wreq.Core.Projects;
 using Wreq.Core.Workflows;
 
@@ -12,6 +14,8 @@ public static class DependencyInjection
         services.AddSingleton(TimeProvider.System);
         services.AddScoped<IWorkflowService, WorkflowService>();
         services.AddScoped<IProjectService, ProjectService>();
+        services.AddScoped<IItemService, ItemService>();
+        services.AddScoped<ILinkService, LinkService>();
         return services;
     }
 }

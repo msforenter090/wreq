@@ -100,6 +100,82 @@ public sealed class EndToEndTests : IDisposable
         Assert.Equal("draft", requirement.GetProperty("initialStatus").GetString());
     }
 
+    private async Task<string> CreateItemAsync(object body)
+    {
+        var response = await _client.PostAsJsonAsync(new Uri("/projects/WREQ/items", UriKind.Relative), body);
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        using var item = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        return item.RootElement.GetProperty("id").GetString()!;
+    }
+
+    private async Task<string[]> SearchAsync(string query)
+    {
+        using var found = JsonDocument.Parse(await _client.GetStringAsync(new Uri($"/projects/WREQ/items?{query}", UriKind.Relative)));
+        return [.. found.RootElement.EnumerateArray().Select(i => i.GetProperty("fields").GetProperty("title").GetString()!)];
+    }
+
+    [Fact]
+    public async Task Items_are_created_updated_and_found_by_type_path_and_field()
+    {
+        await UploadAsync(ExampleWorkflow());
+        await _client.PostAsJsonAsync(new Uri("/projects", UriKind.Relative), new { key = "WREQ", name = "wreq", workflow = new { name = "default" } });
+
+        var pin = await CreateItemAsync(new
+        {
+            type = "REQ", path = "~/requirements/functional",
+            fields = new { title = "Pin", kind = "functional", priority = "must", estimate = 3, text = "Pinned." },
+        });
+        await CreateItemAsync(new
+        {
+            type = "requirement", path = "~/requirements/constraints",
+            fields = new { title = "Local", kind = "constraint", text = "Runs locally." },
+        });
+        await CreateItemAsync(new { type = "TP", fields = new { title = "Plan", text = "# Test plan" } });
+
+        Assert.Equal(["Pin"], await SearchAsync("REQ:field.kind=functional"));
+        Assert.Equal(["Pin", "Local"], await SearchAsync("path=~/requirements"));
+        Assert.Equal(["Plan"], await SearchAsync("kind=document"));
+        Assert.Equal(["Pin"], await SearchAsync("*:field.estimate=3"));
+
+        var update = await _client.PutAsJsonAsync(
+            new Uri($"/projects/WREQ/items/{pin}", UriKind.Relative),
+            new { path = "~/requirements/core", fields = new { title = "Pin v2", kind = "constraint", text = "Changed." } });
+        Assert.Equal(HttpStatusCode.OK, update.StatusCode);
+
+        using var item = JsonDocument.Parse(await _client.GetStringAsync(new Uri($"/projects/WREQ/items/{pin}", UriKind.Relative)));
+        Assert.Equal("~/requirements/core", item.RootElement.GetProperty("path").GetString());
+        Assert.Equal("draft", item.RootElement.GetProperty("status").GetString());
+        Assert.False(item.RootElement.GetProperty("fields").TryGetProperty("estimate", out _));
+        Assert.Equal(["Pin v2", "Local"], await SearchAsync("REQ:field.kind=constraint"));
+    }
+
+    [Fact]
+    public async Task Links_connect_items_in_the_direction_the_workflow_allows()
+    {
+        await UploadAsync(ExampleWorkflow());
+        await _client.PostAsJsonAsync(new Uri("/projects", UriKind.Relative), new { key = "WREQ", name = "wreq", workflow = new { name = "default" } });
+        var requirement = await CreateItemAsync(new { type = "REQ", fields = new { title = "Pin", kind = "functional", text = "Pinned." } });
+        var criterion = await CreateItemAsync(new { type = "AC", fields = new { title = "Pinned", given = "g", when = "w", then = "t" } });
+        var links = new Uri("/projects/WREQ/links", UriKind.Relative);
+
+        var created = await _client.PostAsJsonAsync(links, new { type = "verifies", from = criterion, to = requirement });
+        var duplicate = await _client.PostAsJsonAsync(links, new { type = "verifies", from = criterion, to = requirement });
+        var reversed = await _client.PostAsJsonAsync(links, new { type = "verifies", from = requirement, to = criterion });
+
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, duplicate.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, reversed.StatusCode);
+
+        using var list = JsonDocument.Parse(await _client.GetStringAsync(new Uri($"/projects/WREQ/links?item={requirement}", UriKind.Relative)));
+        var link = list.RootElement.EnumerateArray().Single();
+        Assert.Equal(criterion, link.GetProperty("from").GetProperty("id").GetString());
+        Assert.False(link.GetProperty("suspect").GetBoolean());
+
+        var removed = await _client.DeleteAsync(created.Headers.Location);
+        Assert.Equal(HttpStatusCode.NoContent, removed.StatusCode);
+        Assert.Equal("[]", await _client.GetStringAsync(links));
+    }
+
     [Fact]
     public async Task Validate_example_workflow_stores_nothing()
     {

@@ -12,9 +12,12 @@ there is no frontend. See `README.md` for the user-facing description.
 
 ## Scope today
 - Done: workflow files (parse, validate, versioned storage, validate-only endpoint), projects pinned to a workflow version,
-  and the item types of a project (`GET /projects/{key}/item-types`)
-- Next, in order: authentication and users, items with version history, links and suspect detection, baselines,
-  review and approval, agent access (MCP)
+  the item types of a project (`GET /projects/{key}/item-types`), items (create, read, update, search) and links
+  (create, read, list, remove)
+- Items for now: no versioning (an update overwrites version 1), no status changes (an item keeps its type's initial status),
+  last write wins, no deleting. Links are suspect only once items are versioned, so `suspect` is always false for now
+- Next: item versioning and status changes, suspect review, deleting items, authentication and users, baselines,
+  review and approval, agent access (MCP). Plans in `docs/plans/`
 - Out of scope for now: status transitions and per-role permissions in workflow files, process rules, upgrading a
   project to a newer workflow version, frontend, public deployment,
   clients logging in themselves (clients are modelled as users with the reviewer role)
@@ -35,7 +38,7 @@ there is no frontend. See `README.md` for the user-facing description.
 - Local tools (`dotnet-ef`): run `dotnet tool restore` once after cloning
 
 ## Layout
-- `src/Wreq.Core`: domain logic with no database or HTTP code. Per feature folder (`Workflows/`, `Projects/`):
+- `src/Wreq.Core`: domain logic with no database or HTTP code. Per feature folder (`Workflows/`, `Projects/`, `Items/`, `Links/`):
   the service interface and implementation (`IWorkflowService`/`WorkflowService`), the data provider interface
   (`IWorkflowRepository`), and the models (`StoredWorkflow`, `WorkflowSummary`, ...). Also `Result<T>`, errors, workflow parsing
 - `src/Wreq.Infrastructure`: EF Core `WreqDbContext`, migrations, and the data providers (`EfWorkflowRepository`, `EfProjectRepository`).
@@ -83,7 +86,15 @@ there is no frontend. See `README.md` for the user-facing description.
 - `Database:MigrateOnStartup` (default `true`); the endpoint tests set it to `false` because they use no database
 
 ## Rules
-- The database is the source of truth. Item versions, workflow versions and approvals are append-only: never update or delete them
+- The database is the source of truth. Workflow versions and approvals are append-only: never update or delete them.
+  Exception, for now: items are not versioned yet, so an item update overwrites version 1 and its field values. Do not
+  "fix" this into new versions without being asked; versioning is a planned step
+- Only UUID `PublicId`s leave the server (items, links). Integer ids are internal; there are no readable item keys like REQ-42.
+  The item-type prefix (REQ, AC) is only used to pick a type in requests and searches (`type=REQ`, `REQ:field.kind=functional`)
+- Item field values are rows in `ItemFieldValues`, one per field, in the column for the field's type (TextValue for string and
+  enum, IntegerValue, MarkdownValue), never JSON, so they can be queried. A CHECK constraint keeps exactly one column set
+- Links are never deleted: removing one sets `RemovedAtUtc`, and only active links count for the unique (type, from, to) index
+- Until users exist, `CreatedBy` / `UpdatedBy` / `RemovedBy` are `SystemUser.Name`
 - A project is pinned to one workflow version at creation. Uploading a changed workflow file creates version N+1;
   uploading an unchanged file creates nothing
 - Services return `Result<T>` for expected failures (validation, not found, conflict) and throw only for bugs;

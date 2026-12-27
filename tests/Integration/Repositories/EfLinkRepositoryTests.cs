@@ -1,0 +1,92 @@
+using Wreq.Core.Common;
+using Wreq.Core.Items;
+using Wreq.Core.Links;
+using Wreq.Core.Projects;
+using Wreq.Core.Workflows;
+using Wreq.Infrastructure.Repositories;
+
+namespace Wreq.IntegrationTests.Repositories;
+
+public sealed class EfLinkRepositoryTests : IDisposable
+{
+    private static readonly DateTime Now = new(2026, 12, 27, 10, 0, 0, DateTimeKind.Utc);
+    private readonly TestDatabase _database = new();
+    private readonly Guid _requirement = Guid.NewGuid();
+    private readonly Guid _criterion = Guid.NewGuid();
+    private readonly Guid _other = Guid.NewGuid();
+
+    public EfLinkRepositoryTests()
+    {
+        new EfWorkflowRepository(_database.CreateContext()).TryAddAsync(new StoredWorkflow("default", 1, "v1", "h1", Now)).GetAwaiter().GetResult();
+        new EfProjectRepository(_database.CreateContext()).TryAddAsync(new StoredProject("WREQ", "wreq", "default", 1, Now)).GetAwaiter().GetResult();
+        var items = new EfItemRepository(_database.CreateContext());
+        foreach (var (id, type) in new[] { (_requirement, "requirement"), (_criterion, "acceptanceCriterion"), (_other, "acceptanceCriterion") })
+        {
+            items.AddAsync(new StoredItem(
+                id, "WREQ", type, ItemPath.Root, 1, "draft", new Dictionary<string, FieldValue> { ["title"] = FieldValue.Text("t") },
+                Now, SystemUser.Name, Now, SystemUser.Name)).GetAwaiter().GetResult();
+        }
+    }
+
+    public void Dispose() => _database.Dispose();
+
+    private EfLinkRepository Repository() => new(_database.CreateContext());
+
+    private NewLink Link(Guid? from = null, string type = "verifies", int minute = 0) =>
+        new(Guid.NewGuid(), "WREQ", type, from ?? _criterion, _requirement, 1, Now.AddMinutes(minute), SystemUser.Name);
+
+    [Fact]
+    public async Task Added_link_reads_back_with_both_ends()
+    {
+        var link = Link();
+
+        Assert.True(await Repository().TryAddAsync(link));
+
+        var stored = await Repository().GetAsync("WREQ", link.Id);
+        Assert.Equal(
+            new StoredLink(link.Id, "WREQ", "verifies", new LinkEnd(_criterion, "acceptanceCriterion", 1),
+                new LinkEnd(_requirement, "requirement", 1), 1, link.CreatedAtUtc, SystemUser.Name),
+            stored);
+        Assert.Null(await Repository().GetAsync("OTHER", link.Id));
+    }
+
+    [Fact]
+    public async Task Same_active_link_cannot_be_added_twice_but_can_after_removal()
+    {
+        await Repository().TryAddAsync(Link());
+
+        Assert.False(await Repository().TryAddAsync(Link()));
+        Assert.True(await Repository().TryAddAsync(Link(type: "tests")));
+
+        var first = (await Repository().ListAsync("WREQ", null, "verifies")).Single();
+        Assert.True(await Repository().RemoveAsync("WREQ", first.Id, Now.AddHours(1), SystemUser.Name));
+        Assert.True(await Repository().TryAddAsync(Link()));
+    }
+
+    [Fact]
+    public async Task Removed_link_is_kept_but_no_longer_returned()
+    {
+        var link = Link();
+        await Repository().TryAddAsync(link);
+
+        Assert.True(await Repository().RemoveAsync("WREQ", link.Id, Now.AddHours(1), SystemUser.Name));
+
+        Assert.Null(await Repository().GetAsync("WREQ", link.Id));
+        Assert.Empty(await Repository().ListAsync("WREQ", null, null));
+        Assert.False(await Repository().RemoveAsync("WREQ", link.Id, Now.AddHours(2), SystemUser.Name));
+        Assert.Equal(1L, _database.Scalar("SELECT COUNT(*) FROM Links WHERE RemovedAtUtc IS NOT NULL AND RemovedBy IS NOT NULL"));
+    }
+
+    [Fact]
+    public async Task List_filters_by_either_end_and_by_type_oldest_first()
+    {
+        var first = Link(minute: 0);
+        var second = Link(from: _other, minute: 1);
+        await Repository().TryAddAsync(second);
+        await Repository().TryAddAsync(first);
+
+        Assert.Equal([first.Id, second.Id], (await Repository().ListAsync("WREQ", _requirement, null)).Select(l => l.Id));
+        Assert.Equal([second.Id], (await Repository().ListAsync("WREQ", _other, null)).Select(l => l.Id));
+        Assert.Empty(await Repository().ListAsync("WREQ", null, "tests"));
+    }
+}

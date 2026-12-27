@@ -44,6 +44,8 @@ if (app.Environment.IsDevelopment())
 
 app.MapWorkflowEndpoints();
 app.MapProjectEndpoints();
+app.MapItemEndpoints();
+app.MapLinkEndpoints();
 
 app.Run();
 
