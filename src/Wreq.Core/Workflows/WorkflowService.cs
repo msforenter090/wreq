@@ -23,7 +23,7 @@ public sealed class WorkflowService(IWorkflowRepository workflows, TimeProvider 
             return new UploadedWorkflow(WorkflowSummary.From(latest), Created: false);
         }
 
-        var workflow = new StoredWorkflow(name, (latest?.Version ?? 0) + 1, yaml, hash, clock.GetUtcNow().UtcDateTime);
+        var workflow = new StoredWorkflow(name, (latest?.Version ?? 0) + 1, yaml, hash, clock.UtcNowMilliseconds());
         if (!await workflows.TryAddAsync(workflow, ct))
         {
             // Another upload took the same version number first.

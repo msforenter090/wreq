@@ -30,7 +30,7 @@ public sealed partial class ProjectService(IProjectRepository projects, IWorkflo
             return KeyTaken(request.Key);
         }
 
-        var project = new StoredProject(request.Key, request.Name.Trim(), workflow.Name, workflow.Version, clock.GetUtcNow().UtcDateTime);
+        var project = new StoredProject(request.Key, request.Name.Trim(), workflow.Name, workflow.Version, clock.UtcNowMilliseconds());
         if (!await projects.TryAddAsync(project, ct))
         {
             return KeyTaken(request.Key); // Created by someone else between the check and the insert.

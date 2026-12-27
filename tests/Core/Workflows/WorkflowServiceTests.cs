@@ -46,6 +46,17 @@ public class WorkflowServiceTests
     }
 
     [Fact]
+    public async Task Created_at_is_cut_to_the_stored_millisecond_precision()
+    {
+        var clock = new FixedClock(FixedClock.Default.AddTicks(1234));
+        _repository.TryAddAsync(Arg.Any<StoredWorkflow>(), Arg.Any<CancellationToken>()).Returns(true);
+
+        var result = await new WorkflowService(_repository, clock).UploadAsync(Yaml);
+
+        Assert.Equal(FixedClock.Default.UtcDateTime, result.Value!.Workflow.CreatedAtUtc);
+    }
+
+    [Fact]
     public async Task Changed_file_is_added_as_next_version()
     {
         _repository.GetLatestAsync("default", Arg.Any<CancellationToken>()).Returns(Stored(3, Yaml + "\n# old\n"));

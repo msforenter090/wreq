@@ -1,7 +1,22 @@
 # wreq
 
-Requirements management backend: requirements, acceptance criteria, traceability links, suspect-link impact
-analysis, baselines and client approval. Backend only for now; there is no frontend.
+Requirements management backend: a lightweight, self-hosted alternative to tools like Codebeamer. Backend only for now;
+there is no frontend. See `README.md` for the user-facing description.
+
+## Purpose
+- Keep functional and non-functional requirements and their acceptance criteria in a database, with full version history
+- Trace how items are linked, and flag everything downstream of a change for review (suspect links)
+- Freeze the requirements in baselines that clients review and approve, with change reports between baselines
+- Let AI coding agents read the requirements (later through an MCP server), so they stay the reference while code is written
+- Dogfooding: wreq's own requirements (`examples/seed.yaml`) will live in a local wreq instance
+
+## Scope today
+- Done: workflow files (parse, validate, versioned storage, validate-only endpoint) and projects pinned to a workflow version
+- Next, in order: authentication and users, items with version history, links and suspect detection, baselines,
+  review and approval, agent access (MCP)
+- Out of scope for now: status transitions and per-role permissions in workflow files, process rules, upgrading a
+  project to a newer workflow version, frontend, public deployment,
+  clients logging in themselves (clients are modelled as users with the reviewer role)
 
 ## Stack
 - .NET 11, ASP.NET Core Minimal APIs, EF Core with SQLite, YamlDotNet; tests use xUnit and NSubstitute
@@ -72,7 +87,12 @@ analysis, baselines and client approval. Backend only for now; there is no front
   endpoints turn errors into problem responses with `ErrorResults.ToProblem()`
 - Validation errors carry a path (e.g. `itemTypes.requirement.prefix`) so clients can point at the problem
 - Every behaviour change comes with a test; if a test covers an acceptance criterion from `examples/seed.yaml`, cite it (e.g. `// AC-5`)
-- All timestamps are UTC (`DateTime` with `Utc` kind, named `...Utc`); take the time from an injected `TimeProvider`, never `DateTime.UtcNow`
+- All timestamps are UTC (`DateTime` with `Utc` kind, named `...Utc`). Take the time from the injected `TimeProvider` with
+  `clock.UtcNowMilliseconds()`, never `DateTime.UtcNow`: it cuts to whole milliseconds, the stored precision
+- In the database every `DateTime` is an INTEGER of Unix milliseconds (`UnixMillisecondsConverter`, applied to all `DateTime`
+  properties in `WreqDbContext.ConfigureConventions`). To read one in SQL: `datetime(CreatedAtUtc / 1000, 'unixepoch')`
+- A migration that changes how existing data is stored must convert that data too (`migrationBuilder.Sql`), and gets a
+  test that migrates real old rows (see `tests/Integration/Repositories/TimestampStorageTests.cs`)
 - EF Core queries: filter and sort on the `...Record` entities before projecting into Core models; EF cannot translate a
   `Where` or `OrderBy` after a record constructor projection
 - Keep the build free of warnings (`TreatWarningsAsErrors` is on)

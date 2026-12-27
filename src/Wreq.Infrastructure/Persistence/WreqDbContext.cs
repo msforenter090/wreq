@@ -12,8 +12,8 @@ public sealed class WreqDbContext(DbContextOptions<WreqDbContext> options) : DbC
     {
         ArgumentNullException.ThrowIfNull(configurationBuilder);
 
-        // SQLite does not store whether a DateTime is UTC. All timestamps in wreq are UTC, so mark them as such when read.
-        configurationBuilder.Properties<DateTime>().HaveConversion<UtcDateTimeConverter>();
+        // All timestamps are UTC and stored as INTEGER Unix milliseconds (SQLite has no date type).
+        configurationBuilder.Properties<DateTime>().HaveConversion<UnixMillisecondsConverter>();
     }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
