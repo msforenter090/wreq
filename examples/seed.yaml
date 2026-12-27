@@ -1,0 +1,98 @@
+# Example project: requirements and acceptance criteria for wreq itself.
+# Item fields are defined by the pinned workflow (see workflow.yaml).
+project:
+  key: WREQ
+  name: wreq
+  workflow: { name: default, version: 1 }
+
+items:
+  - id: REQ-1
+    type: requirement
+    status: approved
+    title: Versioned item history
+    kind: functional
+    priority: must
+    text: Every edit to an item creates a new version. Earlier versions are never changed or deleted.
+    rationale: Baselines, diffs and suspect links all depend on old versions staying intact.
+
+  - id: REQ-2
+    type: requirement
+    status: approved
+    title: Suspect links on change
+    kind: functional
+    priority: must
+    text: When an item gets a new version, every link pointing to it whose link type has `suspectOnChange` is marked suspect.
+
+  - id: REQ-3
+    type: requirement
+    status: draft
+    title: Optimistic concurrency on edits
+    kind: functional
+    priority: must
+    text: An update must state the version it was based on. If a newer version exists, the update is rejected with 409 Conflict.
+
+  - id: REQ-4
+    type: requirement
+    status: draft
+    title: Item read latency
+    kind: non-functional
+    priority: should
+    text: Reading a single item responds within 200 ms at the 95th percentile for a project with 5,000 items.
+
+  - id: REQ-5
+    type: requirement
+    status: draft
+    title: Workflow pinned to project
+    kind: constraint
+    priority: must
+    text: A project is bound to one workflow version at creation and keeps it. Editing a workflow file creates a new workflow version.
+
+  - id: AC-1
+    type: acceptanceCriterion
+    status: approved
+    title: Old version kept after edit
+    given: A requirement at version 1
+    when: An author changes its text
+    then: The requirement is at version 2, and version 1 can still be read unchanged
+
+  - id: AC-2
+    type: acceptanceCriterion
+    status: approved
+    title: Link becomes suspect
+    given: An acceptance criterion verifies a requirement, and the link was reviewed at requirement version 1
+    when: The requirement is edited to version 2
+    then: The link is reported as suspect
+
+  - id: AC-3
+    type: acceptanceCriterion
+    status: draft
+    title: Marking a suspect link reviewed
+    given: A suspect link (reviewed at requirement version 1, current version 2)
+    when: An author marks it reviewed
+    then: The link is no longer suspect and records requirement version 2
+
+  - id: AC-4
+    type: acceptanceCriterion
+    status: draft
+    title: Stale update rejected
+    given: A requirement at version 3
+    when: An author submits an update based on version 2
+    then: The API responds 409 Conflict and the requirement stays at version 3
+
+  - id: AC-5
+    type: acceptanceCriterion
+    status: draft
+    title: Workflow edit does not affect existing project
+    given: A project pinned to workflow "default" version 1
+    when: The workflow file is uploaded again with changes
+    then: Workflow "default" version 2 exists, and the project is still pinned to version 1
+
+# REQ-4 has no acceptance criterion on purpose (coverage-report test case).
+links:
+  - { type: verifies,    from: AC-1, to: REQ-1 }
+  - { type: verifies,    from: AC-2, to: REQ-2 }
+  - { type: verifies,    from: AC-3, to: REQ-2 }
+  - { type: verifies,    from: AC-4, to: REQ-3 }
+  - { type: verifies,    from: AC-5, to: REQ-5 }
+  - { type: derivesFrom, from: REQ-2, to: REQ-1 }
+  - { type: derivesFrom, from: REQ-3, to: REQ-1 }

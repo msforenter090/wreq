@@ -1,0 +1,33 @@
+# Requests for a REST client (VS Code REST Client, JetBrains HTTP client).
+# Start the API first: dotnet run --project src/Wreq.Api
+@host = http://localhost:5080
+
+### Upload the example workflow (201 the first time, 200 when unchanged)
+POST {{host}}/workflows
+Content-Type: application/yaml
+
+< ../../examples/workflow.yaml
+
+### Check a workflow file without storing it (200 with the definition, or 400 with errors by path)
+POST {{host}}/workflows/validate
+Content-Type: application/yaml
+
+< ../../examples/workflow.yaml
+
+### List all workflow versions
+GET {{host}}/workflows
+
+### One workflow version, with its parsed definition
+GET {{host}}/workflows/default/1
+
+### Create the wreq project, pinned to the latest "default" workflow
+POST {{host}}/projects
+Content-Type: application/json
+
+{ "key": "WREQ", "name": "wreq", "workflow": { "name": "default" } }
+
+### List projects
+GET {{host}}/projects
+
+### The workflow the project is pinned to
+GET {{host}}/projects/WREQ/workflow

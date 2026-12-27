@@ -1,0 +1,29 @@
+# Workflow definition (slim, fixed model).
+# The server assigns versions: uploading a changed file creates version N+1.
+# A project is pinned to one workflow version and keeps it.
+schemaVersion: 1
+name: default
+
+itemTypes:
+  requirement:
+    prefix: REQ
+    fields:
+      title:     { type: string, required: true }
+      kind:      { type: enum, values: [functional, non-functional, constraint], required: true }
+      priority:  { type: enum, values: [must, should, could] }
+      text:      { type: markdown, required: true }
+      rationale: { type: markdown }
+  acceptanceCriterion:
+    prefix: AC
+    fields:
+      title: { type: string, required: true }
+      given: { type: markdown, required: true }
+      when:  { type: markdown, required: true }
+      then:  { type: markdown, required: true }
+
+linkTypes:
+  verifies:    { from: acceptanceCriterion, to: requirement, suspectOnChange: true }
+  derivesFrom: { from: requirement, to: requirement, suspectOnChange: true }
+
+statuses: [draft, in-review, approved, obsolete]
+initialStatus: draft

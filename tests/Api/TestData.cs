@@ -1,0 +1,23 @@
+using Wreq.Core.Workflows;
+
+namespace Wreq.Api.Tests;
+
+internal static class TestData
+{
+    public static readonly DateTime Now = new(2026, 12, 27, 10, 0, 0, DateTimeKind.Utc);
+
+    public static WorkflowSummary Summary(int version = 1) => new("default", version, "abc123", Now);
+
+    public static WorkflowDetails Details(int version = 1) => new(
+        Summary(version),
+        "schemaVersion: 1\n",
+        new WorkflowDefinition(
+            1,
+            "default",
+            [new ItemTypeDefinition("requirement", "REQ", [new FieldDefinition("kind", FieldType.Enum, true, ["functional"])])],
+            [],
+            ["draft"],
+            "draft"));
+
+    public static Uri Url(string path) => new(path, UriKind.Relative);
+}

@@ -1,0 +1,114 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text;
+using System.Text.Json;
+using Microsoft.AspNetCore.Mvc.Testing;
+
+namespace Wreq.IntegrationTests;
+
+/// <summary>End-to-end tests over HTTP with the real services and a real SQLite file (one per test).</summary>
+public sealed class EndToEndTests : IDisposable
+{
+    private readonly string _databasePath = Path.Combine(Path.GetTempPath(), $"wreq-test-{Guid.NewGuid():N}.db");
+    private readonly WebApplicationFactory<Program> _factory;
+    private readonly HttpClient _client;
+
+    public EndToEndTests()
+    {
+        _factory = new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
+            b.UseSetting("ConnectionStrings:Wreq", $"Data Source={_databasePath};Pooling=False"));
+        _client = _factory.CreateClient();
+    }
+
+    public void Dispose()
+    {
+        _client.Dispose();
+        _factory.Dispose();
+        File.Delete(_databasePath);
+    }
+
+    private static string ExampleWorkflow() =>
+        File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "examples", "workflow.yaml"));
+
+    private Task<HttpResponseMessage> UploadAsync(string yaml) =>
+        _client.PostAsync(new Uri("/workflows", UriKind.Relative), new StringContent(yaml, Encoding.UTF8, "application/yaml"));
+
+    [Fact]
+    public async Task Upload_example_workflow_then_create_project()
+    {
+        var upload = await UploadAsync(ExampleWorkflow());
+        Assert.Equal(HttpStatusCode.Created, upload.StatusCode);
+        Assert.Equal("/workflows/default/1", upload.Headers.Location?.ToString());
+
+        var again = await UploadAsync(ExampleWorkflow());
+        Assert.Equal(HttpStatusCode.OK, again.StatusCode);
+
+        var create = await _client.PostAsJsonAsync(
+            new Uri("/projects", UriKind.Relative),
+            new { key = "WREQ", name = "wreq", workflow = new { name = "default" } });
+        Assert.Equal(HttpStatusCode.Created, create.StatusCode);
+
+        using var workflow = JsonDocument.Parse(await _client.GetStringAsync(new Uri("/projects/WREQ/workflow", UriKind.Relative)));
+        var root = workflow.RootElement;
+        Assert.Equal(1, root.GetProperty("version").GetInt32());
+        var itemTypes = root.GetProperty("definition").GetProperty("itemTypes");
+        Assert.Equal("requirement", itemTypes[0].GetProperty("name").GetString());
+        Assert.Equal("enum", itemTypes[0].GetProperty("fields")[1].GetProperty("type").GetString());
+    }
+
+    [Fact]
+    public async Task Validate_example_workflow_stores_nothing()
+    {
+        var response = await _client.PostAsync(
+            new Uri("/workflows/validate", UriKind.Relative), new StringContent(ExampleWorkflow(), Encoding.UTF8, "application/yaml"));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.True(body.RootElement.GetProperty("valid").GetBoolean());
+        Assert.Equal(2, body.RootElement.GetProperty("definition").GetProperty("itemTypes").GetArrayLength());
+        Assert.Equal("[]", await _client.GetStringAsync(new Uri("/workflows", UriKind.Relative)));
+    }
+
+    [Fact]
+    public async Task Validate_broken_yaml_reports_the_location()
+    {
+        var response = await _client.PostAsync(
+            new Uri("/workflows/validate", UriKind.Relative), new StringContent("name: [unclosed\n", Encoding.UTF8, "application/yaml"));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        using var problem = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.StartsWith("(line ", problem.RootElement.GetProperty("errors").EnumerateObject().Single().Name, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Invalid_workflow_returns_validation_problem_with_paths()
+    {
+        var response = await UploadAsync("schemaVersion: 1\nname: broken\n");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        using var problem = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.Equal("workflow.invalid", problem.RootElement.GetProperty("code").GetString());
+        Assert.True(problem.RootElement.GetProperty("errors").TryGetProperty("itemTypes", out _));
+    }
+
+    [Fact]
+    public async Task Unknown_project_returns_404_problem()
+    {
+        var response = await _client.GetAsync(new Uri("/projects/NOPE", UriKind.Relative));
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+    }
+
+    [Fact]
+    public async Task Duplicate_project_key_returns_409()
+    {
+        await UploadAsync(ExampleWorkflow());
+        var body = new { key = "WREQ", name = "wreq", workflow = new { name = "default" } };
+        await _client.PostAsJsonAsync(new Uri("/projects", UriKind.Relative), body);
+
+        var response = await _client.PostAsJsonAsync(new Uri("/projects", UriKind.Relative), body);
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+    }
+}
