@@ -17,6 +17,8 @@ there is no frontend. See `README.md` for the user-facing description.
 - Out of scope for now: status transitions and per-role permissions in workflow files, process rules, upgrading a
   project to a newer workflow version, frontend, public deployment,
   clients logging in themselves (clients are modelled as users with the reviewer role)
+- Deferred, to be discussed before any design work: attachments on items, and file types other than Markdown
+  (docx, PDF, images)
 
 ## Stack
 - .NET 11, ASP.NET Core Minimal APIs, EF Core with SQLite, YamlDotNet; tests use xUnit and NSubstitute

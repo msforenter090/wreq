@@ -28,7 +28,7 @@ Planned:
 - Baselines: a snapshot of all items at a point in time, with a change report between two baselines
 - Review and approval of a baseline by clients
 - Agent access through an MCP server
-- Later: user-defined item types and workflows, a web frontend, ReqIF import and export, Jira sync
+- Later: attachments on items (docx, PDF and other files), a web frontend, ReqIF import and export, Jira sync
 
 ## Getting started
 

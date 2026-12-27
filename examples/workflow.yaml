@@ -1,7 +1,24 @@
-# Workflow definition (slim, fixed model).
+# Workflow definition: the item types a project uses, their fields and statuses, and how items can be linked.
 # The server assigns versions: uploading a changed file creates version N+1.
 # A project is pinned to one workflow version and keeps it.
-schemaVersion: 1
+#
+# Rules (schema version 2):
+# - every item type has its own statuses and initial status
+# - every item type needs a field  title: { type: string, required: true }
+# - field types: string, markdown, enum (with values), integer (whole numbers, 64-bit; optional min and max,
+#   with min <= max). values is only allowed on enum fields, min and max only on integer fields
+# - id, type, status, version, path, links, createdAtUtc, createdBy, updatedAtUtc and updatedBy are set by the
+#   system and cannot be field names
+# - kind: item (the default) or document. A document type also gets a system field  body  (markdown, required),
+#   which holds the whole document; it can declare more fields like any other type. body cannot be declared
+#
+# Every item also has a path, set per item (not here): a virtual location used only for search and filtering,
+# e.g. ~/requirements/functional. Items are not stored there. Rules:
+# - starts with ~/ (or is ~, the project root); segments use only A-Z a-z 0-9 . _ - and do not start with -
+# - case-sensitive; normalised like Unix (// -> /, no trailing /, . removed, .. goes up, never above ~)
+# - at most 255 characters per segment and 4096 in total
+# - changing an item's path does not create a new version or mark links suspect
+schemaVersion: 2
 name: default
 
 itemTypes:
@@ -11,8 +28,12 @@ itemTypes:
       title:     { type: string, required: true }
       kind:      { type: enum, values: [functional, non-functional, constraint], required: true }
       priority:  { type: enum, values: [must, should, could] }
+      estimate:  { type: integer, min: 0 }   # effort in story points
       text:      { type: markdown, required: true }
       rationale: { type: markdown }
+    statuses: [draft, in-review, approved, obsolete]
+    initialStatus: draft
+
   acceptanceCriterion:
     prefix: AC
     fields:
@@ -20,10 +41,93 @@ itemTypes:
       given: { type: markdown, required: true }
       when:  { type: markdown, required: true }
       then:  { type: markdown, required: true }
+    statuses: [draft, in-review, approved, obsolete]
+    initialStatus: draft
+
+  # Describes a test; whether it passes is recorded per run, not as a status.
+  behavioralTest:
+    prefix: BT
+    fields:
+      title:          { type: string, required: true }
+      purpose:        { type: markdown, required: true }
+      given:          { type: markdown }
+      when:           { type: markdown }
+      then:           { type: markdown }
+      implementation: { type: string }   # the test in the code, e.g. tests/Core/Projects/ProjectServiceTests.cs::Name
+    statuses: [draft, ready, automated, obsolete]
+    initialStatus: draft
+
+  # Documents: free-standing Markdown documents; the content is the system field body.
+  testStrategy:
+    kind: document
+    prefix: TS
+    fields:
+      title: { type: string, required: true }
+    statuses: [draft, in-review, approved, obsolete]
+    initialStatus: draft
+
+  testPlan:
+    kind: document
+    prefix: TP
+    fields:
+      title: { type: string, required: true }
+    statuses: [draft, in-review, approved, obsolete]
+    initialStatus: draft
+
+  # Results of one test run, written up as a document.
+  testReport:
+    kind: document
+    prefix: TR
+    fields:
+      title:       { type: string, required: true }
+      result:      { type: enum, values: [passed, failed, partial], required: true }
+      environment: { type: string }   # where the tests ran, e.g. local, ci, staging
+    statuses: [draft, final, obsolete]
+    initialStatus: draft
+
+  # What the product is for, for whom, and what is out of scope; usually one per project.
+  visionAndScope:
+    kind: document
+    prefix: VS
+    fields:
+      title: { type: string, required: true }
+    statuses: [draft, in-review, approved, obsolete]
+    initialStatus: draft
+
+  # Architecture or detailed design of a part of the system.
+  designDocument:
+    kind: document
+    prefix: DD
+    fields:
+      title: { type: string, required: true }
+    statuses: [draft, in-review, approved, obsolete]
+    initialStatus: draft
+
+  # The environments (dev, test, staging, production): how to access them, how to set them up
+  # (databases, filling them with data, where the binaries come from) and how to deploy to them.
+  # For passwords and keys, name the environment variable that holds them (e.g. WREQ_STAGING_SSH_KEY),
+  # never the value: document versions are never deleted.
+  environments:
+    kind: document
+    prefix: ENV
+    fields:
+      title: { type: string, required: true }
+    statuses: [draft, in-review, approved, obsolete]
+    initialStatus: draft
+
+  # Architecture decision record (ADR): one decision, why it was made and what follows from it.
+  decision:
+    prefix: ADR
+    fields:
+      title:        { type: string, required: true }
+      context:      { type: markdown, required: true }
+      decision:     { type: markdown, required: true }
+      consequences: { type: markdown }
+      alternatives: { type: markdown }
+    statuses: [proposed, accepted, rejected, deprecated, superseded]
+    initialStatus: proposed
 
 linkTypes:
   verifies:    { from: acceptanceCriterion, to: requirement, suspectOnChange: true }
+  tests:       { from: behavioralTest, to: acceptanceCriterion, suspectOnChange: true }
   derivesFrom: { from: requirement, to: requirement, suspectOnChange: true }
-
-statuses: [draft, in-review, approved, obsolete]
-initialStatus: draft
