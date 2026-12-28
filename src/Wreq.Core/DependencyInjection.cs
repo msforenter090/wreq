@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Wreq.Core.Items;
 using Wreq.Core.Links;
 using Wreq.Core.Projects;
+using Wreq.Core.Seeding;
 using Wreq.Core.Workflows;
 
 namespace Wreq.Core;
@@ -16,6 +17,7 @@ public static class DependencyInjection
         services.AddScoped<IProjectService, ProjectService>();
         services.AddScoped<IItemService, ItemService>();
         services.AddScoped<ILinkService, LinkService>();
+        services.AddScoped<ISeedService, SeedService>();
         return services;
     }
 }

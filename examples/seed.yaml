@@ -1,14 +1,22 @@
 # Example project: requirements and acceptance criteria for wreq itself.
-# Item fields are defined by the pinned workflow (see workflow.yaml).
+# Load it with (dotnet run works in src/Wreq.Api, where wreq.db is, so relative paths start there):
+#   dotnet run --project src/Wreq.Api -- seed-workflow ../../examples/workflow.yaml
+#   dotnet run --project src/Wreq.Api -- seed-data ../../examples/seed.yaml
+#
+# project.workflow: { name, version } of a workflow already stored; leave out version for the latest.
+# items: id is a name for the item inside this file only, so links can refer to it; it is not stored
+#   (the server gives every item a UUID). type is the item type's name or prefix; path is optional (default ~).
+#   Every other key is a field of the item type. Items start in their type's initial status, so no status here.
+# The seed fills a new project, or an existing one that is empty and pinned to the same workflow.
+# It runs in one transaction: if anything fails, nothing is stored.
 project:
   key: WREQ
   name: wreq
-  workflow: { name: default, version: 1 }
+  workflow: { name: default }
 
 items:
   - id: REQ-1
     type: requirement
-    status: approved
     title: Versioned item history
     kind: functional
     priority: must
@@ -17,7 +25,6 @@ items:
 
   - id: REQ-2
     type: requirement
-    status: approved
     title: Suspect links on change
     kind: functional
     priority: must
@@ -25,7 +32,6 @@ items:
 
   - id: REQ-3
     type: requirement
-    status: draft
     title: Optimistic concurrency on edits
     kind: functional
     priority: must
@@ -33,7 +39,6 @@ items:
 
   - id: REQ-4
     type: requirement
-    status: draft
     title: Item read latency
     kind: non-functional
     priority: should
@@ -41,7 +46,6 @@ items:
 
   - id: REQ-5
     type: requirement
-    status: draft
     title: Workflow pinned to project
     kind: constraint
     priority: must
@@ -49,7 +53,6 @@ items:
 
   - id: AC-1
     type: acceptanceCriterion
-    status: approved
     title: Old version kept after edit
     given: A requirement at version 1
     when: An author changes its text
@@ -57,7 +60,6 @@ items:
 
   - id: AC-2
     type: acceptanceCriterion
-    status: approved
     title: Link becomes suspect
     given: An acceptance criterion verifies a requirement, and the link was reviewed at requirement version 1
     when: The requirement is edited to version 2
@@ -65,7 +67,6 @@ items:
 
   - id: AC-3
     type: acceptanceCriterion
-    status: draft
     title: Marking a suspect link reviewed
     given: A suspect link (reviewed at requirement version 1, current version 2)
     when: An author marks it reviewed
@@ -73,7 +74,6 @@ items:
 
   - id: AC-4
     type: acceptanceCriterion
-    status: draft
     title: Stale update rejected
     given: A requirement at version 3
     when: An author submits an update based on version 2
@@ -81,7 +81,6 @@ items:
 
   - id: AC-5
     type: acceptanceCriterion
-    status: draft
     title: Workflow edit does not affect existing project
     given: A project pinned to workflow "default" version 1
     when: The workflow file is uploaded again with changes

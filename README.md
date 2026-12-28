@@ -29,6 +29,9 @@ Working now:
 - **Links:** connect two items with a link type from the workflow (`verifies`, `tests`, ...); the direction is checked,
   duplicates are refused, and removed links are kept for history
 - **Validation:** check a workflow file without storing it (`POST /workflows/validate`)
+- **Seeding:** upload a workflow file and fill a database from a seed file (a project, its items and the links between
+  them): `dotnet run --project src/Wreq.Api -- seed-workflow ../../examples/workflow.yaml`, then
+  `dotnet run --project src/Wreq.Api -- seed-data ../../examples/seed.yaml`; a failing seed stores nothing
 
 Planned:
 - Version history for items (today an edit overwrites the item) and status changes
@@ -53,21 +56,25 @@ dotnet run --project src/Wreq.Api
 The API runs at http://localhost:5080 and opens Swagger UI at http://localhost:5080/swagger (Development only).
 Data is stored in a SQLite file, `wreq.db`; set `ConnectionStrings__Wreq` to use another location.
 
-Try it with the example workflow:
+Load the example workflow and wreq's own requirements (project `WREQ`). Run these from the repository root; the `../../`
+is needed because `dotnet run` works in `src/Wreq.Api`, where `wreq.db` is:
 
 ```sh
-curl -X POST http://localhost:5080/workflows -H 'Content-Type: application/yaml' --data-binary @examples/workflow.yaml
-curl -X POST http://localhost:5080/projects -H 'Content-Type: application/json' \
-  -d '{"key":"WREQ","name":"wreq","workflow":{"name":"default"}}'
+dotnet run --project src/Wreq.Api -- seed-workflow ../../examples/workflow.yaml
+dotnet run --project src/Wreq.Api -- seed-data ../../examples/seed.yaml
 ```
 
-More sample requests are in `src/Wreq.Api/Wreq.Api.http`.
+Both commands exit when done, without starting the API. `seed-workflow` can be repeated: an identical file creates no new
+version. `seed-data` needs the workflow to be stored first, and refuses a project that already has items. The seed file
+format is described at the top of `examples/seed.yaml`.
+
+The same can be done over HTTP; sample requests are in `src/Wreq.Api/Wreq.Api.http`.
 
 ## Project layout
 
 - `src/Wreq.Core`: domain logic and services, with no database or HTTP code
 - `src/Wreq.Infrastructure`: EF Core and SQLite data access
-- `src/Wreq.Api`: ASP.NET Core Minimal API endpoints
+- `src/Wreq.Api`: ASP.NET Core Minimal API endpoints and the seed commands
 - `tests/Core`, `tests/Api`, `tests/Integration`: unit, endpoint and integration tests
 - `examples/`: the default workflow file and wreq's own requirements as sample data
 

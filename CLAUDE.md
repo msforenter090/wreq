@@ -8,12 +8,12 @@ there is no frontend. See `README.md` for the user-facing description.
 - Trace how items are linked, and flag everything downstream of a change for review (suspect links)
 - Freeze the requirements in baselines that clients review and approve, with change reports between baselines
 - Let AI coding agents read the requirements (later through an MCP server), so they stay the reference while code is written
-- Dogfooding: wreq's own requirements (`examples/seed.yaml`) will live in a local wreq instance
+- Dogfooding: wreq's own requirements (`examples/seed.yaml`) live in a local wreq instance, loaded with the seed commands
 
 ## Scope today
 - Done: workflow files (parse, validate, versioned storage, validate-only endpoint), projects pinned to a workflow version,
   the item types of a project (`GET /projects/{key}/item-types`), items (create, read, update, search) and links
-  (create, read, list, remove)
+  (create, read, list, remove), and the seed commands (`seed-workflow`, `seed-data`) that fill a database from files
 - Items for now: no versioning (an update overwrites version 1), no status changes (an item keeps its type's initial status),
   last write wins, no deleting. Links are suspect only once items are versioned, so `suspect` is always false for now
 - Next: item versioning and status changes, suspect review, deleting items, authentication and users, baselines,
@@ -38,13 +38,14 @@ there is no frontend. See `README.md` for the user-facing description.
 - Local tools (`dotnet-ef`): run `dotnet tool restore` once after cloning
 
 ## Layout
-- `src/Wreq.Core`: domain logic with no database or HTTP code. Per feature folder (`Workflows/`, `Projects/`, `Items/`, `Links/`):
+- `src/Wreq.Core`: domain logic with no database or HTTP code. Per feature folder (`Workflows/`, `Projects/`, `Items/`, `Links/`, `Seeding/`):
   the service interface and implementation (`IWorkflowService`/`WorkflowService`), the data provider interface
   (`IWorkflowRepository`), and the models (`StoredWorkflow`, `WorkflowSummary`, ...). Also `Result<T>`, errors, workflow parsing
 - `src/Wreq.Infrastructure`: EF Core `WreqDbContext`, migrations, and the data providers (`EfWorkflowRepository`, `EfProjectRepository`).
   Data providers are `internal`; `Wreq.IntegrationTests` sees them through `InternalsVisibleTo`
-- `src/Wreq.Api`: Minimal API endpoints in `Endpoints/`, which depend only on the service interfaces; `Wreq.Api.http` has sample requests
-- `examples/`: `workflow.yaml` (the default workflow) and `seed.yaml` (wreq's own requirements); tests load `workflow.yaml`
+- `src/Wreq.Api`: Minimal API endpoints in `Endpoints/`, which depend only on the service interfaces; `Wreq.Api.http` has sample requests.
+  `Commands/SeedCommands.cs` has the `seed-workflow` and `seed-data` commands
+- `examples/`: `workflow.yaml` (the default workflow) and `seed.yaml` (wreq's own requirements); tests load both
 
 ## Dependency injection
 - `AddWreqCore()` registers the services, `AddWreqInfrastructure(connectionString)` the DbContext and data providers
@@ -64,6 +65,13 @@ there is no frontend. See `README.md` for the user-facing description.
 - Build: `dotnet build`
 - Test: `dotnet test` (one project: `dotnet test tests/Core`; one test: `dotnet test --filter "FullyQualifiedName~Upload"`)
 - Run the API: `dotnet run --project src/Wreq.Api` (http://localhost:5080, OpenAPI at `/openapi/v1.json` in Development)
+- Seed the database (`dotnet run` works in `src/Wreq.Api`, so relative paths start there); both commands exit without
+  starting the web server:
+  - `dotnet run --project src/Wreq.Api -- seed-workflow ../../examples/workflow.yaml` uploads a workflow file, like
+    `POST /workflows` (an identical file creates no new version)
+  - `dotnet run --project src/Wreq.Api -- seed-data ../../examples/seed.yaml` creates a project on a stored workflow,
+    with its items and links, through the Core services in one transaction. Fills a new project, or an existing empty
+    one on the same workflow. Format: header of `examples/seed.yaml`
 - New migration: `dotnet ef migrations add <Name> --project src/Wreq.Infrastructure --output-dir Persistence/Migrations`
   (the API applies migrations on startup)
 - Add a project to the solution with `dotnet sln add --include-references false <path>`; without the flag the .NET 11 CLI
