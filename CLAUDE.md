@@ -1,7 +1,7 @@
 # wreq
 
-Requirements management backend: a lightweight, self-hosted alternative to tools like Codebeamer. Backend only for now;
-there is no frontend. See `README.md` for the user-facing description.
+Requirements management: a lightweight, self-hosted alternative to tools like Codebeamer. An API, and a web UI on top of it
+that is read-only for now. See `README.md` for the user-facing description.
 
 ## Purpose
 - Keep functional and non-functional requirements and their acceptance criteria in a database, with full version history
@@ -15,17 +15,20 @@ there is no frontend. See `README.md` for the user-facing description.
   the item types of a project (`GET /projects/{key}/item-types`), items (create, read, update, search,
   versions, status changes) and links
   (create, read, list, remove), and the seed commands (`seed-workflow`, `seed-data`) that fill a database from files
+- Done in the web UI: project list, map and item list of a project with search and a details panel. Next there: creating and
+  editing items, then reviewing suspect links and version history
 - Items for now: any status can follow any other, status changes are not kept as history, no deleting.
 - Next: deleting items, authentication and users, baselines,
   review and approval, agent access (MCP). Plans in `docs/plans/`
 - Out of scope for now: status transitions and per-role permissions in workflow files, process rules, upgrading a
-  project to a newer workflow version, frontend, public deployment,
+  project to a newer workflow version, public deployment,
   clients logging in themselves (clients are modelled as users with the reviewer role)
 - Deferred, to be discussed before any design work: attachments on items, and file types other than Markdown
   (docx, PDF, images)
 
 ## Stack
-- .NET 11, ASP.NET Core Minimal APIs, EF Core with SQLite, YamlDotNet; tests use xUnit and NSubstitute
+- .NET 11, ASP.NET Core Minimal APIs, EF Core with SQLite, YamlDotNet; the web UI is Blazor (interactive server) with
+  Markdig; tests use xUnit and NSubstitute, and bUnit for Blazor components
 - Settings shared by all projects live in `Directory.Build.props` (nullable, warnings as errors, analyzers)
 
 ## Prerequisites
@@ -45,6 +48,9 @@ there is no frontend. See `README.md` for the user-facing description.
   Data providers are `internal`; `Wreq.IntegrationTests` sees them through `InternalsVisibleTo`
 - `src/Wreq.Api`: Minimal API endpoints in `Endpoints/`, which depend only on the service interfaces; `Wreq.Api.http` has sample requests.
   `Commands/SeedCommands.cs` has the `seed-workflow` and `seed-data` commands
+- `src/Wreq.Web`: the web UI, a separate program that only calls the API and references none of the other projects.
+  `Api/` has the client (`IWreqApi`) and its own models of the responses, `ProjectData` the lookups the pages share,
+  `Map/MapLayout.cs` the positions of the map (plain C#, no Blazor), `Components/` the pages
 - `examples/`: `workflow.yaml` (the default workflow) and `seed.yaml` (wreq's own requirements); tests load both
 
 ## Dependency injection
@@ -58,6 +64,8 @@ there is no frontend. See `README.md` for the user-facing description.
   no database; check that a request calls the right service method with the right arguments, and that results map to the right status
 - `tests/Integration` (project `Wreq.IntegrationTests`): real SQLite with the real migrations. Data provider tests in `Repositories/` (in-memory SQLite) and
   end-to-end HTTP tests (a temporary database file per test)
+- `tests/Web` (project `Wreq.Web.Tests`): map layout, API client and Markdown unit tests, and page tests (bUnit) with `IWreqApi`
+  mocked. Page tests render `Routes`, so that navigation goes through the router as in the browser
 - A new service method gets mocked unit tests; a new endpoint gets mapping tests; a new data provider method gets integration tests
 - Test files mirror the feature folders of the code they test (e.g. `tests/Core/Workflows/` for `src/Wreq.Core/Workflows/`)
 
@@ -65,6 +73,7 @@ there is no frontend. See `README.md` for the user-facing description.
 - Build: `dotnet build`
 - Test: `dotnet test` (one project: `dotnet test tests/Core`; one test: `dotnet test --filter "FullyQualifiedName~Upload"`)
 - Run the API: `dotnet run --project src/Wreq.Api` (http://localhost:5080, OpenAPI at `/openapi/v1.json` in Development)
+- Run the web UI: `dotnet run --project src/Wreq.Web` (http://localhost:5090); the API must be running too
 - Seed the database (`dotnet run` works in `src/Wreq.Api`, so relative paths start there); both commands exit without
   starting the web server:
   - `dotnet run --project src/Wreq.Api -- seed-workflow ../../examples/workflow.yaml` uploads a workflow file, like
@@ -92,8 +101,14 @@ there is no frontend. See `README.md` for the user-facing description.
 - `ConnectionStrings:Wreq` (default `Data Source=wreq.db` in `appsettings.json`). The path is relative to the folder the API is
   started from; override with the environment variable `ConnectionStrings__Wreq`
 - `Database:MigrateOnStartup` (default `true`); the endpoint tests set it to `false` because they use no database
+- Web UI: `WreqApi:BaseUrl` (default `http://localhost:5080`), environment variable `WreqApi__BaseUrl`. `AllowedHosts` accepts only
+  localhost, because there is no login yet
 
 ## Rules
+- The web UI shows item text through `MarkdownRenderer` only: it drops raw HTML, images and unsafe links
+- The web UI takes item types, fields and links from the project's workflow; never hard-code names like `requirement` in it
+- In the web UI the address holds the view, selected item, path, type and search. Blazor redraws a page only when a parameter changes,
+  so read these as page parameters, not from `NavigationManager.Uri`
 - The database is the source of truth. Workflow versions and approvals are append-only: never update or delete them.
 - Item versions: changed fields create version N+1 in the type's initial status. Only while the current version is in the
   initial status is it overwritten instead. Path and status changes never create a version. Older versions are never changed
