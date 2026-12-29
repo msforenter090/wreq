@@ -14,6 +14,7 @@ public interface ILinkRepository
     Task<IReadOnlyList<StoredLink>> ListAsync(string projectKey, Guid? item, string? type, CancellationToken ct = default);
 
     /// <summary>Marks the link removed; it is kept for history.</summary>
-    /// <returns>False when there is no such active link.</returns>
-    Task<bool> RemoveAsync(string projectKey, Guid id, DateTime removedAtUtc, string removedBy, CancellationToken ct = default);
+    /// <param name="keepOne">Refuse to remove the last active link of its type from its item.</param>
+    Task<LinkRemoval> RemoveAsync(
+        string projectKey, Guid id, bool keepOne, DateTime removedAtUtc, string removedBy, CancellationToken ct = default);
 }

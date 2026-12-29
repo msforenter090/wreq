@@ -85,10 +85,29 @@ public sealed class LinkService(
         return Result<IReadOnlyList<Link>>.Success(result);
     }
 
-    public async Task<Result<bool>> RemoveAsync(string projectKey, Guid id, CancellationToken ct = default) =>
-        await links.RemoveAsync(projectKey, id, clock.UtcNowMilliseconds(), SystemUser.Name, ct)
-            ? true
-            : LinkNotFound(projectKey, id);
+    public async Task<Result<bool>> RemoveAsync(string projectKey, Guid id, CancellationToken ct = default)
+    {
+        var pinned = await PinnedWorkflow.LoadAsync(projects, workflows, projectKey, ct);
+        if (!pinned.IsSuccess)
+        {
+            return pinned.Error!;
+        }
+
+        var link = await links.GetAsync(projectKey, id, ct);
+        if (link is null)
+        {
+            return LinkNotFound(projectKey, id);
+        }
+
+        var linkType = pinned.Value!.Workflow.FindLinkType(link.Type);
+        return await links.RemoveAsync(projectKey, id, linkType?.Required ?? false, clock.UtcNowMilliseconds(), SystemUser.Name, ct) switch
+        {
+            LinkRemoval.Removed => true,
+            LinkRemoval.LastOne => Error.Conflict("link.required",
+                $"Every {link.From.Type} needs a '{link.Type}' link, and this is the last one of item {link.From.Id}. Add another one first."),
+            _ => LinkNotFound(projectKey, id),
+        };
+    }
 
     // Looks up one end of a new link and checks its type matches the link type's end.
     private async Task<StoredItem?> FindEndAsync(

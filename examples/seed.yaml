@@ -245,6 +245,24 @@ items:
     priority: must
     text: A link can be removed. It is no longer shown, but its record is kept with when and by whom it was removed.
 
+  - id: REQ-36
+    type: requirement
+    path: ~/implemented/links
+    title: Create an item together with its links
+    kind: functional
+    priority: must
+    text: The links from a new item to existing items can be given when the item is created. The item and its links are stored together or not at all.
+    rationale: Linking in a second step is easily forgotten.
+
+  - id: REQ-37
+    type: requirement
+    path: ~/implemented/links
+    title: Links the workflow requires
+    kind: functional
+    priority: must
+    text: A workflow can mark a link type as required. An item of the type it starts at cannot be created without such a link, and its last one cannot be removed.
+    rationale: The workflow, not the author, makes sure that every acceptance criterion verifies a requirement.
+
   # ---------------------------------------------------------------- Requirements: seeding
   - id: REQ-28
     type: requirement
@@ -656,6 +674,38 @@ items:
     when: An author creates a link of the same type between the same items
     then: The API responds 201 Created with a new link
 
+  - id: AC-52
+    type: acceptanceCriterion
+    path: ~/implemented/links
+    title: Item created with its links
+    given: Two requirements
+    when: An author creates an acceptance criterion that verifies both
+    then: The criterion and both links are stored
+
+  - id: AC-53
+    type: acceptanceCriterion
+    path: ~/implemented/links
+    title: Item without a required link rejected
+    given: A workflow that requires acceptance criteria to verify a requirement
+    when: An author creates an acceptance criterion without a link
+    then: The API responds 400 with an error at the link type, and the criterion is not stored
+
+  - id: AC-54
+    type: acceptanceCriterion
+    path: ~/implemented/links
+    title: Last required link cannot be removed
+    given: An acceptance criterion that verifies one requirement, in a workflow that requires that link
+    when: An author removes the link
+    then: The API responds 409 Conflict and the link stays
+
+  - id: AC-55
+    type: acceptanceCriterion
+    path: ~/implemented/links
+    title: Circle of required links rejected
+    given: A workflow file whose required links lead from an item type back to itself
+    when: An author uploads it
+    then: The API responds 400 with an error at each link type of the circle
+
   # ---------------------------------------------------------------- Acceptance criteria: seeding
   - id: AC-38
     type: acceptanceCriterion
@@ -791,6 +841,10 @@ links:
   - { type: verifies, from: AC-49, to: REQ-35 }
   - { type: verifies, from: AC-50, to: REQ-3 }
   - { type: verifies, from: AC-51, to: REQ-3 }
+  - { type: verifies, from: AC-52, to: REQ-36 }
+  - { type: verifies, from: AC-53, to: REQ-37 }
+  - { type: verifies, from: AC-54, to: REQ-37 }
+  - { type: verifies, from: AC-55, to: REQ-37 }
   - { type: derivesFrom, from: REQ-2, to: REQ-1 }
   - { type: derivesFrom, from: REQ-3, to: REQ-1 }
   - { type: derivesFrom, from: REQ-7, to: REQ-6 }
@@ -810,3 +864,5 @@ links:
   - { type: derivesFrom, from: REQ-28, to: REQ-8 }
   - { type: derivesFrom, from: REQ-34, to: REQ-18 }
   - { type: derivesFrom, from: REQ-35, to: REQ-1 }
+  - { type: derivesFrom, from: REQ-36, to: REQ-24 }
+  - { type: derivesFrom, from: REQ-37, to: REQ-24 }

@@ -155,25 +155,35 @@ public sealed class EndToEndTests : IDisposable
         await UploadAsync(ExampleWorkflow());
         await _client.PostAsJsonAsync(new Uri("/projects", UriKind.Relative), new { key = "WREQ", name = "wreq", workflow = new { name = "default" } });
         var requirement = await CreateItemAsync(new { type = "REQ", fields = new { title = "Pin", kind = "functional", text = "Pinned." } });
-        var criterion = await CreateItemAsync(new { type = "AC", fields = new { title = "Pinned", given = "g", when = "w", then = "t" } });
+        var second = await CreateItemAsync(new { type = "REQ", fields = new { title = "Keep", kind = "functional", text = "Kept." } });
+        var fields = new { title = "Pinned", given = "g", when = "w", then = "t" };
         var links = new Uri("/projects/WREQ/links", UriKind.Relative);
 
-        var created = await _client.PostAsJsonAsync(links, new { type = "verifies", from = criterion, to = requirement });
-        var duplicate = await _client.PostAsJsonAsync(links, new { type = "verifies", from = criterion, to = requirement });
-        var reversed = await _client.PostAsJsonAsync(links, new { type = "verifies", from = requirement, to = criterion });
+        // AC-53: the example workflow requires an acceptance criterion to verify a requirement.
+        var unlinked = await _client.PostAsJsonAsync(new Uri("/projects/WREQ/items", UriKind.Relative), new { type = "AC", fields });
+        Assert.Equal(HttpStatusCode.BadRequest, unlinked.StatusCode);
+        Assert.Empty(await SearchAsync("type=AC"));
 
-        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
-        Assert.Equal(HttpStatusCode.Conflict, duplicate.StatusCode);
-        Assert.Equal(HttpStatusCode.BadRequest, reversed.StatusCode);
-
+        // AC-52: created together with its link.
+        var criterion = await CreateItemAsync(new { type = "AC", fields, links = new { verifies = new[] { requirement } } });
         using var list = JsonDocument.Parse(await _client.GetStringAsync(new Uri($"/projects/WREQ/links?item={requirement}", UriKind.Relative)));
         var link = list.RootElement.EnumerateArray().Single();
         Assert.Equal(criterion, link.GetProperty("from").GetProperty("id").GetString());
         Assert.False(link.GetProperty("suspect").GetBoolean());
 
-        var removed = await _client.DeleteAsync(created.Headers.Location);
+        var created = await _client.PostAsJsonAsync(links, new { type = "verifies", from = criterion, to = second });
+        var duplicate = await _client.PostAsJsonAsync(links, new { type = "verifies", from = criterion, to = second });
+        var reversed = await _client.PostAsJsonAsync(links, new { type = "verifies", from = requirement, to = criterion });
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, duplicate.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, reversed.StatusCode);
+
+        // AC-54: one of the two can go, the last one has to stay.
+        var removed = await _client.DeleteAsync(new Uri($"/projects/WREQ/links/{link.GetProperty("id").GetString()}", UriKind.Relative));
         Assert.Equal(HttpStatusCode.NoContent, removed.StatusCode);
-        Assert.Equal("[]", await _client.GetStringAsync(links));
+        Assert.Equal(HttpStatusCode.Conflict, (await _client.DeleteAsync(created.Headers.Location)).StatusCode);
+        using var left = JsonDocument.Parse(await _client.GetStringAsync(links));
+        Assert.Equal(second, left.RootElement.EnumerateArray().Single().GetProperty("to").GetProperty("id").GetString());
     }
 
     [Fact]
@@ -239,8 +249,10 @@ public sealed class EndToEndTests : IDisposable
         await UploadAsync(ExampleWorkflow());
         await _client.PostAsJsonAsync(new Uri("/projects", UriKind.Relative), new { key = "WREQ", name = "wreq", workflow = new { name = "default" } });
         var requirement = await CreateItemAsync(new { type = "REQ", fields = new { title = "First", kind = "functional", text = "t" } });
-        var criterion = await CreateItemAsync(new { type = "AC", fields = new { title = "Pinned", given = "g", when = "w", then = "t" } });
-        await _client.PostAsJsonAsync(new Uri("/projects/WREQ/links", UriKind.Relative), new { type = "verifies", from = criterion, to = requirement });
+        await CreateItemAsync(new
+        {
+            type = "AC", fields = new { title = "Pinned", given = "g", when = "w", then = "t" }, links = new { verifies = new[] { requirement } },
+        });
 
         Assert.Equal((1, "draft"), await PutAsync("", new { revision = 1, fields = new { title = "Draft edit", kind = "functional", text = "t" } }));
         Assert.False(await SuspectAsync());

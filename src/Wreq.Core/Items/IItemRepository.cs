@@ -1,3 +1,5 @@
+using Wreq.Core.Links;
+
 namespace Wreq.Core.Items;
 
 /// <summary>
@@ -7,8 +9,14 @@ namespace Wreq.Core.Items;
 /// </summary>
 public interface IItemRepository
 {
-    /// <summary>Stores a new item with its version and field values. The project must exist.</summary>
-    Task AddAsync(StoredItem item, CancellationToken ct = default);
+    /// <summary>
+    /// Stores a new item with its version and field values, and the links that start at it: all or nothing.
+    /// The project and the items the links point to must exist.
+    /// </summary>
+    Task AddAsync(StoredItem item, IReadOnlyList<NewLink> links, CancellationToken ct = default);
+
+    /// <summary>The type and current version of those of the given items that exist in the project, in any order.</summary>
+    Task<IReadOnlyList<LinkEnd>> GetLinkEndsAsync(string projectKey, IReadOnlyCollection<Guid> ids, CancellationToken ct = default);
 
     Task<StoredItem?> GetAsync(string projectKey, Guid id, CancellationToken ct = default);
 

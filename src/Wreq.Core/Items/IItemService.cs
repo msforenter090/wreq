@@ -4,7 +4,10 @@ namespace Wreq.Core.Items;
 
 public interface IItemService
 {
-    /// <summary>Creates an item in its type's initial status, after checking its fields against the project's workflow.</summary>
+    /// <summary>
+    /// Creates an item in its type's initial status together with its links, after checking its fields and links against
+    /// the project's workflow. Links the workflow requires must be given.
+    /// </summary>
     Task<Result<StoredItem>> CreateAsync(string projectKey, CreateItem request, CancellationToken ct = default);
 
     Task<Result<StoredItem>> GetAsync(string projectKey, Guid id, CancellationToken ct = default);

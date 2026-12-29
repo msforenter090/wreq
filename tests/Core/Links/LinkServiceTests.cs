@@ -147,22 +147,54 @@ public class LinkServiceTests
         Assert.Equal(ErrorKind.NotFound, result.Error!.Kind);
     }
 
-    [Fact]
-    public async Task Remove_marks_the_link_removed_once_with_time_and_user()
+    [Theory]
+    [InlineData("verifies", false)]
+    [InlineData("tests", true)]
+    public async Task Remove_marks_the_link_removed_once_and_keeps_one_of_a_required_type(string type, bool keepOne)
     {
-        _links.RemoveAsync(TestProject.Key, LinkId, Arg.Any<DateTime>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(true);
+        _links.GetAsync(TestProject.Key, LinkId, Arg.Any<CancellationToken>()).Returns(Stored(type));
+        Removal(LinkRemoval.Removed);
 
         var result = await CreateService().RemoveAsync(TestProject.Key, LinkId);
 
         Assert.True(result.IsSuccess);
-        await _links.Received(1).RemoveAsync(TestProject.Key, LinkId, _clock.Now.UtcDateTime, SystemUser.Name, Arg.Any<CancellationToken>());
+        await _links.Received(1).RemoveAsync(
+            TestProject.Key, LinkId, keepOne, _clock.Now.UtcDateTime, SystemUser.Name, Arg.Any<CancellationToken>());
+        Assert.Equal(2, _links.ReceivedCalls().Count());
+    }
+
+    // AC-54
+    [Fact]
+    public async Task Removing_the_last_required_link_is_a_conflict()
+    {
+        _links.GetAsync(TestProject.Key, LinkId, Arg.Any<CancellationToken>()).Returns(Stored("tests"));
+        Removal(LinkRemoval.LastOne);
+
+        var result = await CreateService().RemoveAsync(TestProject.Key, LinkId);
+
+        Assert.Equal((ErrorKind.Conflict, "link.required"), (result.Error!.Kind, result.Error.Code));
     }
 
     [Fact]
-    public async Task Remove_missing_link_is_not_found()
+    public async Task Remove_missing_link_is_not_found_and_writes_nothing()
     {
         var result = await CreateService().RemoveAsync(TestProject.Key, LinkId);
 
         Assert.Equal(ErrorKind.NotFound, result.Error!.Kind);
+        Assert.Single(_links.ReceivedCalls()); // only the read
     }
+
+    [Fact]
+    public async Task Link_removed_by_another_request_meanwhile_is_not_found()
+    {
+        _links.GetAsync(TestProject.Key, LinkId, Arg.Any<CancellationToken>()).Returns(Stored());
+        Removal(LinkRemoval.NotFound);
+
+        var result = await CreateService().RemoveAsync(TestProject.Key, LinkId);
+
+        Assert.Equal(ErrorKind.NotFound, result.Error!.Kind);
+    }
+
+    private void Removal(LinkRemoval outcome) => _links.RemoveAsync(
+        TestProject.Key, LinkId, Arg.Any<bool>(), Arg.Any<DateTime>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(outcome);
 }

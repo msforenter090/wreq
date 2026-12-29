@@ -92,7 +92,7 @@ public static partial class WorkflowParser
         }
 
         var itemTypes = ValidateItemTypes(file.ItemTypes, version, shared, errors);
-        var linkTypes = ValidateLinkTypes(file.LinkTypes, itemTypes, errors);
+        var linkTypes = ValidateLinkTypes(file.LinkTypes, itemTypes, version, errors);
 
         return errors.Count > 0 ? null : new WorkflowDefinition(version, file.Name!, itemTypes, linkTypes);
     }
@@ -349,6 +349,7 @@ public static partial class WorkflowParser
     private static List<LinkTypeDefinition> ValidateLinkTypes(
         Dictionary<string, LinkTypeFile?>? source,
         List<ItemTypeDefinition> itemTypes,
+        int version,
         List<ValidationError> errors)
     {
         var result = new List<LinkTypeDefinition>();
@@ -373,7 +374,12 @@ public static partial class WorkflowParser
 
             CheckEnd(link.From, "from");
             CheckEnd(link.To, "to");
-            result.Add(new LinkTypeDefinition(name, link.From ?? "", link.To ?? "", link.SuspectOnChange ?? false));
+            if (version == 1)
+            {
+                RejectInVersion1(link.Required, $"{path}.required", errors);
+            }
+
+            result.Add(new LinkTypeDefinition(name, link.From ?? "", link.To ?? "", link.SuspectOnChange ?? false, link.Required ?? false));
 
             void CheckEnd(string? end, string key)
             {
@@ -388,7 +394,37 @@ public static partial class WorkflowParser
             }
         }
 
+        foreach (var link in result.Where(l => l.Required && LeadsBackToItself(l, result)))
+        {
+            errors.Add(new($"linkTypes.{link.Name}.required",
+                $"Required links lead from '{link.From}' back to '{link.From}', so its first item could never be created."));
+        }
+
         return result;
+    }
+
+    // Follows the required links from the target of this one, looking for the item type it starts at.
+    private static bool LeadsBackToItself(LinkTypeDefinition link, List<LinkTypeDefinition> linkTypes)
+    {
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var next = new Queue<string>([link.To]);
+        while (next.TryDequeue(out var type))
+        {
+            if (type == link.From)
+            {
+                return true;
+            }
+
+            if (seen.Add(type))
+            {
+                foreach (var follow in linkTypes.Where(l => l.Required && l.From == type))
+                {
+                    next.Enqueue(follow.To);
+                }
+            }
+        }
+
+        return false;
     }
 
     private static List<string> ValidateStatuses(string path, List<string?>? source, List<ValidationError> errors)

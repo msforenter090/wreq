@@ -30,8 +30,9 @@ Working now:
   initial status again; a draft is simply overwritten. Old versions stay readable (`GET .../items/{id}/versions`).
   An edit or status change states the item's `revision` as last read, and is refused if the item has changed since
 - **Statuses:** move an item to any status its type declares (`PUT .../items/{id}/status`)
-- **Links:** connect two items with a link type from the workflow (`verifies`, `tests`, ...); the direction is checked,
-  duplicates are refused, and removed links are kept for history
+- **Links:** connect two items with a link type from the workflow (`verifies`, `tests`, ...), when creating an item or
+  later. The workflow can require a link, so that every acceptance criterion verifies a requirement. The direction is
+  checked, duplicates are refused, and removed links are kept for history
 - **Validation:** check a workflow file without storing it (`POST /workflows/validate`)
 - **Seeding:** upload a workflow file and fill a database from a seed file (a project, its items and the links between
   them): `dotnet run --project src/Wreq.Api -- seed-workflow ../../examples/workflow.yaml`, then

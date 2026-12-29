@@ -6,7 +6,12 @@ namespace Wreq.Api.Endpoints;
 /// <param name="Type">The item type's name (<c>requirement</c>) or prefix (<c>REQ</c>).</param>
 /// <param name="Path">The virtual path, e.g. <c>~/requirements/functional</c>; leave out for the project root.</param>
 /// <param name="Fields">Field values by name: strings, or whole numbers for integer fields.</param>
-public sealed record CreateItemRequest(string? Type, string? Path, Dictionary<string, JsonElement>? Fields);
+/// <param name="Links">Links from the new item to existing items: item ids by link type, e.g. <c>{ "verifies": ["..."] }</c>.</param>
+public sealed record CreateItemRequest(
+    string? Type,
+    string? Path,
+    Dictionary<string, JsonElement>? Fields,
+    Dictionary<string, List<Guid>?>? Links);
 
 /// <param name="Revision">The item's revision as last read. 409 when the item has changed since.</param>
 /// <param name="Path">Leave out to keep the current path.</param>
@@ -67,7 +72,9 @@ internal static class ItemEndpoints
 
         group.MapPost("/", async (string key, CreateItemRequest request, IItemService service, CancellationToken ct) =>
         {
-            var result = await service.CreateAsync(key, new CreateItem(request.Type ?? "", request.Path, ToValues(request.Fields)), ct);
+            var links = (request.Links ?? []).ToDictionary(l => l.Key, l => (IReadOnlyList<Guid>)(l.Value ?? []), StringComparer.Ordinal);
+            var result = await service.CreateAsync(
+                key, new CreateItem(request.Type ?? "", request.Path, ToValues(request.Fields), links), ct);
             if (!result.IsSuccess)
             {
                 return result.Error!.ToProblem();
@@ -76,6 +83,8 @@ internal static class ItemEndpoints
             var body = ItemResponse.From(result.Value!);
             return TypedResults.Created($"/projects/{key}/items/{body.Id}", body);
         })
+        .WithDescription("links holds the links from the new item: item ids by link type. Link types the workflow requires for the " +
+                         "item's type must be there. The item and its links are stored together or not at all.")
         .Produces<ItemResponse>(StatusCodes.Status201Created)
         .ProducesValidationProblem()
         .ProducesProblem(StatusCodes.Status404NotFound);

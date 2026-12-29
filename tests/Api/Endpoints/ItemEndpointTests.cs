@@ -214,4 +214,17 @@ public sealed class ItemEndpointTests : IDisposable
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
+
+    [Fact]
+    public async Task Post_passes_the_links_by_type()
+    {
+        _api.Items.CreateAsync("WREQ", Arg.Any<CreateItem>(), Arg.Any<CancellationToken>()).Returns(Item());
+
+        var response = await _api.Client.PostAsJsonAsync(
+            Url("/projects/WREQ/items"), new { type = "AC", links = new { verifies = new[] { Id }, tests = (Guid[]?)null } });
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        await _api.Items.Received(1).CreateAsync(
+            "WREQ", Arg.Is<CreateItem>(r => r.Links!["verifies"].Single() == Id && r.Links["tests"].Count == 0), Arg.Any<CancellationToken>());
+    }
 }

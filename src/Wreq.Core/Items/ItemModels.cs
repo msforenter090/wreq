@@ -52,7 +52,12 @@ public sealed record ItemVersionDetails(
 /// <param name="Type">The item type's name (<c>requirement</c>) or prefix (<c>REQ</c>).</param>
 /// <param name="Path">Leave out to put the item at the project root, <c>~</c>.</param>
 /// <param name="Fields">Field values as sent: strings, whole numbers (<see cref="long"/>), or anything else, which is rejected.</param>
-public sealed record CreateItem(string Type, string? Path, IReadOnlyDictionary<string, object?> Fields);
+/// <param name="Links">Links from the new item to existing items: the ids of the targets by link type, e.g. <c>verifies</c>.</param>
+public sealed record CreateItem(
+    string Type,
+    string? Path,
+    IReadOnlyDictionary<string, object?> Fields,
+    IReadOnlyDictionary<string, IReadOnlyList<Guid>>? Links = null);
 
 /// <param name="Revision">The revision the update is based on; it must still be the current one.</param>
 /// <param name="Path">Leave out to keep the current path.</param>

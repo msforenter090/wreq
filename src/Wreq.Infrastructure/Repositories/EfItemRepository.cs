@@ -1,19 +1,21 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using Wreq.Core.Items;
+using Wreq.Core.Links;
 using Wreq.Infrastructure.Persistence;
 
 namespace Wreq.Infrastructure.Repositories;
 
 internal sealed class EfItemRepository(WreqDbContext db) : IItemRepository
 {
-    public async Task AddAsync(StoredItem item, CancellationToken ct = default)
+    public async Task AddAsync(StoredItem item, IReadOnlyList<NewLink> links, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(item);
+        ArgumentNullException.ThrowIfNull(links);
         var projectId = await db.Projects.Where(p => p.Key == item.ProjectKey).Select(p => (int?)p.Id).SingleOrDefaultAsync(ct)
             ?? throw new InvalidOperationException($"Project '{item.ProjectKey}' does not exist.");
 
-        db.Items.Add(new ItemRecord
+        var record = new ItemRecord
         {
             PublicId = item.Id,
             ProjectId = projectId,
@@ -36,9 +38,34 @@ internal sealed class EfItemRepository(WreqDbContext db) : IItemRepository
                     Fields = ToRecords(item),
                 },
             ],
-        });
-        await db.SaveChangesAsync(ct);
+        };
+        db.Items.Add(record);
+
+        if (links.Count > 0)
+        {
+            var targets = links.Select(l => l.To).Distinct().ToList();
+            var ids = await db.Items.Where(i => i.ProjectId == projectId && targets.Contains(i.PublicId))
+                .ToDictionaryAsync(i => i.PublicId, i => i.Id, ct);
+            db.Links.AddRange(links.Select(l => new LinkRecord
+            {
+                PublicId = l.Id,
+                ProjectId = projectId,
+                Type = l.Type,
+                FromItem = record,
+                ToItemId = ids[l.To],
+                ReviewedToVersion = l.ReviewedToVersion,
+                CreatedAtUtc = l.CreatedAtUtc,
+                CreatedBy = l.CreatedBy,
+            }));
+        }
+
+        await db.SaveChangesAsync(ct); // one SaveChanges, so the item and its links are stored together or not at all
     }
+
+    public async Task<IReadOnlyList<LinkEnd>> GetLinkEndsAsync(string projectKey, IReadOnlyCollection<Guid> ids, CancellationToken ct = default) =>
+        await db.Items.Where(i => i.Project.Key == projectKey && ids.Contains(i.PublicId))
+            .Select(i => new LinkEnd(i.PublicId, i.Type, i.CurrentVersion))
+            .ToListAsync(ct);
 
     public async Task<StoredItem?> GetAsync(string projectKey, Guid id, CancellationToken ct = default) =>
         (await LoadAsync(db.Items.Where(i => i.PublicId == id && i.Project.Key == projectKey), ct)).SingleOrDefault();

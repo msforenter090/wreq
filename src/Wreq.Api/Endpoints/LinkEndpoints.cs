@@ -43,13 +43,14 @@ internal static class LinkEndpoints
         .Produces<Link>()
         .ProducesProblem(StatusCodes.Status404NotFound);
 
-        // Removes the link; it is kept in the database for history.
+        // Removes the link; it is kept in the database for history. The last link of a required type cannot be removed.
         group.MapDelete("/{id:guid}", async (string key, Guid id, ILinkService service, CancellationToken ct) =>
         {
             var result = await service.RemoveAsync(key, id, ct);
             return result.IsSuccess ? TypedResults.NoContent() : result.Error!.ToProblem();
         })
         .Produces(StatusCodes.Status204NoContent)
-        .ProducesProblem(StatusCodes.Status404NotFound);
+        .ProducesProblem(StatusCodes.Status404NotFound)
+        .ProducesProblem(StatusCodes.Status409Conflict);
     }
 }

@@ -35,8 +35,8 @@ public class SeedServiceTests
             .Returns(Error.NotFound("project.notFound", "No such project."));
         _projects.CreateAsync(Arg.Any<CreateProject>(), Arg.Any<CancellationToken>())
             .Returns(c => Project(c.Arg<CreateProject>().WorkflowName, c.Arg<CreateProject>().WorkflowVersion ?? 1));
-        _projects.GetItemTypesAsync(TestProject.Key, null, Arg.Any<CancellationToken>())
-            .Returns(Result<IReadOnlyList<ItemTypeDefinition>>.Success(TestProject.Workflow.ItemTypes));
+        _projects.GetWorkflowAsync(TestProject.Key, Arg.Any<CancellationToken>())
+            .Returns(new WorkflowDetails(new WorkflowSummary("items", 1, "hash", Now), TestProject.Yaml, TestProject.Workflow));
         _items.CreateAsync(TestProject.Key, Arg.Is<CreateItem>(i => i.Type == "requirement"), Arg.Any<CancellationToken>())
             .Returns(Item(Requirement, "requirement"));
         _items.CreateAsync(TestProject.Key, Arg.Is<CreateItem>(i => i.Type == "AC"), Arg.Any<CancellationToken>())
@@ -174,5 +174,27 @@ public class SeedServiceTests
         var result = await CreateService().SeedAsync(Seed);
 
         Assert.Equal(("link.exists", "links[0]: Already linked."), (result.Error!.Code, result.Error.Message));
+    }
+
+    [Fact]
+    public async Task Required_links_are_given_with_their_item_after_the_item_they_point_to()
+    {
+        _items.CreateAsync(TestProject.Key, Arg.Is<CreateItem>(i => i.Type == "BT"), Arg.Any<CancellationToken>())
+            .Returns(Item(Guid.NewGuid(), "behavioralTest"));
+        var seed = Seed with
+        {
+            Items = [new SeedItem("BT-1", "BT", null, new Dictionary<string, object?> { ["title"] = "Test" }), .. Seed.Items],
+            Links = [new SeedLink("tests", "BT-1", "AC-1"), .. Seed.Links],
+        };
+
+        var result = await CreateService().SeedAsync(seed);
+
+        Assert.Equal((3, 2), (result.Value!.Items, result.Value.Links));
+        Received.InOrder(() =>
+        {
+            _items.CreateAsync(TestProject.Key, Arg.Is<CreateItem>(i => i.Type == "AC" && i.Links!.Count == 0), Arg.Any<CancellationToken>());
+            _items.CreateAsync(TestProject.Key, Arg.Is<CreateItem>(i => i.Type == "BT" && i.Links!["tests"].Single() == Criterion), Arg.Any<CancellationToken>());
+        });
+        await _links.ReceivedWithAnyArgs(1).CreateAsync(default!, default!, default); // only the optional one
     }
 }
