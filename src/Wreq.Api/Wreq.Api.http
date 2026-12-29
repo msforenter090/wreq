@@ -6,25 +6,25 @@
 POST {{host}}/workflows
 Content-Type: application/yaml
 
-< ../../examples/workflow.yaml
+< ../../examples/wreq/workflow.yaml
 
 ### Check a workflow file without storing it (200 with the definition, or 400 with errors by path)
 POST {{host}}/workflows/validate
 Content-Type: application/yaml
 
-< ../../examples/workflow.yaml
+< ../../examples/wreq/workflow.yaml
 
 ### List all workflow versions
 GET {{host}}/workflows
 
 ### One workflow version, with its parsed definition
-GET {{host}}/workflows/default/1
+GET {{host}}/workflows/wreq/1
 
-### Create the wreq project, pinned to the latest "default" workflow
+### Create the wreq project, pinned to the latest "wreq" workflow
 POST {{host}}/projects
 Content-Type: application/json
 
-{ "key": "WREQ", "name": "wreq", "workflow": { "name": "default" } }
+{ "key": "WREQ", "name": "wreq", "workflow": { "name": "wreq" } }
 
 ### List projects
 GET {{host}}/projects

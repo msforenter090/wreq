@@ -20,7 +20,7 @@ Working now:
   enum, integer) and statuses, and the link types between them. Item types are ordinary items (requirement,
   acceptance criterion, behavioural test, decision) or Markdown documents (test plan, design document, environments).
   Files are validated with errors that point at the problem, and are versioned: a changed file becomes a new version,
-  and existing versions never change. See `examples/workflow.yaml`
+  and existing versions never change. See `examples/wreq/workflow.yaml`
 - **Projects:** each project is pinned to one workflow version when it is created and keeps it
 - **Discovery:** list the item types of a project, or only its document types (`GET /projects/{key}/item-types?kind=document`)
 - **Items:** create, read and update items; fields are checked against the project's workflow. Each item has a virtual
@@ -37,8 +37,7 @@ Working now:
   reviewed (`GET .../links?suspect=true`, `PUT .../links/{id}/review`)
 - **Validation:** check a workflow file without storing it (`POST /workflows/validate`)
 - **Seeding:** upload a workflow file and fill a database from a seed file (a project, its items and the links between
-  them): `dotnet run --project src/Wreq.Api -- seed-workflow ../../examples/workflow.yaml`, then
-  `dotnet run --project src/Wreq.Api -- seed-data ../../examples/seed.yaml`; a failing seed stores nothing
+  them), with the `seed-workflow` and `seed-data` commands below; a failing seed stores nothing
 
 Planned:
 - Baselines: a snapshot of all items at a point in time, with a change report between two baselines
@@ -65,13 +64,21 @@ Load the example workflow and wreq's own requirements (project `WREQ`). Run thes
 is needed because `dotnet run` works in `src/Wreq.Api`, where `wreq.db` is:
 
 ```sh
-dotnet run --project src/Wreq.Api -- seed-workflow ../../examples/workflow.yaml
-dotnet run --project src/Wreq.Api -- seed-data ../../examples/seed.yaml
+dotnet run --project src/Wreq.Api -- seed-workflow ../../examples/wreq/workflow.yaml
+dotnet run --project src/Wreq.Api -- seed-data ../../examples/wreq/seed.yaml
 ```
 
-Both commands exit when done, without starting the API. `seed-workflow` can be repeated: an identical file creates no new
+There is a second example in the same form: the requirements of the web UI (project `WREQUI`), on a workflow made for user
+interfaces, which also has screens. Both projects can be in the same database:
+
+```sh
+dotnet run --project src/Wreq.Api -- seed-workflow ../../examples/wreq-ui/workflow.yaml
+dotnet run --project src/Wreq.Api -- seed-data ../../examples/wreq-ui/seed.yaml
+```
+
+The commands exit when done, without starting the API. `seed-workflow` can be repeated: an identical file creates no new
 version. `seed-data` needs the workflow to be stored first, and refuses a project that already has items. The seed file
-format is described at the top of `examples/seed.yaml`.
+format is described at the top of `examples/wreq/seed.yaml`.
 
 The same can be done over HTTP; sample requests are in `src/Wreq.Api/Wreq.Api.http`.
 
@@ -81,7 +88,7 @@ The same can be done over HTTP; sample requests are in `src/Wreq.Api/Wreq.Api.ht
 - `src/Wreq.Infrastructure`: EF Core and SQLite data access
 - `src/Wreq.Api`: ASP.NET Core Minimal API endpoints and the seed commands
 - `tests/Core`, `tests/Api`, `tests/Integration`: unit, endpoint and integration tests
-- `examples/`: the default workflow file and wreq's own requirements as sample data
+- `examples/`: a workflow and a seed file each for wreq itself (`wreq/`) and for its web UI (`wreq-ui/`)
 
 ## Status
 

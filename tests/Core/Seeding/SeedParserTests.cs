@@ -45,22 +45,41 @@ public class SeedParserTests
         Assert.Equal([new SeedLink("verifies", "AC-1", "REQ-1")], seed.Links);
     }
 
-    [Fact]
-    public void The_example_seed_file_parses()
+    private static SeedDefinition Example(string folder) =>
+        SeedParser.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "examples", folder, "seed.yaml"))).Value!;
+
+    [Theory]
+    [InlineData("wreq", "WREQ", "wreq")]
+    [InlineData("wreq-ui", "WREQUI", "wreq-ui")]
+    public void The_example_seed_files_parse(string folder, string project, string workflow)
     {
-        var yaml = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "examples", "seed.yaml"));
+        var seed = Example(folder);
 
-        var seed = SeedParser.Parse(yaml).Value!;
-
-        Assert.Equal("WREQ", seed.Project.Key);
+        Assert.Equal(project, seed.Project.Key);
+        Assert.Equal(new SeedWorkflow(workflow, null), seed.Workflow);
         Assert.NotEmpty(seed.Items);
         Assert.NotEmpty(seed.Links);
     }
 
-    [Fact]
-    public void Every_implemented_requirement_in_the_example_has_an_acceptance_criterion()
+    [Theory]
+    [InlineData("wreq")]
+    [InlineData("wreq-ui")]
+    public void Every_criterion_in_the_examples_has_the_path_of_its_requirement(string folder)
     {
-        var seed = SeedParser.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "examples", "seed.yaml"))).Value!;
+        var seed = Example(folder);
+
+        var paths = seed.Items.ToDictionary(i => i.Id, i => i.Path);
+        var elsewhere = seed.Links.Where(l => l.Type == "verifies" && paths[l.From] != paths[l.To]).Select(l => l.From);
+
+        Assert.Empty(elsewhere);
+    }
+
+    [Theory]
+    [InlineData("wreq")]
+    [InlineData("wreq-ui")]
+    public void Every_implemented_requirement_in_the_examples_has_an_acceptance_criterion(string folder)
+    {
+        var seed = Example(folder);
 
         var verified = seed.Links.Where(l => l.Type == "verifies").Select(l => l.To).ToHashSet();
         var missing = seed.Items

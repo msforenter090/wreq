@@ -12,8 +12,7 @@ namespace Wreq.IntegrationTests;
 /// <summary>The seed-workflow and seed-data commands with the real services and a real SQLite file, as <c>dotnet run</c> runs them.</summary>
 public sealed class SeedCommandTests : IDisposable
 {
-    private static readonly SeedDefinition Example =
-        SeedParser.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "examples", "seed.yaml"))).Value!;
+    private static readonly SeedDefinition Example = Parse("wreq");
 
     private readonly string _folder = Path.Combine(Path.GetTempPath(), $"wreq-seed-{Guid.NewGuid():N}");
     private readonly ServiceProvider _services;
@@ -39,10 +38,14 @@ public sealed class SeedCommandTests : IDisposable
         Directory.Delete(_folder, recursive: true);
     }
 
-    /// <summary>Writes an example file (optionally changed) to the test folder and returns its path.</summary>
+    private static string ExamplePath(string project, string file) => Path.Combine(AppContext.BaseDirectory, "examples", project, file);
+
+    private static SeedDefinition Parse(string project) => SeedParser.Parse(File.ReadAllText(ExamplePath(project, "seed.yaml"))).Value!;
+
+    /// <summary>Writes a file of the wreq example (optionally changed) to the test folder and returns its path.</summary>
     private string Write(string example, Func<string, string>? change = null)
     {
-        var text = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "examples", example));
+        var text = File.ReadAllText(ExamplePath("wreq", example));
         var path = Path.Combine(_folder, example);
         File.WriteAllText(path, change?.Invoke(text) ?? text);
         return path;
@@ -66,7 +69,7 @@ public sealed class SeedCommandTests : IDisposable
 
         Assert.Equal(0, exit);
         Assert.Equal((1, 0, 0, 0), Count());
-        Assert.Contains("Workflow default version 1 (created).", _output.ToString(), StringComparison.Ordinal);
+        Assert.Contains("Workflow wreq version 1 (created).", _output.ToString(), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -78,7 +81,7 @@ public sealed class SeedCommandTests : IDisposable
 
         Assert.Equal(0, exit);
         Assert.Equal((1, 0, 0, 0), Count());
-        Assert.Contains("Workflow default version 1 (unchanged", _output.ToString(), StringComparison.Ordinal);
+        Assert.Contains("Workflow wreq version 1 (unchanged", _output.ToString(), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -91,6 +94,7 @@ public sealed class SeedCommandTests : IDisposable
         Assert.Contains("schemaVersion: Unsupported schema version 9", _error.ToString(), StringComparison.Ordinal);
     }
 
+    // AC-72
     [Fact]
     public async Task Seed_data_after_seed_workflow_creates_the_example_project()
     {
@@ -100,9 +104,26 @@ public sealed class SeedCommandTests : IDisposable
 
         Assert.Equal(0, exit);
         Assert.Equal((1, 1, Example.Items.Count, Example.Links.Count), Count());
-        Assert.Contains($"Seeded project WREQ (created), pinned to workflow default version 1: {Example.Items.Count} items, {Example.Links.Count} links.", _output.ToString(), StringComparison.Ordinal);
+        Assert.Contains($"Seeded project WREQ (created), pinned to workflow wreq version 1: {Example.Items.Count} items, {Example.Links.Count} links.", _output.ToString(), StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task Both_example_projects_fit_in_one_database()
+    {
+        var ui = Parse("wreq-ui");
+
+        foreach (var project in new[] { "wreq", "wreq-ui" })
+        {
+            Assert.Equal(0, await RunAsync(SeedCommands.Workflow, ExamplePath(project, "workflow.yaml")));
+            Assert.Equal(0, await RunAsync(SeedCommands.Data, ExamplePath(project, "seed.yaml")));
+        }
+
+        Assert.Equal("", _error.ToString());
+        Assert.Equal((2, 2, Example.Items.Count + ui.Items.Count, Example.Links.Count + ui.Links.Count), Count());
+        Assert.Contains($"Seeded project WREQUI (created), pinned to workflow wreq-ui version 1: {ui.Items.Count} items, {ui.Links.Count} links.", _output.ToString(), StringComparison.Ordinal);
+    }
+
+    // AC-73
     [Fact]
     public async Task Seed_data_without_the_workflow_says_to_upload_it_first()
     {
@@ -148,7 +169,7 @@ public sealed class SeedCommandTests : IDisposable
         await SeedWorkflowAsync();
         using (var scope = _services.CreateScope())
         {
-            await scope.ServiceProvider.GetRequiredService<IProjectService>().CreateAsync(new CreateProject("WREQ", "wreq", "default", 1));
+            await scope.ServiceProvider.GetRequiredService<IProjectService>().CreateAsync(new CreateProject("WREQ", "wreq", "wreq", 1));
         }
 
         var exit = await RunAsync(SeedCommands.Data, Write("seed.yaml"));

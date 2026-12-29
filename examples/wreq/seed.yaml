@@ -1,7 +1,7 @@
 # Example project: requirements and acceptance criteria for wreq itself.
 # Load it with (dotnet run works in src/Wreq.Api, where wreq.db is, so relative paths start there):
-#   dotnet run --project src/Wreq.Api -- seed-workflow ../../examples/workflow.yaml
-#   dotnet run --project src/Wreq.Api -- seed-data ../../examples/seed.yaml
+#   dotnet run --project src/Wreq.Api -- seed-workflow ../../examples/wreq/workflow.yaml
+#   dotnet run --project src/Wreq.Api -- seed-data ../../examples/wreq/seed.yaml
 #
 # project.workflow: { name, version } of a workflow already stored; leave out version for the latest.
 # items: id is a name for the item inside this file only, so links can refer to it; it is not stored
@@ -16,7 +16,7 @@
 project:
   key: WREQ
   name: wreq
-  workflow: { name: default }
+  workflow: { name: wreq }
 
 items:
   # ---------------------------------------------------------------- Requirements: workflows
@@ -106,6 +106,15 @@ items:
     priority: should
     text: A workflow file sent to the API is limited to 256 KB.
 
+  - id: REQ-38
+    type: requirement
+    path: ~/implemented/workflows
+    title: Read stored workflows
+    kind: functional
+    priority: must
+    text: All stored workflows can be listed with their versions, and the definition of each version can be read.
+    rationale: An author can see what a project would be pinned to before creating it.
+
   # ---------------------------------------------------------------- Requirements: projects
   - id: REQ-5
     type: requirement
@@ -131,6 +140,15 @@ items:
     priority: must
     text: The API lists the item types of a project with their fields and statuses, optionally only the ordinary items or only the documents.
     rationale: A client or an agent can find out what a project contains without knowing its workflow file.
+
+  - id: REQ-39
+    type: requirement
+    path: ~/implemented/projects
+    title: Read projects and their workflow
+    kind: functional
+    priority: must
+    text: Projects can be listed, and read by their key, with the workflow version they are pinned to. The definition of that version can be read from the project.
+    rationale: A client such as the web UI builds its lists and forms from the workflow of the project.
 
   # ---------------------------------------------------------------- Requirements: items
   - id: REQ-18
@@ -325,7 +343,7 @@ items:
     rationale: Until users exist, a fixed name is recorded.
 
   # ---------------------------------------------------------------- Requirements: planned
-  # No acceptance criterion on purpose (coverage-report test case).
+  # Most have no acceptance criterion yet: those are written when the details are decided.
   - id: REQ-4
     type: requirement
     path: ~/planned/items
@@ -342,6 +360,51 @@ items:
     priority: should
     text: More than one version of an item can be based on the same earlier version, so an item can be developed in parallel branches. Each version records the version it is based on.
     rationale: Today the versions of an item form a straight line. How branches are named, chosen as current and merged is still to be decided.
+
+  - id: REQ-40
+    type: requirement
+    path: ~/planned/items
+    title: Delete items
+    kind: functional
+    priority: should
+    text: An item that is no longer needed can be deleted.
+    rationale: Until then an item can only be set to a status such as obsolete. What happens to its versions and links is still to be decided.
+
+  - id: REQ-41
+    type: requirement
+    path: ~/planned/baselines
+    title: Baselines
+    kind: functional
+    priority: must
+    text: A baseline records which version every item of a project had at one point in time. Two baselines can be compared, and the differences are given as a change report.
+    rationale: Clients approve a fixed state of the requirements, and later changes to it must be visible.
+
+  - id: REQ-42
+    type: requirement
+    path: ~/planned/users
+    title: Users and roles
+    kind: functional
+    priority: must
+    text: People sign in, and their role in a project (author or reviewer) decides what they can read and change. An administrator manages the users.
+    rationale: Until then a fixed name is recorded for every change, and the API can only be used on one computer.
+
+  - id: REQ-43
+    type: requirement
+    path: ~/planned/baselines
+    title: Review and approval by clients
+    kind: functional
+    priority: must
+    text: A client can comment on a baseline, and approve or reject it. Each decision is kept with who made it and when.
+    rationale: Whether an approval needs a formal signature is still to be decided.
+
+  - id: REQ-44
+    type: requirement
+    path: ~/planned/agents
+    title: Access for AI agents
+    kind: functional
+    priority: should
+    text: An AI coding agent can find and read the requirements of a project through an MCP server, with the same rules as the API.
+    rationale: The requirements stay the reference while code is written. Whether an agent may also change them is still to be decided.
 
   # ---------------------------------------------------------------- Acceptance criteria: workflows
   - id: AC-6
@@ -440,14 +503,30 @@ items:
     when: An author uploads or validates it
     then: The API responds 413 and nothing is stored
 
+  - id: AC-59
+    type: acceptanceCriterion
+    path: ~/implemented/workflows
+    title: Every stored version is listed
+    given: A workflow with versions 1 and 2
+    when: A client lists the workflows
+    then: Both versions are listed
+
+  - id: AC-60
+    type: acceptanceCriterion
+    path: ~/implemented/workflows
+    title: Definition of one version
+    given: A workflow with versions 1 and 2
+    when: A client reads version 1
+    then: Its item types, fields, statuses and link types are returned, as they are in version 1
+
   # ---------------------------------------------------------------- Acceptance criteria: projects
   - id: AC-5
     type: acceptanceCriterion
     path: ~/implemented/projects
     title: Workflow edit does not affect existing project
-    given: A project pinned to workflow "default" version 1
+    given: A project pinned to workflow "wreq" version 1
     when: The workflow file is uploaded again with changes
-    then: Workflow "default" version 2 exists, and the project is still pinned to version 1
+    then: Workflow "wreq" version 2 exists, and the project is still pinned to version 1
 
   - id: AC-18
     type: acceptanceCriterion
@@ -472,6 +551,22 @@ items:
     given: A project whose workflow has ordinary item types and document types
     when: A client lists its item types with kind document
     then: Only the document types are returned, with their fields and statuses
+
+  - id: AC-61
+    type: acceptanceCriterion
+    path: ~/implemented/projects
+    title: Project returns its own workflow version
+    given: A project pinned to workflow version 1, while version 2 exists
+    when: A client reads the workflow of the project
+    then: The definition of version 1 is returned
+
+  - id: AC-62
+    type: acceptanceCriterion
+    path: ~/implemented/projects
+    title: Invalid project key rejected
+    given: A project key with lowercase letters, or with more than 10 characters
+    when: An author creates a project with it
+    then: The API responds 400 with an error at the key
 
   # ---------------------------------------------------------------- Acceptance criteria: items
   - id: AC-21
@@ -626,6 +721,46 @@ items:
     when: The author sets its status to approved, based on the revision they read
     then: The API responds 409 Conflict and the status is unchanged
 
+  - id: AC-63
+    type: acceptanceCriterion
+    path: ~/implemented/items
+    title: Moving an item creates no version
+    given: An approved requirement at version 2
+    when: An author changes only its path
+    then: The requirement is at the new path, still at version 2 with status approved
+
+  - id: AC-64
+    type: acceptanceCriterion
+    path: ~/implemented/items
+    title: Update that changes nothing
+    given: An approved requirement at version 2
+    when: An author submits an update with the fields and the path it already has
+    then: The requirement is unchanged, still at version 2 with status approved and the same revision
+
+  - id: AC-65
+    type: acceptanceCriterion
+    path: ~/implemented/items
+    title: Update without a revision rejected
+    given: A requirement
+    when: An author submits an update that does not say which revision it is based on
+    then: The API responds 400 with an error at the revision, and the requirement is unchanged
+
+  - id: AC-66
+    type: acceptanceCriterion
+    path: ~/implemented/items
+    title: All search conditions must hold
+    given: A constraint with estimate 5 and a functional requirement with estimate 3
+    when: A client searches for constraints with estimate 3
+    then: No items are returned
+
+  - id: AC-67
+    type: acceptanceCriterion
+    path: ~/implemented/items
+    title: Search sees only the current version
+    given: A requirement whose title was changed in version 2
+    when: A client searches for the title of version 1
+    then: The requirement is not returned
+
   # ---------------------------------------------------------------- Acceptance criteria: links
   - id: AC-32
     type: acceptanceCriterion
@@ -747,6 +882,38 @@ items:
     when: A client lists its links with suspect set to true
     then: Only the suspect links are returned
 
+  - id: AC-68
+    type: acceptanceCriterion
+    path: ~/implemented/links
+    title: Link to itself rejected
+    given: An item
+    when: An author links the item to itself
+    then: The API responds 400 with an error at the end of the link
+
+  - id: AC-69
+    type: acceptanceCriterion
+    path: ~/implemented/links
+    title: Links of one type
+    given: A project with links of two link types
+    when: A client lists its links of one of the two types
+    then: Only the links of that type are returned
+
+  - id: AC-70
+    type: acceptanceCriterion
+    path: ~/implemented/links
+    title: Item with a wrong link is not stored
+    given: An item that does not exist, or whose type does not fit the link type
+    when: An author creates an item with a link to it
+    then: The API responds 400 with an error at that link, and neither the item nor any link is stored
+
+  - id: AC-71
+    type: acceptanceCriterion
+    path: ~/implemented/links
+    title: Draft edit leaves links as they are
+    given: A requirement in its initial status, with an acceptance criterion that verifies it
+    when: An author changes the text of the requirement
+    then: The link is not suspect
+
   # ---------------------------------------------------------------- Acceptance criteria: seeding
   - id: AC-38
     type: acceptanceCriterion
@@ -771,6 +938,22 @@ items:
     given: A project that already has items
     when: An author runs `seed-data` for that project
     then: The command fails and the project is unchanged
+
+  - id: AC-72
+    type: acceptanceCriterion
+    path: ~/implemented/seeding
+    title: Project created from a seed file
+    given: A stored workflow, and a seed file for a new project on it
+    when: An author runs `seed-data` with the file
+    then: The project exists with all items and links of the file
+
+  - id: AC-73
+    type: acceptanceCriterion
+    path: ~/implemented/seeding
+    title: Seed without its workflow
+    given: A seed file whose workflow is not stored
+    when: An author runs `seed-data` with it
+    then: The command fails and says to upload the workflow first, and nothing is stored
 
   # ---------------------------------------------------------------- Acceptance criteria: platform
   - id: AC-41
@@ -804,6 +987,14 @@ items:
     given: An item created earlier
     when: An author updates it
     then: The time of the last update changes, and the time and author of the creation stay the same
+
+  - id: AC-74
+    type: acceptanceCriterion
+    path: ~/implemented/platform
+    title: Existing database is updated
+    given: A database with items, made by an earlier version of the application
+    when: The application starts
+    then: The database has the current schema, and the items are still there
 
   # ---------------------------------------------------------------- Acceptance criteria: planned
   - id: AC-49
@@ -873,6 +1064,22 @@ links:
   - { type: verifies, from: AC-56, to: REQ-2 }
   - { type: verifies, from: AC-57, to: REQ-2 }
   - { type: verifies, from: AC-58, to: REQ-2 }
+  - { type: verifies, from: AC-59, to: REQ-38 }
+  - { type: verifies, from: AC-60, to: REQ-38 }
+  - { type: verifies, from: AC-61, to: REQ-39 }
+  - { type: verifies, from: AC-62, to: REQ-16 }
+  - { type: verifies, from: AC-63, to: REQ-1 }
+  - { type: verifies, from: AC-64, to: REQ-1 }
+  - { type: verifies, from: AC-65, to: REQ-3 }
+  - { type: verifies, from: AC-66, to: REQ-22 }
+  - { type: verifies, from: AC-67, to: REQ-22 }
+  - { type: verifies, from: AC-68, to: REQ-24 }
+  - { type: verifies, from: AC-69, to: REQ-26 }
+  - { type: verifies, from: AC-70, to: REQ-36 }
+  - { type: verifies, from: AC-71, to: REQ-2 }
+  - { type: verifies, from: AC-72, to: REQ-29 }
+  - { type: verifies, from: AC-73, to: REQ-29 }
+  - { type: verifies, from: AC-74, to: REQ-30 }
   - { type: derivesFrom, from: REQ-2, to: REQ-1 }
   - { type: derivesFrom, from: REQ-3, to: REQ-1 }
   - { type: derivesFrom, from: REQ-7, to: REQ-6 }
@@ -894,3 +1101,7 @@ links:
   - { type: derivesFrom, from: REQ-35, to: REQ-1 }
   - { type: derivesFrom, from: REQ-36, to: REQ-24 }
   - { type: derivesFrom, from: REQ-37, to: REQ-24 }
+  - { type: derivesFrom, from: REQ-38, to: REQ-8 }
+  - { type: derivesFrom, from: REQ-39, to: REQ-16 }
+  - { type: derivesFrom, from: REQ-41, to: REQ-1 }
+  - { type: derivesFrom, from: REQ-43, to: REQ-41 }

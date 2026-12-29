@@ -82,6 +82,7 @@ public class LinkServiceTests
         Assert.Empty(_links.ReceivedCalls());
     }
 
+    // AC-68
     [Fact]
     public async Task Item_cannot_link_to_itself()
     {

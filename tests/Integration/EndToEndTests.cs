@@ -28,7 +28,7 @@ public sealed class EndToEndTests : IDisposable
     }
 
     private static string ExampleWorkflow() =>
-        File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "examples", "workflow.yaml"));
+        File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "examples", "wreq", "workflow.yaml"));
 
     private Task<HttpResponseMessage> UploadAsync(string yaml) =>
         _client.PostAsync(new Uri("/workflows", UriKind.Relative), new StringContent(yaml, Encoding.UTF8, "application/yaml"));
@@ -38,14 +38,14 @@ public sealed class EndToEndTests : IDisposable
     {
         var upload = await UploadAsync(ExampleWorkflow());
         Assert.Equal(HttpStatusCode.Created, upload.StatusCode);
-        Assert.Equal("/workflows/default/1", upload.Headers.Location?.ToString());
+        Assert.Equal("/workflows/wreq/1", upload.Headers.Location?.ToString());
 
         var again = await UploadAsync(ExampleWorkflow());
         Assert.Equal(HttpStatusCode.OK, again.StatusCode);
 
         var create = await _client.PostAsJsonAsync(
             new Uri("/projects", UriKind.Relative),
-            new { key = "WREQ", name = "wreq", workflow = new { name = "default" } });
+            new { key = "WREQ", name = "wreq", workflow = new { name = "wreq" } });
         Assert.Equal(HttpStatusCode.Created, create.StatusCode);
 
         using var workflow = JsonDocument.Parse(await _client.GetStringAsync(new Uri("/projects/WREQ/workflow", UriKind.Relative)));
@@ -61,7 +61,7 @@ public sealed class EndToEndTests : IDisposable
     {
         Assert.Equal(HttpStatusCode.Created, (await UploadAsync(ExampleWorkflow())).StatusCode);
         await _client.PostAsJsonAsync(
-            new Uri("/projects", UriKind.Relative), new { key = "WREQ", name = "wreq", workflow = new { name = "default" } });
+            new Uri("/projects", UriKind.Relative), new { key = "WREQ", name = "wreq", workflow = new { name = "wreq" } });
 
         using var all = JsonDocument.Parse(await _client.GetStringAsync(new Uri("/projects/WREQ/item-types", UriKind.Relative)));
         using var documents = JsonDocument.Parse(
@@ -118,7 +118,7 @@ public sealed class EndToEndTests : IDisposable
     public async Task Items_are_created_updated_and_found_by_type_path_and_field()
     {
         await UploadAsync(ExampleWorkflow());
-        await _client.PostAsJsonAsync(new Uri("/projects", UriKind.Relative), new { key = "WREQ", name = "wreq", workflow = new { name = "default" } });
+        await _client.PostAsJsonAsync(new Uri("/projects", UriKind.Relative), new { key = "WREQ", name = "wreq", workflow = new { name = "wreq" } });
 
         var pin = await CreateItemAsync(new
         {
@@ -153,7 +153,7 @@ public sealed class EndToEndTests : IDisposable
     public async Task Links_connect_items_in_the_direction_the_workflow_allows()
     {
         await UploadAsync(ExampleWorkflow());
-        await _client.PostAsJsonAsync(new Uri("/projects", UriKind.Relative), new { key = "WREQ", name = "wreq", workflow = new { name = "default" } });
+        await _client.PostAsJsonAsync(new Uri("/projects", UriKind.Relative), new { key = "WREQ", name = "wreq", workflow = new { name = "wreq" } });
         var requirement = await CreateItemAsync(new { type = "REQ", fields = new { title = "Pin", kind = "functional", text = "Pinned." } });
         var second = await CreateItemAsync(new { type = "REQ", fields = new { title = "Keep", kind = "functional", text = "Kept." } });
         var fields = new { title = "Pinned", given = "g", when = "w", then = "t" };
@@ -234,7 +234,7 @@ public sealed class EndToEndTests : IDisposable
     public async Task Duplicate_project_key_returns_409()
     {
         await UploadAsync(ExampleWorkflow());
-        var body = new { key = "WREQ", name = "wreq", workflow = new { name = "default" } };
+        var body = new { key = "WREQ", name = "wreq", workflow = new { name = "wreq" } };
         await _client.PostAsJsonAsync(new Uri("/projects", UriKind.Relative), body);
 
         var response = await _client.PostAsJsonAsync(new Uri("/projects", UriKind.Relative), body);
@@ -242,12 +242,12 @@ public sealed class EndToEndTests : IDisposable
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
     }
 
-    // AC-1..AC-4, AC-45..AC-48, AC-50, AC-51, AC-56..AC-58
+    // AC-1..AC-4, AC-45..AC-48, AC-50, AC-51, AC-56..AC-58, AC-71
     [Fact]
     public async Task Editing_an_approved_item_adds_a_version_and_makes_its_link_suspect_until_reviewed()
     {
         await UploadAsync(ExampleWorkflow());
-        await _client.PostAsJsonAsync(new Uri("/projects", UriKind.Relative), new { key = "WREQ", name = "wreq", workflow = new { name = "default" } });
+        await _client.PostAsJsonAsync(new Uri("/projects", UriKind.Relative), new { key = "WREQ", name = "wreq", workflow = new { name = "wreq" } });
         var requirement = await CreateItemAsync(new { type = "REQ", fields = new { title = "First", kind = "functional", text = "t" } });
         await CreateItemAsync(new
         {

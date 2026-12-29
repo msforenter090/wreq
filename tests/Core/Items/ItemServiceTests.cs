@@ -308,6 +308,7 @@ public class ItemServiceTests
         await _items.Received(1).AddVersionAsync(result.Value, Arg.Any<CancellationToken>());
     }
 
+    // AC-63
     [Fact]
     public async Task Update_of_only_the_path_keeps_version_and_status()
     {
@@ -320,6 +321,7 @@ public class ItemServiceTests
         await _items.DidNotReceive().AddVersionAsync(Arg.Any<StoredItem>(), Arg.Any<CancellationToken>());
     }
 
+    // AC-64
     [Fact]
     public async Task Update_that_changes_nothing_writes_nothing()
     {
@@ -466,6 +468,7 @@ public class ItemServiceTests
         Assert.Single(_items.ReceivedCalls()); // only the read
     }
 
+    // AC-65
     [Fact]
     public async Task Update_without_a_revision_is_reported_with_the_other_errors_and_writes_nothing()
     {
@@ -560,6 +563,7 @@ public class ItemServiceTests
         Assert.Empty(_items.ReceivedCalls());
     }
 
+    // AC-70
     [Fact]
     public async Task Create_reports_each_wrong_target_and_writes_nothing()
     {
