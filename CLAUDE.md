@@ -1,7 +1,8 @@
 # wreq
 
 Requirements management backend: a lightweight, self-hosted alternative to tools like Codebeamer. Backend only: the
-web UI is a separate project (`wreq-ui`) that only talks to this API. See `README.md` for the user-facing description.
+web UI is a separate project (https://github.com/msforenter090/wreq-ui) that only talks to this API and has its own models
+of the responses, so a changed response must be followed there. See `README.md` for the user-facing description.
 
 ## Purpose
 - Keep functional and non-functional requirements and their acceptance criteria in a database, with full version history
@@ -52,7 +53,7 @@ web UI is a separate project (`wreq-ui`) that only talks to this API. See `READM
 - Dependencies point inwards: Api → Core interfaces; Infrastructure implements Core's repository interfaces; Core references neither
 
 ## Tests
-- `tests/Core` (project `Wreq.Core.Tests`): unit tests, in `Workflows/` and `Projects/`. Parser tests, and service tests with the data providers mocked (NSubstitute):
+- `tests/Core` (project `Wreq.Core.Tests`): unit tests, in a folder per feature. Parser tests, and service tests with the data providers mocked (NSubstitute):
   check which repository methods are called, with which arguments and how many times (`Received(1)`, `DidNotReceive()`)
 - `tests/Api` (project `Wreq.Api.Tests`): endpoint mapping tests in `Endpoints/`. The real API runs in memory (`ApiFactory`) with the services mocked and
   no database; check that a request calls the right service method with the right arguments, and that results map to the right status
