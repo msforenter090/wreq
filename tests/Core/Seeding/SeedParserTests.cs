@@ -45,8 +45,54 @@ public class SeedParserTests
         Assert.Equal([new SeedLink("verifies", "AC-1", "REQ-1")], seed.Links);
     }
 
+    // AC-75
+    [Fact]
+    public void A_field_can_take_its_text_from_a_file()
+    {
+        var yaml = Minimal.Replace("title: Second", "title: Second\n    given: { file: docs/given.md }", StringComparison.Ordinal);
+        var asked = new List<string>();
+
+        var seed = SeedParser.Parse(yaml, name =>
+        {
+            asked.Add(name);
+            return "# Given\r\n\r\n- a project\r\n";
+        }).Value!;
+
+        Assert.Equal(["docs/given.md"], asked);
+        Assert.Equal("# Given\n\n- a project", seed.Items[1].Fields["given"]);
+    }
+
+    // AC-76
+    [Theory]
+    [InlineData("{ file: ../secrets.md }")]
+    [InlineData("{ file: docs/../../secrets.md }")]
+    [InlineData("{ file: /etc/hostname }")]
+    [InlineData("{ file: 'C:/secrets.md' }")]
+    [InlineData("{ file: '..\\secrets.md' }")]
+    [InlineData("{ file: '' }")]
+    public void A_file_outside_the_folder_of_the_seed_is_not_read(string value)
+    {
+        var yaml = Minimal.Replace("title: Second", $"title: Second\n    given: {value}", StringComparison.Ordinal);
+
+        var result = SeedParser.Parse(yaml, name => throw new InvalidOperationException($"'{name}' was read."));
+
+        Assert.Equal("items[1].given.file", Assert.Single(result.Error!.Details!).Path);
+    }
+
+    [Theory]
+    [InlineData("{ file: missing.md }", "items[1].given.file", "'missing.md' does not exist in the folder of the seed file.")]
+    [InlineData("{ url: x }", "items[1].given", "Must be a text, or { file: <name> } to take the text from a file.")]
+    [InlineData("{ file: a.md, encoding: x }", "items[1].given", "Must be a text, or { file: <name> } to take the text from a file.")]
+    [InlineData("{ file: [a.md] }", "items[1].given", "Must be a text, or { file: <name> } to take the text from a file.")]
+    public void Rejects_a_missing_file_and_other_mappings(string value, string path, string message) =>
+        Assert.Equal(
+            [new ValidationError(path, message)],
+            Errors(Minimal.Replace("title: Second", $"title: Second\n    given: {value}", StringComparison.Ordinal)));
+
+    private static string ExampleFolder(string folder) => Path.Combine(AppContext.BaseDirectory, "examples", folder);
+
     private static SeedDefinition Example(string folder) =>
-        SeedParser.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "examples", folder, "seed.yaml"))).Value!;
+        SeedParser.Parse(File.ReadAllText(Path.Combine(ExampleFolder(folder), "seed.yaml")), name => File.ReadAllText(Path.Combine(ExampleFolder(folder), name))).Value!;
 
     [Theory]
     [InlineData("wreq", "WREQ", "wreq")]
@@ -72,6 +118,25 @@ public class SeedParserTests
         var elsewhere = seed.Links.Where(l => l.Type == "verifies" && paths[l.From] != paths[l.To]).Select(l => l.From);
 
         Assert.Empty(elsewhere);
+    }
+
+    [Theory]
+    [InlineData("wreq")]
+    [InlineData("wreq-ui")]
+    public void Every_requirement_in_the_examples_has_its_own_Markdown_file_and_no_file_is_left_over(string folder)
+    {
+        var used = new List<string>();
+        var seed = SeedParser.Parse(File.ReadAllText(Path.Combine(ExampleFolder(folder), "seed.yaml")), name =>
+        {
+            used.Add(name);
+            return "text";
+        }).Value!;
+
+        var requirements = seed.Items.Where(i => i.Type == "requirement").Select(i => $"requirements/{i.Id}.md");
+        Assert.Equal(requirements.Order(StringComparer.Ordinal), used.Where(f => f.StartsWith("requirements/", StringComparison.Ordinal)).Order(StringComparer.Ordinal));
+        var files = Directory.EnumerateFiles(ExampleFolder(folder), "*.md", SearchOption.AllDirectories)
+            .Select(f => Path.GetRelativePath(ExampleFolder(folder), f).Replace('\\', '/'));
+        Assert.Equal(files.Order(StringComparer.Ordinal), used.Order(StringComparer.Ordinal));
     }
 
     [Theory]

@@ -47,7 +47,8 @@ of the responses, so a changed response must be followed there. See `README.md` 
   Data providers are `internal`; `Wreq.IntegrationTests` sees them through `InternalsVisibleTo`
 - `src/Wreq.Api`: Minimal API endpoints in `Endpoints/`, which depend only on the service interfaces; `Wreq.Api.http` has sample requests.
   `Commands/SeedCommands.cs` has the `seed-workflow` and `seed-data` commands
-- `examples/`: a folder per project, each with a `workflow.yaml` and a `seed.yaml`; tests load all four. `wreq/` has the workflow
+- `examples/`: a folder per project, each with a `workflow.yaml` and a `seed.yaml`; tests load all four. The text of each
+  requirement is in `requirements/<id>.md`, that of each document in `docs/`; the seed names the file (`text: { file: ... }`). `wreq/` has the workflow
   `wreq` and wreq's own requirements, `wreq-ui/` the workflow `wreq-ui` (it adds screens) and the requirements of the web UI
 
 ## Dependency injection
@@ -74,7 +75,8 @@ of the responses, so a changed response must be followed there. See `README.md` 
     `POST /workflows` (an identical file creates no new version)
   - `dotnet run --project src/Wreq.Api -- seed-data ../../examples/wreq/seed.yaml` creates a project on a stored workflow,
     with its items and links, through the Core services in one transaction. Fills a new project, or an existing empty
-    one on the same workflow. Format: header of `examples/wreq/seed.yaml`
+    one on the same workflow. Format: header of `examples/wreq/seed.yaml`. `SeedParser` checks that a file it names stays in
+    the folder of the seed file; the command reads it
 - New migration: `dotnet ef migrations add <Name> --project src/Wreq.Infrastructure --output-dir Persistence/Migrations`
   (the API applies migrations on startup)
 - Add a project to the solution with `dotnet sln add --include-references false <path>`; without the flag the .NET 11 CLI

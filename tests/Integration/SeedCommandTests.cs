@@ -2,8 +2,10 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Wreq.Api.Commands;
 using Wreq.Core;
+using Wreq.Core.Items;
 using Wreq.Core.Projects;
 using Wreq.Core.Seeding;
+using Wreq.Core.Workflows;
 using Wreq.Infrastructure;
 using Wreq.Infrastructure.Persistence;
 
@@ -40,11 +42,19 @@ public sealed class SeedCommandTests : IDisposable
 
     private static string ExamplePath(string project, string file) => Path.Combine(AppContext.BaseDirectory, "examples", project, file);
 
-    private static SeedDefinition Parse(string project) => SeedParser.Parse(File.ReadAllText(ExamplePath(project, "seed.yaml"))).Value!;
+    private static SeedDefinition Parse(string project) =>
+        SeedParser.Parse(File.ReadAllText(ExamplePath(project, "seed.yaml")), name => File.ReadAllText(ExamplePath(project, name))).Value!;
 
-    /// <summary>Writes a file of the wreq example (optionally changed) to the test folder and returns its path.</summary>
+    /// <summary>Writes a file of the wreq example (optionally changed) to the test folder, with the documents it names, and returns its path.</summary>
     private string Write(string example, Func<string, string>? change = null)
     {
+        foreach (var document in Directory.EnumerateFiles(ExamplePath("wreq", ""), "*.md", SearchOption.AllDirectories))
+        {
+            var copy = Path.Combine(_folder, Path.GetRelativePath(ExamplePath("wreq", ""), document));
+            Directory.CreateDirectory(Path.GetDirectoryName(copy)!);
+            File.Copy(document, copy, overwrite: true);
+        }
+
         var text = File.ReadAllText(ExamplePath("wreq", example));
         var path = Path.Combine(_folder, example);
         File.WriteAllText(path, change?.Invoke(text) ?? text);
@@ -105,6 +115,35 @@ public sealed class SeedCommandTests : IDisposable
         Assert.Equal(0, exit);
         Assert.Equal((1, 1, Example.Items.Count, Example.Links.Count), Count());
         Assert.Contains($"Seeded project WREQ (created), pinned to workflow wreq version 1: {Example.Items.Count} items, {Example.Links.Count} links.", _output.ToString(), StringComparison.Ordinal);
+    }
+
+    // AC-75
+    [Fact]
+    public async Task The_text_of_a_document_comes_from_its_file()
+    {
+        await SeedWorkflowAsync();
+
+        await RunAsync(SeedCommands.Data, Write("seed.yaml"));
+
+        using var scope = _services.CreateScope();
+        var documents = (await scope.ServiceProvider.GetRequiredService<IItemService>().ListAsync("WREQ", ItemSearch.All with { Kind = ItemKind.Document })).Value!;
+        Assert.Contains(
+            (await File.ReadAllTextAsync(ExamplePath("wreq", "docs/architecture.md"))).TrimEnd(),
+            documents.Select(d => d.Fields["text"].MarkdownValue));
+    }
+
+    [Fact]
+    public async Task A_seed_whose_document_is_missing_stores_nothing()
+    {
+        await SeedWorkflowAsync();
+        var seed = Write("seed.yaml");
+        File.Delete(Path.Combine(_folder, "docs", "architecture.md"));
+
+        var exit = await RunAsync(SeedCommands.Data, seed);
+
+        Assert.Equal(1, exit);
+        Assert.Equal((1, 0, 0, 0), Count());
+        Assert.Contains("text.file: 'docs/architecture.md' does not exist", _error.ToString(), StringComparison.Ordinal);
     }
 
     [Fact]

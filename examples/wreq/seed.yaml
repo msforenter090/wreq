@@ -7,6 +7,8 @@
 # items: id is a name for the item inside this file only, so links can refer to it; it is not stored
 #   (the server gives every item a UUID). type is the item type's name or prefix; path is optional (default ~).
 #   Every other key is a field of the item type. Items start in their type's initial status, so no status here.
+# A longer text can be in a file of its own: text: { file: docs/architecture.md }. The name is relative to the folder of this
+#   file, and must stay in it. Here every requirement has its text in requirements/<id>.md.
 # The seed fills a new project, or an existing one that is empty and pinned to the same workflow.
 # It runs in one transaction: if anything fails, nothing is stored.
 #
@@ -26,7 +28,7 @@ items:
     title: Workflow defined in a YAML file
     kind: functional
     priority: must
-    text: A YAML workflow file defines the item types a project can use, their fields and statuses, and the link types between them.
+    text: { file: requirements/REQ-6.md }
     rationale: Each project can track the kinds of items it needs without changes to the code.
 
   - id: REQ-7
@@ -35,7 +37,7 @@ items:
     title: Workflow errors point at the problem
     kind: functional
     priority: must
-    text: An invalid workflow file is rejected with all problems found, each with the path of the offending element, e.g. `itemTypes.requirement.prefix`. A YAML syntax error is reported with its line and column.
+    text: { file: requirements/REQ-7.md }
 
   - id: REQ-8
     type: requirement
@@ -43,7 +45,7 @@ items:
     title: Versioned workflow storage
     kind: functional
     priority: must
-    text: Uploading a changed workflow file stores it as the next version of that workflow. Uploading a file identical to the latest version stores nothing. Stored versions are never changed or deleted.
+    text: { file: requirements/REQ-8.md }
     rationale: Projects depend on the exact version they are pinned to.
 
   - id: REQ-9
@@ -52,7 +54,7 @@ items:
     title: Validate a workflow without storing it
     kind: functional
     priority: should
-    text: A workflow file can be checked without storing it. The response holds the parsed definition, or the same errors an upload would give.
+    text: { file: requirements/REQ-9.md }
 
   - id: REQ-10
     type: requirement
@@ -60,7 +62,7 @@ items:
     title: Statuses per item type
     kind: functional
     priority: must
-    text: Each item type declares its own statuses and its initial status.
+    text: { file: requirements/REQ-10.md }
     rationale: A behavioural test or a decision goes through different states than a requirement.
 
   - id: REQ-11
@@ -69,7 +71,7 @@ items:
     title: Free-standing documents
     kind: functional
     priority: must
-    text: An item type can be marked as a document (test plan, design document, environments). A document is an item like any other, and its content is in the Markdown fields its type declares.
+    text: { file: requirements/REQ-11.md }
     rationale: Project documentation is kept next to the requirements and found the same way.
 
   - id: REQ-12
@@ -78,7 +80,7 @@ items:
     title: Field types
     kind: functional
     priority: must
-    text: A field is a string, Markdown, an enum with a list of allowed values, or a whole number with an optional minimum and maximum. A field can be required.
+    text: { file: requirements/REQ-12.md }
 
   - id: REQ-13
     type: requirement
@@ -86,7 +88,7 @@ items:
     title: Title on every item type
     kind: constraint
     priority: must
-    text: Every item type declares a required string field `title`, and cannot declare a field with a name the system uses, such as `id`, `status` or `path`.
+    text: { file: requirements/REQ-13.md }
     rationale: Lists and reports need a label for every item, whatever its type.
 
   - id: REQ-14
@@ -95,7 +97,7 @@ items:
     title: Older workflow schema versions stay readable
     kind: constraint
     priority: must
-    text: Workflow files written in schema version 1 can still be uploaded and used after schema version 2 was introduced.
+    text: { file: requirements/REQ-14.md }
     rationale: Stored workflow files never change, and existing projects stay pinned to them.
 
   - id: REQ-15
@@ -104,7 +106,7 @@ items:
     title: Workflow file size limit
     kind: non-functional
     priority: should
-    text: A workflow file sent to the API is limited to 256 KB.
+    text: { file: requirements/REQ-15.md }
 
   - id: REQ-38
     type: requirement
@@ -112,7 +114,7 @@ items:
     title: Read stored workflows
     kind: functional
     priority: must
-    text: All stored workflows can be listed with their versions, and the definition of each version can be read.
+    text: { file: requirements/REQ-38.md }
     rationale: An author can see what a project would be pinned to before creating it.
 
   # ---------------------------------------------------------------- Requirements: projects
@@ -122,7 +124,7 @@ items:
     title: Workflow pinned to project
     kind: constraint
     priority: must
-    text: A project is bound to one workflow version at creation and keeps it. Editing a workflow file creates a new workflow version.
+    text: { file: requirements/REQ-5.md }
 
   - id: REQ-16
     type: requirement
@@ -130,7 +132,7 @@ items:
     title: Projects with a unique key
     kind: functional
     priority: must
-    text: A project has a name and a unique key of 2 to 10 uppercase letters or digits, starting with a letter. When no workflow version is given, the project gets the latest one.
+    text: { file: requirements/REQ-16.md }
 
   - id: REQ-17
     type: requirement
@@ -138,7 +140,7 @@ items:
     title: Discover the item types of a project
     kind: functional
     priority: must
-    text: The API lists the item types of a project with their fields and statuses, optionally only the ordinary items or only the documents.
+    text: { file: requirements/REQ-17.md }
     rationale: A client or an agent can find out what a project contains without knowing its workflow file.
 
   - id: REQ-39
@@ -147,7 +149,7 @@ items:
     title: Read projects and their workflow
     kind: functional
     priority: must
-    text: Projects can be listed, and read by their key, with the workflow version they are pinned to. The definition of that version can be read from the project.
+    text: { file: requirements/REQ-39.md }
     rationale: A client such as the web UI builds its lists and forms from the workflow of the project.
 
   # ---------------------------------------------------------------- Requirements: items
@@ -157,7 +159,7 @@ items:
     title: Create items checked against the workflow
     kind: functional
     priority: must
-    text: An item is created with a type and field values, which are checked against the workflow the project is pinned to. The item starts in the initial status of its type.
+    text: { file: requirements/REQ-18.md }
 
   - id: REQ-19
     type: requirement
@@ -165,7 +167,7 @@ items:
     title: Read and update an item
     kind: functional
     priority: must
-    text: An item can be read by its id and updated. An update replaces all fields and is checked like a new item. The path is kept when the update leaves it out.
+    text: { file: requirements/REQ-19.md }
 
   - id: REQ-20
     type: requirement
@@ -173,7 +175,7 @@ items:
     title: Only UUIDs leave the server
     kind: constraint
     priority: must
-    text: Items and links are identified by a UUID outside the server. Internal integer ids are never shown.
+    text: { file: requirements/REQ-20.md }
     rationale: Sequential ids would expose business metrics, such as how many items exist.
 
   - id: REQ-21
@@ -182,7 +184,7 @@ items:
     title: Virtual item paths
     kind: functional
     priority: must
-    text: An item has a virtual path such as `~/requirements/functional`, where `~` is the project root. Paths follow Unix naming and are used only for search and filtering. What a path says is up to the author.
+    text: { file: requirements/REQ-21.md }
     rationale: Authors can organise items their own way without the tool storing them in folders.
 
   - id: REQ-22
@@ -191,7 +193,7 @@ items:
     title: Search items
     kind: functional
     priority: must
-    text: Items can be searched by type, kind, path and field values. A field condition names an item type prefix (`REQ:field.kind=functional`) or all types (`*:field.kind=functional`). All conditions must hold.
+    text: { file: requirements/REQ-22.md }
 
   - id: REQ-23
     type: requirement
@@ -199,7 +201,7 @@ items:
     title: Field values can be queried
     kind: constraint
     priority: must
-    text: Field values are stored as one database row per field, in a column for the type of the value, not as JSON.
+    text: { file: requirements/REQ-23.md }
     rationale: Searching by field value has to work in the database.
 
   - id: REQ-1
@@ -208,7 +210,7 @@ items:
     title: Versioned item history
     kind: functional
     priority: must
-    text: Changing the fields of an item creates a new version, which starts in the initial status of the type. Only an item in its initial status is overwritten instead. All versions can be listed and read, and moving an item to another path creates no version.
+    text: { file: requirements/REQ-1.md }
     rationale: Baselines, diffs and suspect links all depend on old versions staying intact. An item in its initial status is still being written, so its edits are not worth keeping.
 
   - id: REQ-3
@@ -217,7 +219,7 @@ items:
     title: Optimistic concurrency on edits
     kind: functional
     priority: must
-    text: Every item has a revision number that goes up on every change, including edits of a draft and status changes. An update or a status change must state the revision it is based on. If the item has changed since, it is rejected with 409 Conflict.
+    text: { file: requirements/REQ-3.md }
     rationale: The version alone is not enough, because a draft is overwritten and a status is changed without a new version.
 
   - id: REQ-34
@@ -226,7 +228,7 @@ items:
     title: Change the status of an item
     kind: functional
     priority: must
-    text: The status of the current version of an item can be changed to any status the workflow declares for its type. This creates no new version.
+    text: { file: requirements/REQ-34.md }
     rationale: The workflow lists the statuses but no transitions between them, so any order is allowed for now.
 
   # ---------------------------------------------------------------- Requirements: links
@@ -236,7 +238,7 @@ items:
     title: Typed links between items
     kind: functional
     priority: must
-    text: Two items of a project can be linked with a link type from the workflow. The types of both items must match the direction of the link type, and an item cannot link to itself.
+    text: { file: requirements/REQ-24.md }
     rationale: Links trace a requirement to its acceptance criteria and tests.
 
   - id: REQ-25
@@ -245,7 +247,7 @@ items:
     title: No duplicate links
     kind: constraint
     priority: must
-    text: There is at most one active link of the same type between the same two items in the same direction.
+    text: { file: requirements/REQ-25.md }
 
   - id: REQ-26
     type: requirement
@@ -253,7 +255,7 @@ items:
     title: List links
     kind: functional
     priority: must
-    text: The links of a project can be listed, optionally only those of one link type, those that start or end at one item, or those that are suspect.
+    text: { file: requirements/REQ-26.md }
 
   - id: REQ-27
     type: requirement
@@ -261,7 +263,7 @@ items:
     title: Removed links are kept for history
     kind: functional
     priority: must
-    text: A link can be removed. It is no longer shown, but its record is kept with when and by whom it was removed.
+    text: { file: requirements/REQ-27.md }
 
   - id: REQ-36
     type: requirement
@@ -269,7 +271,7 @@ items:
     title: Create an item together with its links
     kind: functional
     priority: must
-    text: The links from a new item to existing items can be given when the item is created. The item and its links are stored together or not at all.
+    text: { file: requirements/REQ-36.md }
     rationale: Linking in a second step is easily forgotten.
 
   - id: REQ-37
@@ -278,7 +280,7 @@ items:
     title: Links the workflow requires
     kind: functional
     priority: must
-    text: A workflow can mark a link type as required. An item of the type it starts at cannot be created without such a link, and its last one cannot be removed.
+    text: { file: requirements/REQ-37.md }
     rationale: The workflow, not the author, makes sure that every acceptance criterion verifies a requirement.
 
   - id: REQ-2
@@ -287,7 +289,7 @@ items:
     title: Suspect links on change
     kind: functional
     priority: must
-    text: When an item gets a new version, every link pointing to it whose link type has `suspectOnChange` is marked suspect until an author marks it reviewed. A review states the version of the item that was checked, which must be its current version and no longer in its initial status. The last review is kept with when and by whom it was made.
+    text: { file: requirements/REQ-2.md }
     rationale: An item in its initial status is overwritten without a new version, so a link reviewed too early would not turn suspect again.
 
   # ---------------------------------------------------------------- Requirements: seeding
@@ -297,7 +299,7 @@ items:
     title: Seed a workflow from the command line
     kind: functional
     priority: should
-    text: The `seed-workflow` command uploads a workflow file to the database and exits without starting the web server.
+    text: { file: requirements/REQ-28.md }
 
   - id: REQ-29
     type: requirement
@@ -305,8 +307,17 @@ items:
     title: Seed project data from the command line
     kind: functional
     priority: should
-    text: The `seed-data` command creates a project with its items and links from a seed file, with the same checks as the API. It stores everything or nothing, and never adds to a project that already has items.
+    text: { file: requirements/REQ-29.md }
     rationale: The requirements of wreq itself are kept in a local wreq instance.
+
+  - id: REQ-45
+    type: requirement
+    path: ~/implemented/seeding
+    title: Texts from Markdown files
+    kind: functional
+    priority: should
+    text: { file: requirements/REQ-45.md }
+    rationale: Long texts are hard to read and edit inside YAML. As files, an editor or GitHub can show them formatted.
 
   # ---------------------------------------------------------------- Requirements: platform
   - id: REQ-30
@@ -315,7 +326,7 @@ items:
     title: Database is the source of truth
     kind: constraint
     priority: must
-    text: All data is stored in a SQLite database. The database schema is brought up to date when the application starts.
+    text: { file: requirements/REQ-30.md }
 
   - id: REQ-31
     type: requirement
@@ -323,7 +334,7 @@ items:
     title: Uniform error responses
     kind: functional
     priority: must
-    text: The API reports expected failures as problem details (RFC 9457) with a stable error code. Validation failures list each problem with its path.
+    text: { file: requirements/REQ-31.md }
 
   - id: REQ-32
     type: requirement
@@ -331,7 +342,7 @@ items:
     title: Interactive API documentation
     kind: functional
     priority: should
-    text: In the Development environment the API serves an OpenAPI document and Swagger UI.
+    text: { file: requirements/REQ-32.md }
 
   - id: REQ-33
     type: requirement
@@ -339,7 +350,7 @@ items:
     title: Creation and update records
     kind: functional
     priority: must
-    text: Every item records when and by whom it was created and last updated. Times are in UTC with millisecond precision.
+    text: { file: requirements/REQ-33.md }
     rationale: Until users exist, a fixed name is recorded.
 
   # ---------------------------------------------------------------- Requirements: planned
@@ -350,7 +361,7 @@ items:
     title: Item read latency
     kind: non-functional
     priority: should
-    text: Reading a single item responds within 200 ms at the 95th percentile for a project with 5,000 items.
+    text: { file: requirements/REQ-4.md }
 
   - id: REQ-35
     type: requirement
@@ -358,7 +369,7 @@ items:
     title: Branching item versions
     kind: functional
     priority: should
-    text: More than one version of an item can be based on the same earlier version, so an item can be developed in parallel branches. Each version records the version it is based on.
+    text: { file: requirements/REQ-35.md }
     rationale: Today the versions of an item form a straight line. How branches are named, chosen as current and merged is still to be decided.
 
   - id: REQ-40
@@ -367,7 +378,7 @@ items:
     title: Delete items
     kind: functional
     priority: should
-    text: An item that is no longer needed can be deleted.
+    text: { file: requirements/REQ-40.md }
     rationale: Until then an item can only be set to a status such as obsolete. What happens to its versions and links is still to be decided.
 
   - id: REQ-41
@@ -376,7 +387,7 @@ items:
     title: Baselines
     kind: functional
     priority: must
-    text: A baseline records which version every item of a project had at one point in time. Two baselines can be compared, and the differences are given as a change report.
+    text: { file: requirements/REQ-41.md }
     rationale: Clients approve a fixed state of the requirements, and later changes to it must be visible.
 
   - id: REQ-42
@@ -385,7 +396,7 @@ items:
     title: Users and roles
     kind: functional
     priority: must
-    text: People sign in, and their role in a project (author or reviewer) decides what they can read and change. An administrator manages the users.
+    text: { file: requirements/REQ-42.md }
     rationale: Until then a fixed name is recorded for every change, and the API can only be used on one computer.
 
   - id: REQ-43
@@ -394,7 +405,7 @@ items:
     title: Review and approval by clients
     kind: functional
     priority: must
-    text: A client can comment on a baseline, and approve or reject it. Each decision is kept with who made it and when.
+    text: { file: requirements/REQ-43.md }
     rationale: Whether an approval needs a formal signature is still to be decided.
 
   - id: REQ-44
@@ -403,8 +414,33 @@ items:
     title: Access for AI agents
     kind: functional
     priority: should
-    text: An AI coding agent can find and read the requirements of a project through an MCP server, with the same rules as the API.
+    text: { file: requirements/REQ-44.md }
     rationale: The requirements stay the reference while code is written. Whether an agent may also change them is still to be decided.
+
+  # ---------------------------------------------------------------- Documents
+  - id: VS-1
+    type: visionAndScope
+    path: ~/docs
+    title: What wreq is for
+    text: { file: docs/vision-and-scope.md }
+
+  - id: DD-1
+    type: designDocument
+    path: ~/docs
+    title: Architecture of the backend
+    text: { file: docs/architecture.md }
+
+  - id: TS-1
+    type: testStrategy
+    path: ~/docs
+    title: How wreq is tested
+    text: { file: docs/test-strategy.md }
+
+  - id: ENV-1
+    type: environments
+    path: ~/docs
+    title: Where wreq runs
+    text: { file: docs/environments.md }
 
   # ---------------------------------------------------------------- Acceptance criteria: workflows
   - id: AC-6
@@ -955,6 +991,22 @@ items:
     when: An author runs `seed-data` with it
     then: The command fails and says to upload the workflow first, and nothing is stored
 
+  - id: AC-75
+    type: acceptanceCriterion
+    path: ~/implemented/seeding
+    title: Document taken from its file
+    given: "A seed file with a design document whose text is `{ file: docs/architecture.md }`"
+    when: An author runs `seed-data` with it
+    then: The document has the text of that file
+
+  - id: AC-76
+    type: acceptanceCriterion
+    path: ~/implemented/seeding
+    title: File outside the folder refused
+    given: "A seed file with the text `{ file: ../secrets.md }`"
+    when: An author runs `seed-data` with it
+    then: The command fails with an error at that text, the file is not read, and nothing is stored
+
   # ---------------------------------------------------------------- Acceptance criteria: platform
   - id: AC-41
     type: acceptanceCriterion
@@ -1080,6 +1132,8 @@ links:
   - { type: verifies, from: AC-72, to: REQ-29 }
   - { type: verifies, from: AC-73, to: REQ-29 }
   - { type: verifies, from: AC-74, to: REQ-30 }
+  - { type: verifies, from: AC-75, to: REQ-45 }
+  - { type: verifies, from: AC-76, to: REQ-45 }
   - { type: derivesFrom, from: REQ-2, to: REQ-1 }
   - { type: derivesFrom, from: REQ-3, to: REQ-1 }
   - { type: derivesFrom, from: REQ-7, to: REQ-6 }
@@ -1105,3 +1159,4 @@ links:
   - { type: derivesFrom, from: REQ-39, to: REQ-16 }
   - { type: derivesFrom, from: REQ-41, to: REQ-1 }
   - { type: derivesFrom, from: REQ-43, to: REQ-41 }
+  - { type: derivesFrom, from: REQ-45, to: REQ-29 }

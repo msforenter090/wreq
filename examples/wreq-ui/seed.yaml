@@ -20,7 +20,7 @@ items:
     title: List of projects
     kind: functional
     priority: must
-    text: The start page lists all projects with their key and the workflow version they are pinned to. A project opens on its map.
+    text: { file: requirements/REQ-1.md }
 
   # ---------------------------------------------------------------- Requirements: map
   - id: REQ-2
@@ -29,7 +29,7 @@ items:
     title: Map of a project
     kind: functional
     priority: must
-    text: A project can be seen as a map. On top are the item types of its workflow with the links between them, and below them the items of the project, grouped by path.
+    text: { file: requirements/REQ-2.md }
     rationale: One picture shows both how the project is meant to be linked and how it is linked.
 
   - id: REQ-3
@@ -38,7 +38,7 @@ items:
     title: Map opened step by step
     kind: usability
     priority: must
-    text: Paths and items start closed. Opening a path shows its items, and opening an item shows the items that link to it on its right. Everything can be closed again at once.
+    text: { file: requirements/REQ-3.md }
     rationale: All items and links of a project at the same time cannot be read.
 
   - id: REQ-4
@@ -47,7 +47,7 @@ items:
     title: Derived requirements as a tree
     kind: usability
     priority: must
-    text: A requirement that derives from another one in the same path is indented under it, with the dashed lines of a tree. Each branch of the tree can be closed.
+    text: { file: requirements/REQ-4.md }
     rationale: Arrows between items in the same column cross each other and are hard to follow.
 
   - id: REQ-5
@@ -56,7 +56,7 @@ items:
     title: Source in another path is named
     kind: usability
     priority: must
-    text: When a requirement derives from one it is not indented under, a label above it names that requirement and leads to it.
+    text: { file: requirements/REQ-5.md }
 
   - id: REQ-6
     type: requirement
@@ -64,7 +64,7 @@ items:
     title: Closed parts say what they hide
     kind: usability
     priority: must
-    text: A closed path, item or branch on the map shows how many items it hides, and whether some of their links are suspect.
+    text: { file: requirements/REQ-6.md }
     rationale: Something that needs attention must not disappear by closing it.
 
   - id: REQ-7
@@ -73,7 +73,7 @@ items:
     title: Zoom on the map
     kind: usability
     priority: should
-    text: The map can be made smaller and larger, from 40 to 160 percent.
+    text: { file: requirements/REQ-7.md }
 
   # ---------------------------------------------------------------- Requirements: items
   - id: REQ-8
@@ -82,7 +82,7 @@ items:
     title: Item list with a path tree
     kind: functional
     priority: must
-    text: The items of a project can be seen as a list, next to a tree of their paths. The list can be limited to a path with everything below it, and to one item type.
+    text: { file: requirements/REQ-8.md }
 
   - id: REQ-9
     type: requirement
@@ -90,7 +90,7 @@ items:
     title: Search while typing
     kind: functional
     priority: must
-    text: Words typed in the search box are searched in the titles and texts of all items, in every view, without pressing Enter.
+    text: { file: requirements/REQ-9.md }
 
   - id: REQ-10
     type: requirement
@@ -98,7 +98,7 @@ items:
     title: Find items nothing links to
     kind: functional
     priority: should
-    text: A requirement without any acceptance criterion or screen says so on the map, in the list and in its details, and the list can be limited to such items.
+    text: { file: requirements/REQ-10.md }
     rationale: A gap in the requirements is easy to miss when only what exists is shown.
 
   - id: REQ-11
@@ -107,7 +107,7 @@ items:
     title: Suspect links stand out
     kind: functional
     priority: must
-    text: Every view marks suspect links in red. The details of an item also say at which version the link was reviewed, and at which version its target is now.
+    text: { file: requirements/REQ-11.md }
 
   # ---------------------------------------------------------------- Requirements: 3D view
   - id: REQ-12
@@ -116,7 +116,7 @@ items:
     title: Project as a tree in 3D
     kind: functional
     priority: could
-    text: A project can be seen as a tree in space that can be turned and zoomed. The project is in the middle, with a branch for each path and every item under the one it links to. The more items depend on an item, the larger its dot.
+    text: { file: requirements/REQ-12.md }
     rationale: It shows the shape of a whole project at once, which neither the map nor the list does.
 
   - id: REQ-13
@@ -125,7 +125,7 @@ items:
     title: 3D view respects the wish for less motion
     kind: accessibility
     priority: must
-    text: The tree turns by itself until the user stops it. It does not when the computer is set to show less motion.
+    text: { file: requirements/REQ-13.md }
 
   - id: REQ-14
     type: requirement
@@ -133,7 +133,7 @@ items:
     title: 3D view explains why it cannot start
     kind: usability
     priority: should
-    text: In a browser without WebGL the 3D view says what is missing, and where the same items can be seen.
+    text: { file: requirements/REQ-14.md }
 
   # ---------------------------------------------------------------- Requirements: details
   - id: REQ-15
@@ -142,7 +142,7 @@ items:
     title: Details beside every view
     kind: functional
     priority: must
-    text: The selected item is shown beside every view, with its fields in the order of the workflow, its status and version, and its links in both directions. A click on a linked item selects that one.
+    text: { file: requirements/REQ-15.md }
 
   - id: REQ-16
     type: requirement
@@ -150,7 +150,7 @@ items:
     title: Markdown shown safely
     kind: constraint
     priority: must
-    text: Markdown fields are shown formatted. HTML in them is shown as text, images are not loaded, and only web and mail links can be followed.
+    text: { file: requirements/REQ-16.md }
     rationale: The text of an item must not be able to run code in the browser, or to make it call another server.
 
   - id: REQ-17
@@ -159,7 +159,16 @@ items:
     title: Status changed in the details
     kind: functional
     priority: must
-    text: The status of an item can be changed right in its details, to any status the workflow declares for its type. It is saved at once.
+    text: { file: requirements/REQ-17.md }
+
+  - id: REQ-40
+    type: requirement
+    path: ~/implemented/details
+    title: Read an item in full width
+    kind: functional
+    priority: must
+    text: { file: requirements/REQ-40.md }
+    rationale: The details panel is too narrow for a document with tables and code.
 
   # ---------------------------------------------------------------- Requirements: editing
   - id: REQ-18
@@ -168,7 +177,7 @@ items:
     title: Form made from the workflow
     kind: functional
     priority: must
-    text: Items are created and edited in a form that has the fields the workflow declares for their type. Enum fields offer their values, whole number fields say their limits, and required fields are marked.
+    text: { file: requirements/REQ-18.md }
     rationale: Each project has its own item types, so no form can be written in advance.
 
   - id: REQ-19
@@ -177,7 +186,7 @@ items:
     title: Markdown preview
     kind: usability
     priority: should
-    text: While a Markdown field is edited, the user can switch to how it will look and back.
+    text: { file: requirements/REQ-19.md }
 
   - id: REQ-20
     type: requirement
@@ -185,7 +194,7 @@ items:
     title: Refused values explained at the field
     kind: usability
     priority: must
-    text: When the API refuses a value, its message is shown at the field it is about, and everything typed stays in the form.
+    text: { file: requirements/REQ-20.md }
     rationale: The rules are checked in one place, the API. The UI only shows the result.
 
   - id: REQ-21
@@ -194,7 +203,7 @@ items:
     title: Form says what saving causes
     kind: usability
     priority: must
-    text: Before an item is saved that has left its initial status, the form says which version saving creates, and how many links it turns suspect.
+    text: { file: requirements/REQ-21.md }
 
   - id: REQ-22
     type: requirement
@@ -202,7 +211,7 @@ items:
     title: Changes made elsewhere are not overwritten silently
     kind: functional
     priority: must
-    text: When an item was changed elsewhere while it was being edited, the form shows both texts of every field changed on both sides. The user decides which one is kept. All other fields get the stored text.
+    text: { file: requirements/REQ-22.md }
     rationale: Otherwise the last one to save would undo the work of the others without knowing it.
 
   - id: REQ-23
@@ -211,7 +220,7 @@ items:
     title: Typed text is not lost by accident
     kind: usability
     priority: must
-    text: The user is asked before unsaved changes are dropped, whether by selecting another item, by closing the form or by closing the tab. Changing the view, the search or a filter keeps the form open.
+    text: { file: requirements/REQ-23.md }
 
   - id: REQ-24
     type: requirement
@@ -219,7 +228,7 @@ items:
     title: Create an item from the one it belongs to
     kind: functional
     priority: must
-    text: The details of an item have a button for each kind of item that can link to it, such as "Add acceptance criterion". The new item starts in the same path, and is stored together with its link.
+    text: { file: requirements/REQ-24.md }
     rationale: Linking in a second step is easily forgotten.
 
   - id: REQ-25
@@ -228,7 +237,7 @@ items:
     title: Add and remove links
     kind: functional
     priority: must
-    text: Two existing items can be linked, with a search for the other item. A link can be removed after a confirmation. When the workflow requires the link, the UI explains why it has to stay.
+    text: { file: requirements/REQ-25.md }
 
   - id: REQ-26
     type: requirement
@@ -236,8 +245,17 @@ items:
     title: Long texts
     kind: constraint
     priority: should
-    text: The text of one field can be up to 900 KB.
+    text: { file: requirements/REQ-26.md }
     rationale: Whole documents are written in a single Markdown field.
+
+  - id: REQ-41
+    type: requirement
+    path: ~/implemented/editing
+    title: Write beside a live preview
+    kind: usability
+    priority: should
+    text: { file: requirements/REQ-41.md }
+    rationale: A document is too long to write in a narrow panel, or to check by switching back and forth.
 
   # ---------------------------------------------------------------- Requirements: platform
   - id: REQ-27
@@ -246,7 +264,7 @@ items:
     title: Only the API is used
     kind: constraint
     priority: must
-    text: The UI reads and changes data only through the wreq API, and never opens its database.
+    text: { file: requirements/REQ-27.md }
     rationale: Every rule is checked in one place, whoever makes the change.
 
   - id: REQ-28
@@ -255,7 +273,7 @@ items:
     title: Any workflow can be shown
     kind: constraint
     priority: must
-    text: Item types, fields, statuses and links come from the workflow of the project. The UI works for a workflow it has never seen.
+    text: { file: requirements/REQ-28.md }
 
   - id: REQ-29
     type: requirement
@@ -263,7 +281,7 @@ items:
     title: Address holds what is shown
     kind: usability
     priority: must
-    text: The address holds the view, the selected item, the path, the type and the search, so bookmarks, the back button and reloading the page work.
+    text: { file: requirements/REQ-29.md }
 
   - id: REQ-30
     type: requirement
@@ -271,7 +289,7 @@ items:
     title: Light and dark
     kind: usability
     priority: should
-    text: The UI follows the light or dark setting of the computer until the user chooses with a button. The choice is kept in the browser. The page never appears in the wrong colors first.
+    text: { file: requirements/REQ-30.md }
 
   - id: REQ-31
     type: requirement
@@ -279,7 +297,7 @@ items:
     title: Failures explained, with a way on
     kind: usability
     priority: must
-    text: When the API does not answer, the page says so and the request can be tried again. When the server of the UI itself stops, a box says so, and the page continues by itself once the server is back.
+    text: { file: requirements/REQ-31.md }
 
   - id: REQ-32
     type: requirement
@@ -287,7 +305,7 @@ items:
     title: Works without internet access
     kind: constraint
     priority: should
-    text: Everything the pages need comes from the UI's own server.
+    text: { file: requirements/REQ-32.md }
 
   - id: REQ-33
     type: requirement
@@ -295,7 +313,7 @@ items:
     title: Only for this computer
     kind: constraint
     priority: must
-    text: The UI answers only requests that address it as `localhost` or `127.0.0.1`.
+    text: { file: requirements/REQ-33.md }
     rationale: There is no login yet, so anyone who can reach the UI could change everything.
 
   - id: REQ-34
@@ -304,7 +322,7 @@ items:
     title: Usable in a narrow window
     kind: usability
     priority: could
-    text: In a window up to 900 pixels wide the details are below the view instead of beside it.
+    text: { file: requirements/REQ-34.md }
 
   # ---------------------------------------------------------------- Requirements: planned
   # The later ones have no acceptance criterion yet: those are written when the details are decided.
@@ -314,7 +332,7 @@ items:
     title: Review suspect links
     kind: functional
     priority: must
-    text: All suspect links of a project can be seen in one place. For each one the user sees what changed in the item it points to since the last review, and can confirm that the link is still valid.
+    text: { file: requirements/REQ-35.md }
     rationale: Until then a link can only be reviewed through the API, without seeing what changed.
 
   - id: REQ-36
@@ -323,7 +341,7 @@ items:
     title: Version history
     kind: functional
     priority: must
-    text: All versions of an item can be seen, with who created each one and when, and what changed between two of them.
+    text: { file: requirements/REQ-36.md }
 
   - id: REQ-37
     type: requirement
@@ -331,7 +349,7 @@ items:
     title: Sign in
     kind: functional
     priority: must
-    text: A user signs in, and sees and changes only what their role in a project allows.
+    text: { file: requirements/REQ-37.md }
     rationale: Needs users in the API first. After that the UI can be used from other computers.
 
   - id: REQ-38
@@ -340,7 +358,7 @@ items:
     title: Baselines
     kind: functional
     priority: should
-    text: A baseline of a project can be created, seen as it was, and compared with another one or with the current items.
+    text: { file: requirements/REQ-38.md }
     rationale: Needs baselines in the API first.
 
   - id: REQ-39
@@ -349,7 +367,7 @@ items:
     title: Clients approve a baseline
     kind: functional
     priority: should
-    text: A client who signs in can read a baseline, comment on it, and approve or reject it.
+    text: { file: requirements/REQ-39.md }
     rationale: Needs approvals in the API first.
 
   # ---------------------------------------------------------------- Screens
@@ -397,8 +415,23 @@ items:
     type: screen
     path: ~/screens
     title: Item form
-    purpose: Create or edit an item. It takes the place of the details panel, so the view beside it can still be used.
+    purpose: Create or edit an item. It takes the place of the details panel, so the view beside it can still be used. For a document it takes the whole page, with a live preview.
     implementation: src/Wreq.Web/Components/Shared/ItemForm.razor
+
+  - id: SCR-7
+    type: screen
+    path: ~/screens
+    title: Reading view
+    purpose: Read a document, or another item with long texts, in full width.
+    address: /projects/{key}/read?item={id}
+    implementation: src/Wreq.Web/Components/Shared/ItemReader.razor
+
+  # ---------------------------------------------------------------- Documents
+  - id: DD-1
+    type: designDocument
+    path: ~/docs
+    title: How a project is drawn
+    text: { file: docs/drawing-a-project.md }
 
   # ---------------------------------------------------------------- Acceptance criteria: projects
   - id: AC-1
@@ -597,6 +630,22 @@ items:
     when: The user changes its status
     then: The status is not saved, the page says why, and it shows the current state of the requirement
 
+  - id: AC-52
+    type: acceptanceCriterion
+    path: ~/implemented/details
+    title: Document read in full width
+    given: A selected document
+    when: The user chooses to read it, and closes it again
+    then: Its text takes the place of the map, with its status and links still beside it, and then the map is back
+
+  - id: AC-53
+    type: acceptanceCriterion
+    path: ~/implemented/details
+    title: Jump to a part of a document
+    given: An open document with the headings Tables and Colors
+    when: The user clicks Colors in the table of contents
+    then: The part with that heading is in view, and the address leads to it
+
   # ---------------------------------------------------------------- Acceptance criteria: editing
   - id: AC-25
     type: acceptanceCriterion
@@ -701,6 +750,22 @@ items:
     given: A form for a document with a text of 900 KB
     when: The user saves it
     then: The whole text is stored
+
+  - id: AC-54
+    type: acceptanceCriterion
+    path: ~/implemented/editing
+    title: Preview follows the typing
+    given: A document that is being edited in the wide form
+    when: The user types `## Costs`
+    then: The heading Costs appears in the preview beside it, without another click
+
+  - id: AC-55
+    type: acceptanceCriterion
+    path: ~/implemented/editing
+    title: Form made wide and narrow again
+    given: A requirement that is being edited beside the map, with a new title typed
+    when: The user makes the form wide, and then narrow again
+    then: The map was hidden and is back, and the typed title is still there
 
   # ---------------------------------------------------------------- Acceptance criteria: platform
   - id: AC-38
@@ -824,7 +889,7 @@ items:
     title: Blazor on the server for the web UI
     context: The API is written in C#. The UI needs forms that follow the workflow of each project, and a map drawn from its data.
     decision: The UI is a Blazor application whose pages run on the server. The browser only shows them, over a permanent connection.
-    consequences: The whole UI is written in C#, and only the 3D view, the theme and the connection box need JavaScript. A page does not work without its server, and each click travels to it and back.
+    consequences: The whole UI is written in C#, and only a few things in the browser, such as the 3D view and the theme, need JavaScript. A page does not work without its server, and each click travels to it and back.
     alternatives: A JavaScript framework with TypeScript, which would be a second language to maintain. Blazor in the browser, which needs a larger first download.
 
   - id: ADR-2
@@ -879,6 +944,8 @@ links:
   - { type: implements, from: SCR-6, to: REQ-21 }
   - { type: implements, from: SCR-6, to: REQ-22 }
   - { type: implements, from: SCR-6, to: REQ-23 }
+  - { type: implements, from: SCR-6, to: REQ-41 }
+  - { type: implements, from: SCR-7, to: REQ-40 }
   - { type: verifies, from: AC-1, to: REQ-1 }
   - { type: verifies, from: AC-2, to: REQ-1 }
   - { type: verifies, from: AC-3, to: REQ-2 }
@@ -931,6 +998,10 @@ links:
   - { type: verifies, from: AC-49, to: REQ-35 }
   - { type: verifies, from: AC-50, to: REQ-35 }
   - { type: verifies, from: AC-51, to: REQ-36 }
+  - { type: verifies, from: AC-52, to: REQ-40 }
+  - { type: verifies, from: AC-53, to: REQ-40 }
+  - { type: verifies, from: AC-54, to: REQ-41 }
+  - { type: verifies, from: AC-55, to: REQ-41 }
   - { type: derivesFrom, from: REQ-3, to: REQ-2 }
   - { type: derivesFrom, from: REQ-4, to: REQ-2 }
   - { type: derivesFrom, from: REQ-5, to: REQ-4 }
@@ -952,3 +1023,5 @@ links:
   - { type: derivesFrom, from: REQ-33, to: REQ-27 }
   - { type: derivesFrom, from: REQ-35, to: REQ-11 }
   - { type: derivesFrom, from: REQ-39, to: REQ-38 }
+  - { type: derivesFrom, from: REQ-40, to: REQ-15 }
+  - { type: derivesFrom, from: REQ-41, to: REQ-19 }

@@ -78,7 +78,8 @@ dotnet run --project src/Wreq.Api -- seed-data ../../examples/wreq-ui/seed.yaml
 
 The commands exit when done, without starting the API. `seed-workflow` can be repeated: an identical file creates no new
 version. `seed-data` needs the workflow to be stored first, and refuses a project that already has items. The seed file
-format is described at the top of `examples/wreq/seed.yaml`.
+format is described at the top of `examples/wreq/seed.yaml`. A longer text can be in a Markdown file next to the seed file:
+`text: { file: docs/architecture.md }`.
 
 The same can be done over HTTP; sample requests are in `src/Wreq.Api/Wreq.Api.http`.
 
@@ -88,7 +89,8 @@ The same can be done over HTTP; sample requests are in `src/Wreq.Api/Wreq.Api.ht
 - `src/Wreq.Infrastructure`: EF Core and SQLite data access
 - `src/Wreq.Api`: ASP.NET Core Minimal API endpoints and the seed commands
 - `tests/Core`, `tests/Api`, `tests/Integration`: unit, endpoint and integration tests
-- `examples/`: a workflow and a seed file each for wreq itself (`wreq/`) and for its web UI (`wreq-ui/`)
+- `examples/`: a workflow and a seed file each for wreq itself (`wreq/`) and for its web UI (`wreq-ui/`), with a Markdown file
+  for the text of every requirement (`requirements/`) and document (`docs/`)
 
 ## Status
 
