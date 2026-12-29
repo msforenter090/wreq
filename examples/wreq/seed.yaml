@@ -2,6 +2,7 @@
 # Load it with (dotnet run works in src/Wreq.Api, where wreq.db is, so relative paths start there):
 #   dotnet run --project src/Wreq.Api -- seed-workflow ../../examples/wreq/workflow.yaml
 #   dotnet run --project src/Wreq.Api -- seed-data ../../examples/wreq/seed.yaml
+# or make a new database with both examples: scripts/reseed.sh
 #
 # project.workflow: { name, version } of a workflow already stored; leave out version for the latest.
 # items: id is a name for the item inside this file only, so links can refer to it; it is not stored
@@ -1051,10 +1052,10 @@ items:
   - id: AC-74
     type: acceptanceCriterion
     path: ~/implemented/platform
-    title: Existing database is updated
-    given: A database with items, made by an earlier version of the application
+    title: Database of another data model refused
+    given: A database made by a version of the application with another data model
     when: The application starts
-    then: The database has the current schema, and the items are still there
+    then: It stops and says how to make the database again, and the database is unchanged
 
   # ---------------------------------------------------------------- Acceptance criteria: planned
   - id: AC-49

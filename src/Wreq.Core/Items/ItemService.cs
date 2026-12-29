@@ -95,9 +95,8 @@ public sealed class ItemService(
             UpdatedBy = SystemUser.Name,
         };
 
-        // The path is not versioned, and a version that never left its initial status is still being written: both are
-        // overwritten. The status is checked too, because versions from before LeftInitialStatus existed do not have it set.
-        if (!fieldsChanged || (existing.Status == type.InitialStatus && !existing.LeftInitialStatus))
+        // The path is not versioned, and a version that never left its initial status is still being written: both are overwritten.
+        if (!fieldsChanged || !existing.LeftInitialStatus)
         {
             return await items.UpdateAsync(updated, ct) ? updated : ConcurrentUpdate(id);
         }

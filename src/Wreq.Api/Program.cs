@@ -27,12 +27,20 @@ if (seeding)
 
 var app = builder.Build();
 
-// Apply pending migrations on startup so a local instance always has the current schema.
-// Endpoint tests switch this off (Database:MigrateOnStartup=false) because they mock the services.
-if (app.Configuration.GetValue("Database:MigrateOnStartup", defaultValue: true))
+// Create the tables on the first start. A database made from another data model is refused rather than failing later.
+// Endpoint tests switch this off (Database:CreateOnStartup=false) because they mock the services.
+if (app.Configuration.GetValue("Database:CreateOnStartup", defaultValue: true))
 {
     using var scope = app.Services.CreateScope();
-    scope.ServiceProvider.GetRequiredService<WreqDbContext>().Database.Migrate();
+    var db = scope.ServiceProvider.GetRequiredService<WreqDbContext>();
+    if (!DatabaseSetup.CreateOrCheck(db))
+    {
+        await Console.Error.WriteLineAsync($"""
+            The database {Path.GetFullPath(db.Database.GetDbConnection().DataSource)} was made from another data model, so this version of wreq cannot use it.
+            It was not changed. To make it again from the examples, run scripts/reseed.sh; the old file is kept as a backup.
+            """);
+        return 1;
+    }
 }
 
 // `seed-workflow <file>` / `seed-data <file>`: fill the database and exit, without starting the web server.

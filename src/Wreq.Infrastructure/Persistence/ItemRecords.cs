@@ -42,10 +42,7 @@ public sealed class ItemVersionRecord
 
     public required string Status { get; set; }
 
-    /// <summary>
-    /// Whether the version has ever had another status than its type's initial one; its field values are then final.
-    /// Versions from before this column existed can have another status without it being set.
-    /// </summary>
+    /// <summary>Whether the version has ever had another status than its type's initial one; its field values are then final.</summary>
     public bool LeftInitialStatus { get; set; }
 
     public DateTime CreatedAtUtc { get; set; }

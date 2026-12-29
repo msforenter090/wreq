@@ -9,7 +9,7 @@ wreq-ui ──HTTP──> Wreq.Api ──> Wreq.Core <── Wreq.Infrastructure
 | Project | Has | Knows |
 |---|---|---|
 | `Wreq.Core` | The rules: services, workflow parser, seeding | Nothing else |
-| `Wreq.Infrastructure` | EF Core, migrations, the repositories | Core |
+| `Wreq.Infrastructure` | EF Core, creating the tables, the repositories | Core |
 | `Wreq.Api` | The endpoints, the seed commands | Core, and Infrastructure only to start it |
 
 Dependencies point inwards. A service in Core asks for a repository through an interface, and Infrastructure implements it.

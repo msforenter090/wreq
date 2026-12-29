@@ -12,7 +12,7 @@ There is one environment today: the computer of the author. There is no login, s
 
 1. Install the .NET 11 SDK with the ASP.NET Core targeting pack.
 2. Clone both repositories.
-3. Load the examples with `seed-workflow` and `seed-data`.
+3. Load the examples with `scripts/reseed.sh`, in the wreq repository.
 4. Start the API, then the web UI.
 
 ### Settings
@@ -21,6 +21,10 @@ There is one environment today: the computer of the author. There is no login, s
 |---|---|---|
 | `ConnectionStrings__Wreq` | Where the database is | `wreq.db` in the folder of the API |
 | `WreqApi__BaseUrl` | Where the web UI finds the API | `http://localhost:5080` |
+
+### After an update
+
+When the API says that the database was made from another data model, stop it and run `scripts/reseed.sh`. It replaces the database with a new one from the examples and keeps the old file.
 
 ### Backup
 

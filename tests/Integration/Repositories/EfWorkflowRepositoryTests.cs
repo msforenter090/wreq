@@ -3,7 +3,7 @@ using Wreq.Infrastructure.Repositories;
 
 namespace Wreq.IntegrationTests.Repositories;
 
-/// <summary>The EF Core data provider against a real SQLite database with the real migrations.</summary>
+/// <summary>The EF Core data provider against a real SQLite database with the tables of the model.</summary>
 public sealed class EfWorkflowRepositoryTests : IDisposable
 {
     private static readonly DateTime Now = new(2026, 12, 27, 10, 0, 0, DateTimeKind.Utc);

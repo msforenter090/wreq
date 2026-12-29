@@ -52,7 +52,6 @@ Prerequisites: the .NET 11 SDK with the ASP.NET Core targeting pack. On Arch Lin
 `sudo pacman -S dotnet-sdk aspnet-runtime aspnet-targeting-pack`. Then:
 
 ```sh
-dotnet tool restore
 dotnet build
 dotnet test
 dotnet run --project src/Wreq.Api
@@ -61,20 +60,25 @@ dotnet run --project src/Wreq.Api
 The API runs at http://localhost:5080 and opens Swagger UI at http://localhost:5080/swagger (Development only).
 Data is stored in a SQLite file, `wreq.db`; set `ConnectionStrings__Wreq` to use another location.
 
-Load the example workflow and wreq's own requirements (project `WREQ`). Run these from the repository root; the `../../`
-is needed because `dotnet run` works in `src/Wreq.Api`, where `wreq.db` is:
+Load both examples, with the API stopped:
+
+```sh
+scripts/reseed.sh
+```
+
+This gives a database with two projects: wreq's own requirements (`WREQ`), and those of its web UI (`WREQUI`), on a workflow
+made for user interfaces, which also has screens. A database that exists already is replaced, and kept as a backup
+(`wreq-<time>.db`), so what was only entered in the web UI or through the API is not in the new one.
+
+**After an update of wreq** the API may refuse to start because the database was made from another data model. There are no
+migrations while wreq is in development: run `scripts/reseed.sh` again.
+
+To load a single file into the current database, run these from the repository root; the `../../` is needed because
+`dotnet run` works in `src/Wreq.Api`, where `wreq.db` is:
 
 ```sh
 dotnet run --project src/Wreq.Api -- seed-workflow ../../examples/wreq/workflow.yaml
 dotnet run --project src/Wreq.Api -- seed-data ../../examples/wreq/seed.yaml
-```
-
-There is a second example in the same form: the requirements of the web UI (project `WREQUI`), on a workflow made for user
-interfaces, which also has screens. Both projects can be in the same database:
-
-```sh
-dotnet run --project src/Wreq.Api -- seed-workflow ../../examples/wreq-ui/workflow.yaml
-dotnet run --project src/Wreq.Api -- seed-data ../../examples/wreq-ui/seed.yaml
 ```
 
 The commands exit when done, without starting the API. `seed-workflow` can be repeated: an identical file creates no new
@@ -90,6 +94,7 @@ The same can be done over HTTP; sample requests are in `src/Wreq.Api/Wreq.Api.ht
 - `src/Wreq.Infrastructure`: EF Core and SQLite data access
 - `src/Wreq.Api`: ASP.NET Core Minimal API endpoints and the seed commands
 - `tests/Core`, `tests/Api`, `tests/Integration`: unit, endpoint and integration tests
+- `scripts/reseed.sh`: makes the local database again from the examples
 - `examples/`: a workflow and a seed file each for wreq itself (`wreq/`) and for its web UI (`wreq-ui/`), with a Markdown file
   for the text of every requirement (`requirements/`) and document (`docs/`)
 
