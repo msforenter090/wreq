@@ -294,51 +294,6 @@ public sealed class EfItemRepositoryTests : IDisposable
         AssertSame(first, await Repository().GetAsync("WREQ", draft.Id));
     }
 
-    // AC-74
-    [Fact]
-    public async Task Migration_starts_existing_items_at_revision_1()
-    {
-        using var database = new TestDatabase("20261227184821_AddItemsAndLinks");
-        var id = Guid.NewGuid();
-        database.Execute($"""
-            INSERT INTO "Workflows" ("Name", "Version", "Yaml", "Hash", "CreatedAtUtc") VALUES ('default', 1, 'y', 'h', 0);
-            INSERT INTO "Projects" ("Key", "Name", "WorkflowId", "CreatedAtUtc") VALUES ('WREQ', 'wreq', 1, 0);
-            INSERT INTO "Items" ("PublicId", "ProjectId", "Type", "Path", "CurrentVersion", "CreatedAtUtc", "CreatedBy", "UpdatedAtUtc", "UpdatedBy")
-                VALUES ('{id.ToString().ToUpperInvariant()}', 1, 'requirement', '/', 1, 0, 'a', 0, 'a');
-            INSERT INTO "ItemVersions" ("ItemId", "Version", "Status", "CreatedAtUtc", "CreatedBy") VALUES (1, 1, 'draft', 0, 'a');
-            """);
-
-        database.MigrateTo(null);
-
-        var item = await new EfItemRepository(database.CreateContext()).GetAsync("WREQ", id);
-        Assert.Equal((1, 1), (item!.Version, item.Revision));
-    }
-
-    // AC-74: a version that was replaced, or that a link was reviewed against, had left its initial status.
-    [Fact]
-    public void Migration_marks_the_versions_known_to_have_left_their_initial_status()
-    {
-        using var database = new TestDatabase("20261229150559_AddLinkReviews");
-        database.Execute("""
-            INSERT INTO "Workflows" ("Name", "Version", "Yaml", "Hash", "CreatedAtUtc") VALUES ('default', 1, 'y', 'h', 0);
-            INSERT INTO "Projects" ("Key", "Name", "WorkflowId", "CreatedAtUtc") VALUES ('WREQ', 'wreq', 1, 0);
-            INSERT INTO "Items" ("PublicId", "ProjectId", "Type", "Path", "CurrentVersion", "Revision", "CreatedAtUtc", "CreatedBy", "UpdatedAtUtc", "UpdatedBy") VALUES
-                ('A', 1, 'requirement', '/', 2, 4, 0, 'a', 0, 'a'),
-                ('B', 1, 'requirement', '/', 1, 3, 0, 'a', 0, 'a'),
-                ('C', 1, 'requirement', '/', 1, 1, 0, 'a', 0, 'a');
-            INSERT INTO "ItemVersions" ("ItemId", "Version", "Status", "CreatedAtUtc", "CreatedBy") VALUES
-                (1, 1, 'draft', 0, 'a'), (1, 2, 'draft', 0, 'a'), (2, 1, 'draft', 0, 'a'), (3, 1, 'draft', 0, 'a');
-            INSERT INTO "Links" ("PublicId", "ProjectId", "Type", "FromItemId", "ToItemId", "ReviewedToVersion", "ReviewedAtUtc", "ReviewedBy", "CreatedAtUtc", "CreatedBy") VALUES
-                ('L', 1, 'verifies', 3, 2, 1, 5, 'a', 0, 'a'),
-                ('M', 1, 'verifies', 2, 3, 1, NULL, NULL, 0, 'a');
-            """);
-
-        database.MigrateTo(null);
-
-        Assert.Equal("1.1=1 1.2=0 2.1=1 3.1=0", database.Scalar(
-            """SELECT group_concat("ItemId" || '.' || "Version" || '=' || "LeftInitialStatus", ' ') FROM (SELECT * FROM "ItemVersions" ORDER BY "ItemId", "Version")"""));
-    }
-
     private static NewLink LinkTo(StoredItem from, Guid to, string type = "verifies") =>
         new(Guid.NewGuid(), "WREQ", type, from.Id, to, 1, Now, SystemUser.Name);
 

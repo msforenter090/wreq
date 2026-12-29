@@ -109,7 +109,7 @@ public sealed class EfLinkRepositoryTests : IDisposable
     }
 
     private void Target(int version, string status) => _database.Execute($"""
-        INSERT OR REPLACE INTO ItemVersions (ItemId, Version, Status, CreatedAtUtc, CreatedBy) VALUES (1, {version}, '{status}', 0, 'a');
+        INSERT OR REPLACE INTO ItemVersions (ItemId, Version, Status, LeftInitialStatus, CreatedAtUtc, CreatedBy) VALUES (1, {version}, '{status}', 1, 0, 'a');
         UPDATE Items SET CurrentVersion = {version} WHERE Id = 1;
         """);
 

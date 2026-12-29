@@ -37,13 +37,12 @@ of the responses, so a changed response must be followed there. See `README.md` 
   Without `aspnet-targeting-pack`, `Wreq.Api` and `Wreq.Api.Tests` fail with `NETSDK1226: Prune Package data not found ... Microsoft.AspNetCore.App`
   (do not work around it with `AllowMissingPrunePackageData`)
 - Other platforms: the SDK from https://dotnet.microsoft.com/download includes the pack
-- Local tools (`dotnet-ef`): run `dotnet tool restore` once after cloning
 
 ## Layout
 - `src/Wreq.Core`: domain logic with no database or HTTP code. Per feature folder (`Workflows/`, `Projects/`, `Items/`, `Links/`, `Seeding/`):
   the service interface and implementation (`IWorkflowService`/`WorkflowService`), the data provider interface
   (`IWorkflowRepository`), and the models (`StoredWorkflow`, `WorkflowSummary`, ...). Also `Result<T>`, errors, workflow parsing
-- `src/Wreq.Infrastructure`: EF Core `WreqDbContext`, migrations, and the data providers (`EfWorkflowRepository`, `EfProjectRepository`).
+- `src/Wreq.Infrastructure`: EF Core `WreqDbContext`, `DatabaseSetup` (creates the tables), and the data providers (`EfWorkflowRepository`, `EfProjectRepository`).
   Data providers are `internal`; `Wreq.IntegrationTests` sees them through `InternalsVisibleTo`
 - `src/Wreq.Api`: Minimal API endpoints in `Endpoints/`, which depend only on the service interfaces; `Wreq.Api.http` has sample requests.
   `Commands/SeedCommands.cs` has the `seed-workflow` and `seed-data` commands
@@ -60,7 +59,7 @@ of the responses, so a changed response must be followed there. See `README.md` 
   check which repository methods are called, with which arguments and how many times (`Received(1)`, `DidNotReceive()`)
 - `tests/Api` (project `Wreq.Api.Tests`): endpoint mapping tests in `Endpoints/`. The real API runs in memory (`ApiFactory`) with the services mocked and
   no database; check that a request calls the right service method with the right arguments, and that results map to the right status
-- `tests/Integration` (project `Wreq.IntegrationTests`): real SQLite with the real migrations. Data provider tests in `Repositories/` (in-memory SQLite) and
+- `tests/Integration` (project `Wreq.IntegrationTests`): real SQLite with the tables of the model. Data provider tests in `Repositories/` (in-memory SQLite) and
   end-to-end HTTP tests (a temporary database file per test)
 - A new service method gets mocked unit tests; a new endpoint gets mapping tests; a new data provider method gets integration tests
 - Test files mirror the feature folders of the code they test (e.g. `tests/Core/Workflows/` for `src/Wreq.Core/Workflows/`)
@@ -77,8 +76,8 @@ of the responses, so a changed response must be followed there. See `README.md` 
     with its items and links, through the Core services in one transaction. Fills a new project, or an existing empty
     one on the same workflow. Format: header of `examples/wreq/seed.yaml`. `SeedParser` checks that a file it names stays in
     the folder of the seed file; the command reads it
-- New migration: `dotnet ef migrations add <Name> --project src/Wreq.Infrastructure --output-dir Persistence/Migrations`
-  (the API applies migrations on startup)
+- Make the database again from both examples, after a change of the data model: `scripts/reseed.sh`. It keeps the old file as
+  a backup, and refuses while the API is running
 - Add a project to the solution with `dotnet sln add --include-references false <path>`; without the flag the .NET 11 CLI
   tries to add referenced projects again and fails
 
@@ -96,7 +95,7 @@ of the responses, so a changed response must be followed there. See `README.md` 
 ## Configuration
 - `ConnectionStrings:Wreq` (default `Data Source=wreq.db` in `appsettings.json`). The path is relative to the folder the API is
   started from; override with the environment variable `ConnectionStrings__Wreq`
-- `Database:MigrateOnStartup` (default `true`); the endpoint tests set it to `false` because they use no database
+- `Database:CreateOnStartup` (default `true`); the endpoint tests set it to `false` because they use no database
 
 ## Rules
 - The database is the source of truth. Workflow versions and approvals are append-only: never update or delete them.
@@ -133,8 +132,10 @@ of the responses, so a changed response must be followed there. See `README.md` 
   `clock.UtcNowMilliseconds()`, never `DateTime.UtcNow`: it cuts to whole milliseconds, the stored precision
 - In the database every `DateTime` is an INTEGER of Unix milliseconds (`UnixMillisecondsConverter`, applied to all `DateTime`
   properties in `WreqDbContext.ConfigureConventions`). To read one in SQL: `datetime(CreatedAtUtc / 1000, 'unixepoch')`
-- A migration that changes how existing data is stored must convert that data too (`migrationBuilder.Sql`), and gets a
-  test that migrates real old rows (see `tests/Integration/Repositories/TimestampStorageTests.cs`)
+- No migrations while wreq is in development: change the model directly and seed again. `DatabaseSetup` creates the tables
+  from the model and stores a number for that model in SQLite's `user_version`; at the start a database with another number is
+  refused, never changed or deleted. So everything worth keeping has to be in the seed files. Before wreq runs on a server, or
+  holds data that is not in the seeds, go back to migrations, starting with one for the model of that moment
 - EF Core queries: filter and sort on the `...Record` entities before projecting into Core models; EF cannot translate a
   `Where` or `OrderBy` after a record constructor projection
 - Keep the build free of warnings (`TreatWarningsAsErrors` is on)

@@ -1,4 +1,3 @@
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Wreq.Api.Commands;
 using Wreq.Core;
@@ -29,7 +28,7 @@ public sealed class SeedCommandTests : IDisposable
             .AddWreqInfrastructure($"Data Source={Path.Combine(_folder, "wreq.db")};Pooling=False")
             .BuildServiceProvider();
         using var scope = _services.CreateScope();
-        scope.ServiceProvider.GetRequiredService<WreqDbContext>().Database.Migrate();
+        DatabaseSetup.CreateOrCheck(scope.ServiceProvider.GetRequiredService<WreqDbContext>());
     }
 
     public void Dispose()

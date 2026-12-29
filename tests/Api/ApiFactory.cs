@@ -11,7 +11,7 @@ namespace Wreq.Api.Tests;
 
 /// <summary>
 /// Runs the real API in memory with the services replaced by mocks. No database is used:
-/// migrations are switched off and nothing reaches the data providers.
+/// it is not created at the start, and nothing reaches the data providers.
 /// </summary>
 public sealed class ApiFactory : IDisposable
 {
@@ -21,7 +21,7 @@ public sealed class ApiFactory : IDisposable
     {
         _factory = new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
         {
-            b.UseSetting("Database:MigrateOnStartup", "false");
+            b.UseSetting("Database:CreateOnStartup", "false");
             b.UseSetting("ConnectionStrings:Wreq", "Data Source=:memory:");
             b.ConfigureTestServices(services =>
             {

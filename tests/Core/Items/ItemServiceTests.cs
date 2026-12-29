@@ -44,6 +44,7 @@ public class ItemServiceTests
     {
         Version = 2,
         Status = "approved",
+        LeftInitialStatus = true,
         Fields = new Dictionary<string, FieldValue>
         {
             ["title"] = FieldValue.Text("Pin a project"),
@@ -301,7 +302,7 @@ public class ItemServiceTests
     [Fact]
     public async Task Update_of_an_item_set_back_to_the_initial_status_adds_one_version()
     {
-        Stored(Approved() with { Status = "draft", LeftInitialStatus = true });
+        Stored(Approved() with { Status = "draft" });
         var fields = RequirementFields();
         fields["title"] = "Changed";
 
@@ -316,7 +317,7 @@ public class ItemServiceTests
     [Fact]
     public async Task Moving_an_item_set_back_to_the_initial_status_adds_no_version()
     {
-        Stored(Approved() with { Status = "draft", LeftInitialStatus = true });
+        Stored(Approved() with { Status = "draft" });
 
         var result = await CreateService().UpdateAsync(TestProject.Key, ItemId, new UpdateItem(5, "~/moved", RequirementFields()));
 
@@ -366,7 +367,7 @@ public class ItemServiceTests
     [InlineData("approved")]
     public async Task Update_that_loses_a_race_is_a_conflict(string status)
     {
-        Stored(Existing() with { Status = status });
+        Stored(Existing() with { Status = status, LeftInitialStatus = status != "draft" });
         _items.UpdateAsync(Arg.Any<StoredItem>(), Arg.Any<CancellationToken>()).Returns(false);
         _items.AddVersionAsync(Arg.Any<StoredItem>(), Arg.Any<CancellationToken>()).Returns(false);
 
@@ -381,7 +382,7 @@ public class ItemServiceTests
     [InlineData("approved", "draft")]
     public async Task Set_status_writes_it_once_and_keeps_version_and_fields(string from, string to)
     {
-        Stored(Approved() with { Status = from });
+        Stored(Approved() with { Status = from, LeftInitialStatus = from != "draft" });
 
         var result = await CreateService().SetStatusAsync(TestProject.Key, ItemId, 5, to);
 
