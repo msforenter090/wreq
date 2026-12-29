@@ -324,25 +324,26 @@ items:
     priority: could
     text: { file: requirements/REQ-34.md }
 
-  # ---------------------------------------------------------------- Requirements: planned
-  # The later ones have no acceptance criterion yet: those are written when the details are decided.
+  # ---------------------------------------------------------------- Requirements: review and history
   - id: REQ-35
     type: requirement
-    path: ~/planned/links
+    path: ~/implemented/review
     title: Review suspect links
     kind: functional
     priority: must
     text: { file: requirements/REQ-35.md }
-    rationale: Until then a link can only be reviewed through the API, without seeing what changed.
+    rationale: A link is only worth confirming when one sees what changed.
 
   - id: REQ-36
     type: requirement
-    path: ~/planned/history
+    path: ~/implemented/history
     title: Version history
     kind: functional
     priority: must
     text: { file: requirements/REQ-36.md }
 
+  # ---------------------------------------------------------------- Requirements: planned
+  # The later ones have no acceptance criterion yet: those are written when the details are decided.
   - id: REQ-37
     type: requirement
     path: ~/planned/users
@@ -407,7 +408,7 @@ items:
     type: screen
     path: ~/screens
     title: Details panel
-    purpose: Read the selected item, follow and change its links, and change its status. It is beside the map, the list and the 3D view.
+    purpose: Read the selected item, follow and change its links, and change its status. It is beside every other view.
     address: "?item={id} in every view"
     implementation: src/Wreq.Web/Components/Shared/ItemPanel.razor
 
@@ -425,6 +426,22 @@ items:
     purpose: Read a document, or another item with long texts, in full width.
     address: /projects/{key}/read?item={id}
     implementation: src/Wreq.Web/Components/Shared/ItemReader.razor
+
+  - id: SCR-8
+    type: screen
+    path: ~/screens
+    title: Review
+    purpose: See what changed since the suspect links were last reviewed, and confirm those that still fit.
+    address: /projects/{key}/review?item={id}
+    implementation: src/Wreq.Web/Components/Shared/ItemReview.razor
+
+  - id: SCR-9
+    type: screen
+    path: ~/screens
+    title: History
+    purpose: Compare two versions of an item, or read an old one.
+    address: /projects/{key}/history?item={id}&from={version}&to={version}
+    implementation: src/Wreq.Web/Components/Shared/ItemHistory.razor
 
   # ---------------------------------------------------------------- Documents
   - id: DD-1
@@ -840,10 +857,10 @@ items:
     when: The user selects an item
     then: The details are below the view, and use the whole width of the window
 
-  # ---------------------------------------------------------------- Acceptance criteria: planned
+  # ---------------------------------------------------------------- Acceptance criteria: review and history
   - id: AC-47
     type: acceptanceCriterion
-    path: ~/planned/links
+    path: ~/implemented/review
     title: Suspect links listed
     given: A project with three suspect links
     when: The user opens the review
@@ -851,7 +868,7 @@ items:
 
   - id: AC-48
     type: acceptanceCriterion
-    path: ~/planned/links
+    path: ~/implemented/review
     title: Change since the last review shown
     given: A link that was reviewed at version 1 of a requirement whose text is different in version 2
     when: The user opens the link in the review
@@ -859,7 +876,7 @@ items:
 
   - id: AC-49
     type: acceptanceCriterion
-    path: ~/planned/links
+    path: ~/implemented/review
     title: Link confirmed as valid
     given: A suspect link to a requirement whose current version is approved
     when: The user confirms that the link is still valid
@@ -867,7 +884,7 @@ items:
 
   - id: AC-50
     type: acceptanceCriterion
-    path: ~/planned/links
+    path: ~/implemented/review
     title: Link to a draft cannot be confirmed yet
     given: A suspect link to a requirement whose current version is a draft
     when: The user opens the link in the review
@@ -875,11 +892,27 @@ items:
 
   - id: AC-51
     type: acceptanceCriterion
-    path: ~/planned/history
+    path: ~/implemented/history
     title: Two versions compared
     given: A requirement with three versions
     when: The user opens its history and chooses versions 1 and 3
     then: The fields that differ are shown with both texts
+
+  - id: AC-56
+    type: acceptanceCriterion
+    path: ~/implemented/review
+    title: Change made during the review
+    given: A suspect link in the review, whose target gets another version while it is on the screen
+    when: The user confirms that the link is still valid
+    then: The link stays suspect, and the page says so and shows what is different now
+
+  - id: AC-57
+    type: acceptanceCriterion
+    path: ~/implemented/history
+    title: Old version read in full
+    given: A requirement with three versions
+    when: The user opens its history and chooses to read version 2 in full
+    then: All fields of version 2 are shown with their formatting, and the address leads to them
 
   # ---------------------------------------------------------------- Decisions
   # These were made before this file was written, so set them to accepted after loading it: a seed has no statuses.
@@ -946,6 +979,8 @@ links:
   - { type: implements, from: SCR-6, to: REQ-23 }
   - { type: implements, from: SCR-6, to: REQ-41 }
   - { type: implements, from: SCR-7, to: REQ-40 }
+  - { type: implements, from: SCR-8, to: REQ-35 }
+  - { type: implements, from: SCR-9, to: REQ-36 }
   - { type: verifies, from: AC-1, to: REQ-1 }
   - { type: verifies, from: AC-2, to: REQ-1 }
   - { type: verifies, from: AC-3, to: REQ-2 }
@@ -1002,6 +1037,8 @@ links:
   - { type: verifies, from: AC-53, to: REQ-40 }
   - { type: verifies, from: AC-54, to: REQ-41 }
   - { type: verifies, from: AC-55, to: REQ-41 }
+  - { type: verifies, from: AC-56, to: REQ-35 }
+  - { type: verifies, from: AC-57, to: REQ-36 }
   - { type: derivesFrom, from: REQ-3, to: REQ-2 }
   - { type: derivesFrom, from: REQ-4, to: REQ-2 }
   - { type: derivesFrom, from: REQ-5, to: REQ-4 }
