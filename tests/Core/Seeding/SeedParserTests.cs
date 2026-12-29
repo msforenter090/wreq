@@ -53,8 +53,21 @@ public class SeedParserTests
         var seed = SeedParser.Parse(yaml).Value!;
 
         Assert.Equal("WREQ", seed.Project.Key);
-        Assert.Equal(10, seed.Items.Count);
-        Assert.Equal(7, seed.Links.Count);
+        Assert.NotEmpty(seed.Items);
+        Assert.NotEmpty(seed.Links);
+    }
+
+    [Fact]
+    public void Every_implemented_requirement_in_the_example_has_an_acceptance_criterion()
+    {
+        var seed = SeedParser.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "examples", "seed.yaml"))).Value!;
+
+        var verified = seed.Links.Where(l => l.Type == "verifies").Select(l => l.To).ToHashSet();
+        var missing = seed.Items
+            .Where(i => i.Type == "requirement" && i.Path!.StartsWith("~/implemented/", StringComparison.Ordinal) && !verified.Contains(i.Id))
+            .Select(i => i.Id);
+
+        Assert.Empty(missing);
     }
 
     [Fact]

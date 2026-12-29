@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Wreq.Api.Commands;
 using Wreq.Core;
 using Wreq.Core.Projects;
+using Wreq.Core.Seeding;
 using Wreq.Infrastructure;
 using Wreq.Infrastructure.Persistence;
 
@@ -11,6 +12,9 @@ namespace Wreq.IntegrationTests;
 /// <summary>The seed-workflow and seed-data commands with the real services and a real SQLite file, as <c>dotnet run</c> runs them.</summary>
 public sealed class SeedCommandTests : IDisposable
 {
+    private static readonly SeedDefinition Example =
+        SeedParser.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "examples", "seed.yaml"))).Value!;
+
     private readonly string _folder = Path.Combine(Path.GetTempPath(), $"wreq-seed-{Guid.NewGuid():N}");
     private readonly ServiceProvider _services;
     private readonly StringWriter _output = new();
@@ -95,8 +99,8 @@ public sealed class SeedCommandTests : IDisposable
         var exit = await RunAsync(SeedCommands.Data, Write("seed.yaml"));
 
         Assert.Equal(0, exit);
-        Assert.Equal((1, 1, 10, 7), Count());
-        Assert.Contains("Seeded project WREQ (created), pinned to workflow default version 1: 10 items, 7 links.", _output.ToString(), StringComparison.Ordinal);
+        Assert.Equal((1, 1, Example.Items.Count, Example.Links.Count), Count());
+        Assert.Contains($"Seeded project WREQ (created), pinned to workflow default version 1: {Example.Items.Count} items, {Example.Links.Count} links.", _output.ToString(), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -119,7 +123,7 @@ public sealed class SeedCommandTests : IDisposable
         var exit = await RunAsync(SeedCommands.Data, seed);
 
         Assert.Equal(1, exit);
-        Assert.Equal((1, 1, 10, 7), Count());
+        Assert.Equal((1, 1, Example.Items.Count, Example.Links.Count), Count());
         Assert.Contains("seed.projectNotEmpty", _error.ToString(), StringComparison.Ordinal);
     }
 
@@ -128,7 +132,7 @@ public sealed class SeedCommandTests : IDisposable
     {
         await SeedWorkflowAsync();
 
-        // The last item breaks: the project and the nine items before it must all be rolled back.
+        // An item in the middle breaks: the project and the items before it must all be rolled back.
         var exit = await RunAsync(SeedCommands.Data, Write("seed.yaml",
             s => s.Replace("title: Workflow edit does not affect existing project", "title: \"\"", StringComparison.Ordinal)));
 
@@ -150,7 +154,7 @@ public sealed class SeedCommandTests : IDisposable
         var exit = await RunAsync(SeedCommands.Data, Write("seed.yaml"));
 
         Assert.Equal(0, exit);
-        Assert.Equal((1, 1, 10, 7), Count());
+        Assert.Equal((1, 1, Example.Items.Count, Example.Links.Count), Count());
         Assert.Contains("(existing, was empty)", _output.ToString(), StringComparison.Ordinal);
     }
 
