@@ -100,4 +100,14 @@ public sealed class LinkEndpointTests : IDisposable
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
+
+    [Fact]
+    public async Task Delete_of_the_last_required_link_is_409()
+    {
+        _api.Links.RemoveAsync("WREQ", Id, Arg.Any<CancellationToken>()).Returns(Error.Conflict("link.required", "No."));
+
+        var response = await _api.Client.DeleteAsync(Url($"/projects/WREQ/links/{Id}"));
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+    }
 }

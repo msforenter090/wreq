@@ -105,6 +105,9 @@ there is no frontend. See `README.md` for the user-facing description.
   The item-type prefix (REQ, AC) is only used to pick a type in requests and searches (`type=REQ`, `REQ:field.kind=functional`)
 - Item field values are rows in `ItemFieldValues`, one per field, in the column for the field's type (TextValue for string and
   enum, IntegerValue, MarkdownValue), never JSON, so they can be queried. A CHECK constraint keeps exactly one column set
+- Links are given when an item is created (`links` in the POST body: item ids by link type) or added later through the link
+  endpoints; updating an item does not touch its links. A link type with `required: true` must be given at creation, and its
+  last link cannot be removed (`link.required`). An item and its links are stored in one SaveChanges
 - Links are never deleted: removing one sets `RemovedAtUtc`, and only active links count for the unique (type, from, to) index
 - Until users exist, `CreatedBy` / `UpdatedBy` / `RemovedBy` are `SystemUser.Name`
 - A project is pinned to one workflow version at creation. Uploading a changed workflow file creates version N+1;

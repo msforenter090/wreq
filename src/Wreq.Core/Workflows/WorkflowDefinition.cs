@@ -34,7 +34,8 @@ public sealed record ItemTypeDefinition(
     IReadOnlyList<string> Statuses,
     string InitialStatus);
 
-public sealed record LinkTypeDefinition(string Name, string From, string To, bool SuspectOnChange);
+/// <param name="Required">Every item of type <paramref name="From"/> needs at least one link of this type, from its creation on.</param>
+public sealed record LinkTypeDefinition(string Name, string From, string To, bool SuspectOnChange, bool Required = false);
 
 /// <summary>
 /// The validated content of a workflow file: which item types (with their fields and statuses) and link types a

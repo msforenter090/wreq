@@ -38,9 +38,16 @@ internal static class TestProject
               text:  { type: markdown, required: true }
             statuses: [draft]
             initialStatus: draft
+          behavioralTest:
+            prefix: BT
+            fields:
+              title: { type: string, required: true }
+            statuses: [draft]
+            initialStatus: draft
         linkTypes:
           verifies: { from: acceptanceCriterion, to: requirement, suspectOnChange: true }
           plannedIn: { from: acceptanceCriterion, to: testPlan }
+          tests: { from: behavioralTest, to: acceptanceCriterion, required: true }
         """;
 
     public static WorkflowDefinition Workflow => WorkflowParser.Parse(Yaml).Value!;

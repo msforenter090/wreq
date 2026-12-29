@@ -1,6 +1,7 @@
 using NSubstitute;
 using Wreq.Core.Common;
 using Wreq.Core.Items;
+using Wreq.Core.Links;
 using Wreq.Core.Projects;
 using Wreq.Core.Workflows;
 
@@ -71,7 +72,7 @@ public class ItemServiceTests
         Assert.Equal((_clock.Now.UtcDateTime, SystemUser.Name), (item.UpdatedAtUtc, item.UpdatedBy));
         Assert.Equal(1, item.Revision);
         Assert.NotEqual(Guid.Empty, item.Id);
-        await _items.Received(1).AddAsync(item, Arg.Any<CancellationToken>());
+        await _items.Received(1).AddAsync(item, Arg.Is<IReadOnlyList<NewLink>>(l => l.Count == 0), Arg.Any<CancellationToken>());
         Assert.Single(_items.ReceivedCalls());
         await AssertPinnedWorkflowReadOnce();
     }
@@ -199,7 +200,7 @@ public class ItemServiceTests
         Assert.Single(result.Value!);
         await _items.Received(1).ListAsync(
             Arg.Is<ItemQuery>(q => q.ProjectKey == TestProject.Key &&
-                q.Types.SequenceEqual(new[] { "requirement", "acceptanceCriterion", "testPlan" }) &&
+                q.Types.SequenceEqual(new[] { "requirement", "acceptanceCriterion", "testPlan", "behavioralTest" }) &&
                 q.Under == null && q.Conditions.Count == 0),
             Arg.Any<CancellationToken>());
         await AssertPinnedWorkflowReadOnce();
@@ -502,5 +503,77 @@ public class ItemServiceTests
 
         Assert.Equal(["revision", "status"], result.Error!.Details!.Select(e => e.Path));
         Assert.Single(_items.ReceivedCalls());
+    }
+
+    private static readonly Guid TargetA = Guid.Parse("00000000-0000-4000-8000-00000000000a");
+    private static readonly Guid TargetB = Guid.Parse("00000000-0000-4000-8000-00000000000b");
+
+    private static CreateItem Create(string type, params (string LinkType, Guid[] Ids)[] links) => new(
+        type, null, new Dictionary<string, object?> { ["title"] = "T" },
+        links.ToDictionary(l => l.LinkType, l => (IReadOnlyList<Guid>)l.Ids));
+
+    private void Targets(params LinkEnd[] ends) =>
+        _items.GetLinkEndsAsync(TestProject.Key, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>()).Returns(ends);
+
+    // AC-52: all targets are looked up with one query, and the item and its links are stored with one call.
+    [Fact]
+    public async Task Create_with_links_stores_them_with_the_item_in_one_call()
+    {
+        Targets(new LinkEnd(TargetA, "requirement", 3), new LinkEnd(TargetB, "requirement", 1));
+
+        var result = await CreateService().CreateAsync(TestProject.Key, Create("AC", ("verifies", [TargetA, TargetB])));
+
+        var item = result.Value!;
+        await _items.Received(1).GetLinkEndsAsync(
+            TestProject.Key, Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.SequenceEqual(new[] { TargetA, TargetB })), Arg.Any<CancellationToken>());
+        await _items.Received(1).AddAsync(
+            item,
+            Arg.Is<IReadOnlyList<NewLink>>(l => l.Count == 2 && l[0].Id != l[1].Id &&
+                l[0] == new NewLink(l[0].Id, TestProject.Key, "verifies", item.Id, TargetA, 3, _clock.Now.UtcDateTime, SystemUser.Name) &&
+                l[1] == new NewLink(l[1].Id, TestProject.Key, "verifies", item.Id, TargetB, 1, _clock.Now.UtcDateTime, SystemUser.Name)),
+            Arg.Any<CancellationToken>());
+        Assert.Equal(2, _items.ReceivedCalls().Count());
+    }
+
+    // AC-53
+    [Fact]
+    public async Task Create_without_a_required_link_is_reported_with_the_other_errors_and_writes_nothing()
+    {
+        foreach (var links in new IReadOnlyDictionary<string, IReadOnlyList<Guid>>?[] { null, new Dictionary<string, IReadOnlyList<Guid>> { ["tests"] = [] } })
+        {
+            var result = await CreateService().CreateAsync(TestProject.Key, new CreateItem("BT", null, new Dictionary<string, object?>(), links));
+
+            Assert.Equal(["fields.title", "links.tests"], result.Error!.Details!.Select(e => e.Path));
+        }
+
+        Assert.Empty(_items.ReceivedCalls());
+    }
+
+    [Theory]
+    [InlineData("relatesTo", "Unknown link type 'relatesTo'.")]
+    [InlineData("tests", "A 'tests' link goes from behavioralTest, not acceptanceCriterion.")]
+    public async Task Create_with_a_link_type_the_item_cannot_have_queries_no_targets(string linkType, string message)
+    {
+        var result = await CreateService().CreateAsync(TestProject.Key, Create("AC", (linkType, [TargetA])));
+
+        Assert.Equal([new ValidationError($"links.{linkType}", message)], result.Error!.Details!);
+        Assert.Empty(_items.ReceivedCalls());
+    }
+
+    [Fact]
+    public async Task Create_reports_each_wrong_target_and_writes_nothing()
+    {
+        Targets(new LinkEnd(TargetA, "testPlan", 1));
+
+        var result = await CreateService().CreateAsync(TestProject.Key, Create("AC", ("verifies", [TargetA, TargetB, TargetA])));
+
+        Assert.Equal(
+            [
+                new ValidationError("links.verifies[2]", $"Item {TargetA} is listed twice."),
+                new ValidationError("links.verifies[0]", "A 'verifies' link goes to requirement, not testPlan."),
+                new ValidationError("links.verifies[1]", $"Item {TargetB} does not exist in project 'WREQ'."),
+            ],
+            result.Error!.Details!);
+        Assert.Single(_items.ReceivedCalls()); // only the lookup
     }
 }

@@ -1,6 +1,7 @@
 using Microsoft.Data.Sqlite;
 using Wreq.Core.Common;
 using Wreq.Core.Items;
+using Wreq.Core.Links;
 using Wreq.Core.Projects;
 using Wreq.Core.Workflows;
 using Wreq.Infrastructure.Repositories;
@@ -55,7 +56,7 @@ public sealed class EfItemRepositoryTests : IDisposable
     {
         var item = Item();
 
-        await Repository().AddAsync(item);
+        await Repository().AddAsync(item, []);
 
         AssertSame(item, await Repository().GetAsync("WREQ", item.Id));
     }
@@ -63,7 +64,7 @@ public sealed class EfItemRepositoryTests : IDisposable
     [Fact]
     public async Task Each_field_value_is_stored_in_the_column_for_its_type()
     {
-        await Repository().AddAsync(Item());
+        await Repository().AddAsync(Item(), []);
 
         Assert.Equal("functional", _database.Scalar("SELECT TextValue FROM ItemFieldValues WHERE Field = 'kind'"));
         Assert.Equal(3L, _database.Scalar("SELECT IntegerValue FROM ItemFieldValues WHERE Field = 'estimate'"));
@@ -76,7 +77,7 @@ public sealed class EfItemRepositoryTests : IDisposable
     [Fact]
     public async Task Check_constraint_rejects_a_value_in_two_columns()
     {
-        await Repository().AddAsync(Item());
+        await Repository().AddAsync(Item(), []);
 
         var ex = Assert.Throws<SqliteException>(() =>
             _database.Execute("INSERT INTO ItemFieldValues (ItemId, Version, Field, TextValue, IntegerValue) VALUES (1, 1, 'x', 'a', 1)"));
@@ -87,7 +88,7 @@ public sealed class EfItemRepositoryTests : IDisposable
     public async Task Item_is_only_found_in_its_own_project()
     {
         var item = Item();
-        await Repository().AddAsync(item);
+        await Repository().AddAsync(item, []);
 
         Assert.Null(await Repository().GetAsync("OTHER", item.Id));
         Assert.Null(await Repository().GetAsync("WREQ", Guid.NewGuid()));
@@ -97,7 +98,7 @@ public sealed class EfItemRepositoryTests : IDisposable
     public async Task Update_overwrites_fields_and_path_without_a_new_version()
     {
         var item = Item();
-        await Repository().AddAsync(item);
+        await Repository().AddAsync(item, []);
         var updated = item with
         {
             Revision = 2,
@@ -124,10 +125,10 @@ public sealed class EfItemRepositoryTests : IDisposable
     {
         var first = Item(minute: 0);
         var second = Item(type: "acceptanceCriterion", minute: 1);
-        await Repository().AddAsync(second);
-        await Repository().AddAsync(first);
-        await Repository().AddAsync(Item(project: "OTHER"));
-        await Repository().AddAsync(Item(type: "testPlan"));
+        await Repository().AddAsync(second, []);
+        await Repository().AddAsync(first, []);
+        await Repository().AddAsync(Item(project: "OTHER"), []);
+        await Repository().AddAsync(Item(type: "testPlan"), []);
 
         var all = await Repository().ListAsync(Query());
         var requirements = await Repository().ListAsync(Query(["requirement"]));
@@ -145,7 +146,7 @@ public sealed class EfItemRepositoryTests : IDisposable
         var wildcard = Item(path: "~/rex/a"); // matches ~/re_ only if '_' were used as a LIKE wildcard
         foreach (var item in new[] { exact, below, other, wildcard })
         {
-            await Repository().AddAsync(item);
+            await Repository().AddAsync(item, []);
         }
 
         var found = await Repository().ListAsync(Query(under: "~/req"));
@@ -167,8 +168,8 @@ public sealed class EfItemRepositoryTests : IDisposable
             ["kind"] = FieldValue.Text("constraint"),
             ["estimate"] = FieldValue.Integer(5),
         });
-        await Repository().AddAsync(functional);
-        await Repository().AddAsync(constraint);
+        await Repository().AddAsync(functional, []);
+        await Repository().AddAsync(constraint, []);
 
         var byKind = await Repository().ListAsync(Query(null, null, new FieldCondition("kind", "functional", null)));
         var byEstimate = await Repository().ListAsync(Query(null, null, new FieldCondition("estimate", "5", 5)));
@@ -193,7 +194,7 @@ public sealed class EfItemRepositoryTests : IDisposable
     public async Task Added_version_becomes_current_and_the_old_one_reads_back_unchanged()
     {
         var item = Item() with { Status = "approved" };
-        await Repository().AddAsync(item);
+        await Repository().AddAsync(item, []);
         var next = Next(item);
 
         Assert.True(await Repository().AddVersionAsync(next));
@@ -211,7 +212,7 @@ public sealed class EfItemRepositoryTests : IDisposable
     public async Task Search_sees_only_the_current_version()
     {
         var item = Item() with { Status = "approved" };
-        await Repository().AddAsync(item);
+        await Repository().AddAsync(item, []);
         await Repository().AddVersionAsync(Next(item));
 
         Assert.Empty(await Repository().ListAsync(Query(null, null, new FieldCondition("title", "Pin a project", null))));
@@ -222,7 +223,7 @@ public sealed class EfItemRepositoryTests : IDisposable
     public async Task Second_change_based_on_the_same_revision_writes_nothing()
     {
         var item = Item() with { Status = "approved" };
-        await Repository().AddAsync(item);
+        await Repository().AddAsync(item, []);
         var first = Next(item);
         await Repository().AddVersionAsync(first);
 
@@ -237,7 +238,7 @@ public sealed class EfItemRepositoryTests : IDisposable
     public async Task Overwriting_a_draft_that_was_approved_meanwhile_writes_nothing()
     {
         var draft = Item();
-        await Repository().AddAsync(draft);
+        await Repository().AddAsync(draft, []);
         var approved = draft with { Revision = 2, Status = "approved", UpdatedAtUtc = Now.AddHours(1) };
         Assert.True(await Repository().SetStatusAsync(approved));
 
@@ -251,7 +252,7 @@ public sealed class EfItemRepositoryTests : IDisposable
     public async Task Versions_are_only_found_in_the_items_own_project()
     {
         var item = Item();
-        await Repository().AddAsync(item);
+        await Repository().AddAsync(item, []);
 
         Assert.Empty(await Repository().ListVersionsAsync("OTHER", item.Id));
         Assert.Null(await Repository().GetVersionAsync("OTHER", item.Id, 1));
@@ -263,7 +264,7 @@ public sealed class EfItemRepositoryTests : IDisposable
     public async Task Second_edit_of_the_same_draft_writes_nothing()
     {
         var draft = Item();
-        await Repository().AddAsync(draft);
+        await Repository().AddAsync(draft, []);
         var first = draft with { Revision = 2, Fields = Next(draft).Fields };
         Assert.True(await Repository().UpdateAsync(first));
 
@@ -289,5 +290,51 @@ public sealed class EfItemRepositoryTests : IDisposable
 
         var item = await new EfItemRepository(database.CreateContext()).GetAsync("WREQ", id);
         Assert.Equal((1, 1), (item!.Version, item.Revision));
+    }
+
+    private static NewLink LinkTo(StoredItem from, Guid to, string type = "verifies") =>
+        new(Guid.NewGuid(), "WREQ", type, from.Id, to, 1, Now, SystemUser.Name);
+
+    [Fact]
+    public async Task Item_is_stored_with_its_links()
+    {
+        var target = Item();
+        await Repository().AddAsync(target, []);
+        var item = Item(type: "acceptanceCriterion");
+        var link = LinkTo(item, target.Id);
+
+        await Repository().AddAsync(item, [link]);
+
+        Assert.Equal(
+            new StoredLink(link.Id, "WREQ", "verifies", new LinkEnd(item.Id, "acceptanceCriterion", 1), new LinkEnd(target.Id, "requirement", 1), 1, Now, SystemUser.Name),
+            await new EfLinkRepository(_database.CreateContext()).GetAsync("WREQ", link.Id));
+    }
+
+    [Fact]
+    public async Task Item_is_not_stored_when_one_of_its_links_fails()
+    {
+        var target = Item();
+        await Repository().AddAsync(target, []);
+        var item = Item(type: "acceptanceCriterion");
+
+        // The same link twice breaks the unique index.
+        await Assert.ThrowsAsync<Microsoft.EntityFrameworkCore.DbUpdateException>(() =>
+            Repository().AddAsync(item, [LinkTo(item, target.Id), LinkTo(item, target.Id)]));
+
+        Assert.Null(await Repository().GetAsync("WREQ", item.Id));
+        Assert.Equal(0L, _database.Scalar("SELECT COUNT(*) FROM Links"));
+    }
+
+    [Fact]
+    public async Task Link_ends_are_those_that_exist_in_the_project()
+    {
+        var item = Item();
+        var other = Item(project: "OTHER");
+        await Repository().AddAsync(item, []);
+        await Repository().AddAsync(other, []);
+
+        var ends = await Repository().GetLinkEndsAsync("WREQ", [item.Id, other.Id, Guid.NewGuid()]);
+
+        Assert.Equal([new LinkEnd(item.Id, "requirement", 1)], ends);
     }
 }

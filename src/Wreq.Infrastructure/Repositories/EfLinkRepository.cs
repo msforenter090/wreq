@@ -58,18 +58,27 @@ internal sealed class EfLinkRepository(WreqDbContext db) : ILinkRepository
         return await ToModel(links.OrderBy(l => l.CreatedAtUtc).ThenBy(l => l.Id), projectKey).ToListAsync(ct);
     }
 
-    public async Task<bool> RemoveAsync(string projectKey, Guid id, DateTime removedAtUtc, string removedBy, CancellationToken ct = default)
+    public async Task<LinkRemoval> RemoveAsync(
+        string projectKey, Guid id, bool keepOne, DateTime removedAtUtc, string removedBy, CancellationToken ct = default)
     {
+        // SQLite takes the write lock when the transaction starts, so two removals cannot both leave "the other one".
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
         var record = await Active(projectKey).SingleOrDefaultAsync(l => l.PublicId == id, ct);
         if (record is null)
         {
-            return false;
+            return LinkRemoval.NotFound;
+        }
+
+        if (keepOne && !await Active(projectKey).AnyAsync(l => l.FromItemId == record.FromItemId && l.Type == record.Type && l.Id != record.Id, ct))
+        {
+            return LinkRemoval.LastOne;
         }
 
         record.RemovedAtUtc = removedAtUtc;
         record.RemovedBy = removedBy;
         await db.SaveChangesAsync(ct);
-        return true;
+        await transaction.CommitAsync(ct);
+        return LinkRemoval.Removed;
     }
 
     private IQueryable<LinkRecord> Active(string projectKey)

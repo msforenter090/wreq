@@ -24,7 +24,7 @@ public sealed class EfLinkRepositoryTests : IDisposable
         {
             items.AddAsync(new StoredItem(
                 id, "WREQ", type, ItemPath.Root, 1, 1, "draft", new Dictionary<string, FieldValue> { ["title"] = FieldValue.Text("t") },
-                Now, SystemUser.Name, Now, SystemUser.Name)).GetAwaiter().GetResult();
+                Now, SystemUser.Name, Now, SystemUser.Name), []).GetAwaiter().GetResult();
         }
     }
 
@@ -59,7 +59,7 @@ public sealed class EfLinkRepositoryTests : IDisposable
         Assert.True(await Repository().TryAddAsync(Link(type: "tests")));
 
         var first = (await Repository().ListAsync("WREQ", null, "verifies")).Single();
-        Assert.True(await Repository().RemoveAsync("WREQ", first.Id, Now.AddHours(1), SystemUser.Name));
+        Assert.Equal(LinkRemoval.Removed, await Repository().RemoveAsync("WREQ", first.Id, false, Now.AddHours(1), SystemUser.Name));
         Assert.True(await Repository().TryAddAsync(Link()));
     }
 
@@ -69,11 +69,11 @@ public sealed class EfLinkRepositoryTests : IDisposable
         var link = Link();
         await Repository().TryAddAsync(link);
 
-        Assert.True(await Repository().RemoveAsync("WREQ", link.Id, Now.AddHours(1), SystemUser.Name));
+        Assert.Equal(LinkRemoval.Removed, await Repository().RemoveAsync("WREQ", link.Id, false, Now.AddHours(1), SystemUser.Name));
 
         Assert.Null(await Repository().GetAsync("WREQ", link.Id));
         Assert.Empty(await Repository().ListAsync("WREQ", null, null));
-        Assert.False(await Repository().RemoveAsync("WREQ", link.Id, Now.AddHours(2), SystemUser.Name));
+        Assert.Equal(LinkRemoval.NotFound, await Repository().RemoveAsync("WREQ", link.Id, false, Now.AddHours(2), SystemUser.Name));
         Assert.Equal(1L, _database.Scalar("SELECT COUNT(*) FROM Links WHERE RemovedAtUtc IS NOT NULL AND RemovedBy IS NOT NULL"));
     }
 
@@ -88,5 +88,21 @@ public sealed class EfLinkRepositoryTests : IDisposable
         Assert.Equal([first.Id, second.Id], (await Repository().ListAsync("WREQ", _requirement, null)).Select(l => l.Id));
         Assert.Equal([second.Id], (await Repository().ListAsync("WREQ", _other, null)).Select(l => l.Id));
         Assert.Empty(await Repository().ListAsync("WREQ", null, "tests"));
+    }
+
+    [Fact]
+    public async Task Last_link_of_its_type_from_an_item_is_kept_when_asked()
+    {
+        var link = Link();
+        var otherType = Link(type: "tests");
+        var otherItem = Link(from: _other);
+        foreach (var l in new[] { link, otherType, otherItem })
+        {
+            await Repository().TryAddAsync(l);
+        }
+
+        Assert.Equal(LinkRemoval.LastOne, await Repository().RemoveAsync("WREQ", link.Id, true, Now, SystemUser.Name));
+
+        Assert.NotNull(await Repository().GetAsync("WREQ", link.Id));
     }
 }

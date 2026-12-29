@@ -53,18 +53,26 @@ public sealed class SeedService(
         }
 
         var key = project.Value!.Key;
-        var types = await projects.GetItemTypesAsync(key, null, ct);
-        if (!types.IsSuccess)
+        var workflow = await projects.GetWorkflowAsync(key, ct);
+        if (!workflow.IsSuccess)
         {
-            return types.Error!;
+            return workflow.Error!;
         }
 
-        // 2. The items, remembering the id each seed id got.
+        // 2. The items, remembering the id each seed id got. Links the workflow requires are given with their item, so
+        // the items they point to come first.
+        var definition = workflow.Value!.Definition;
+        var types = seed.Items.ToDictionary(
+            i => i.Id, i => definition.ItemTypes.FirstOrDefault(t => t.Name == i.Type || t.Prefix == i.Type), StringComparer.Ordinal);
+        var required = seed.Links.Where(l => definition.FindLinkType(l.Type) is { Required: true } type &&
+            types[l.From]?.Name == type.From && types[l.To]?.Name == type.To).ToHashSet(ReferenceEqualityComparer.Instance);
+        var requiredByItem = seed.Links.Where(required.Contains).ToLookup(l => l.From, StringComparer.Ordinal);
         var created = new Dictionary<string, Guid>(StringComparer.Ordinal);
-        foreach (var item in seed.Items)
+        foreach (var item in seed.Items.OrderBy(i => Depth(types[i.Id]?.Name, definition)))
         {
-            var type = types.Value!.FirstOrDefault(t => t.Name == item.Type || t.Prefix == item.Type);
-            var result = await items.CreateAsync(key, new CreateItem(item.Type, item.Path, Values(type, item.Fields)), ct);
+            var given = requiredByItem[item.Id].GroupBy(l => l.Type)
+                .ToDictionary(g => g.Key, g => (IReadOnlyList<Guid>)[.. g.Select(l => created[l.To])], StringComparer.Ordinal);
+            var result = await items.CreateAsync(key, new CreateItem(item.Type, item.Path, Values(types[item.Id], item.Fields), given), ct);
             if (!result.IsSuccess)
             {
                 return Within($"items.{item.Id}", result.Error!);
@@ -73,10 +81,15 @@ public sealed class SeedService(
             created.Add(item.Id, result.Value!.Id);
         }
 
-        // 3. The links between them.
+        // 3. The other links between them.
         for (var i = 0; i < seed.Links.Count; i++)
         {
             var link = seed.Links[i];
+            if (required.Contains(link))
+            {
+                continue;
+            }
+
             var result = await links.CreateAsync(key, new CreateLink(link.Type, created[link.From], created[link.To]), ct);
             if (!result.IsSuccess)
             {
@@ -87,6 +100,10 @@ public sealed class SeedService(
         var pinned = project.Value!;
         return new SeedResult(key, pinned.WorkflowName, pinned.WorkflowVersion, projectCreated, seed.Items.Count, seed.Links.Count);
     }
+
+    // How many required links lead on from this item type at most; a workflow cannot have a circle of them.
+    private static int Depth(string? type, WorkflowDefinition workflow) =>
+        workflow.LinkTypes.Where(l => l.Required && l.From == type).Select(l => 1 + Depth(l.To, workflow)).DefaultIfEmpty(0).Max();
 
     private async Task<Error?> CheckEmptyAsync(string key, CancellationToken ct)
     {

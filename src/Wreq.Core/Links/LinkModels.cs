@@ -26,6 +26,18 @@ public sealed record NewLink(
     DateTime CreatedAtUtc,
     string CreatedBy);
 
+/// <summary>What came of removing a link.</summary>
+public enum LinkRemoval
+{
+    Removed,
+
+    /// <summary>There is no such active link.</summary>
+    NotFound,
+
+    /// <summary>Not removed: it is the last active link of its type from its item, and one has to stay.</summary>
+    LastOne,
+}
+
 /// <param name="Type">The link type, e.g. <c>verifies</c>.</param>
 public sealed record CreateLink(string Type, Guid? From, Guid? To);
 
@@ -34,6 +46,5 @@ public sealed record LinkedItem(Guid Id, string Type);
 /// <summary>A link as the API shows it.</summary>
 /// <param name="Suspect">
 /// True when the link type has <c>suspectOnChange</c> and the target changed after the link was last reviewed.
-/// Items are not versioned yet, so this stays false for now.
 /// </param>
 public sealed record Link(Guid Id, string Type, LinkedItem From, LinkedItem To, bool Suspect, DateTime CreatedAtUtc, string CreatedBy);

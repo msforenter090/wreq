@@ -51,4 +51,6 @@ internal sealed class LinkTypeFile
     public string? To { get; set; }
 
     public bool? SuspectOnChange { get; set; }
+
+    public bool? Required { get; set; }
 }

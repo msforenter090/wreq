@@ -1,5 +1,6 @@
 using System.Globalization;
 using Wreq.Core.Common;
+using Wreq.Core.Links;
 using Wreq.Core.Projects;
 using Wreq.Core.Workflows;
 
@@ -32,6 +33,7 @@ public sealed class ItemService(
 
         var path = ParsePath(request.Path, ItemPath.Root, errors);
         var fields = type is null ? null : ItemFieldValidator.Validate(type, request.Fields, errors);
+        var targets = type is null ? [] : await FindTargetsAsync(projectKey, type, pinned.Value!.Workflow, request.Links, errors, ct);
         if (errors.Count > 0)
         {
             return Invalid(errors);
@@ -41,7 +43,9 @@ public sealed class ItemService(
         var item = new StoredItem(
             Guid.NewGuid(), pinned.Value!.Project.Key, type!.Name, path!, 1, 1, type.InitialStatus, fields!,
             now, SystemUser.Name, now, SystemUser.Name);
-        await items.AddAsync(item, ct);
+        var links = targets.Select(t => new NewLink(
+            Guid.NewGuid(), item.ProjectKey, t.LinkType, item.Id, t.Target.Id, t.Target.CurrentVersion, now, SystemUser.Name)).ToList();
+        await items.AddAsync(item, links, ct);
         return item;
     }
 
@@ -282,6 +286,78 @@ public sealed class ItemService(
 
     private static bool SameFields(IReadOnlyDictionary<string, FieldValue> a, IReadOnlyDictionary<string, FieldValue> b) =>
         a.Count == b.Count && a.All(f => b.TryGetValue(f.Key, out var other) && f.Value == other);
+
+    // Checks the links given for a new item against the workflow, and looks up all their targets with one query.
+    private async Task<List<(string LinkType, LinkEnd Target)>> FindTargetsAsync(
+        string projectKey,
+        ItemTypeDefinition type,
+        WorkflowDefinition workflow,
+        IReadOnlyDictionary<string, IReadOnlyList<Guid>>? links,
+        List<ValidationError> errors,
+        CancellationToken ct)
+    {
+        links ??= new Dictionary<string, IReadOnlyList<Guid>>();
+        foreach (var missing in workflow.LinkTypes.Where(l =>
+            l.Required && l.From == type.Name && (!links.TryGetValue(l.Name, out var ids) || ids.Count == 0)))
+        {
+            errors.Add(new($"links.{missing.Name}", $"Required: link the {type.Name} to at least one {missing.To}."));
+        }
+
+        var wanted = new List<(LinkTypeDefinition LinkType, Guid Id, string Path)>();
+        foreach (var (name, ids) in links)
+        {
+            var linkType = workflow.FindLinkType(name);
+            if (linkType is null)
+            {
+                errors.Add(new($"links.{name}", $"Unknown link type '{name}'."));
+                continue;
+            }
+
+            if (linkType.From != type.Name)
+            {
+                errors.Add(new($"links.{name}", $"A '{name}' link goes from {linkType.From}, not {type.Name}."));
+                continue;
+            }
+
+            for (var i = 0; i < ids.Count; i++)
+            {
+                var path = $"links.{name}[{i}]";
+                if (wanted.Exists(w => w.LinkType == linkType && w.Id == ids[i]))
+                {
+                    errors.Add(new(path, $"Item {ids[i]} is listed twice."));
+                }
+                else
+                {
+                    wanted.Add((linkType, ids[i], path));
+                }
+            }
+        }
+
+        if (wanted.Count == 0)
+        {
+            return [];
+        }
+
+        var ends = (await items.GetLinkEndsAsync(projectKey, [.. wanted.Select(w => w.Id).Distinct()], ct)).ToDictionary(e => e.Id);
+        var targets = new List<(string, LinkEnd)>();
+        foreach (var (linkType, id, path) in wanted)
+        {
+            if (!ends.TryGetValue(id, out var end))
+            {
+                errors.Add(new(path, $"Item {id} does not exist in project '{projectKey}'."));
+            }
+            else if (end.Type != linkType.To)
+            {
+                errors.Add(new(path, $"A '{linkType.Name}' link goes to {linkType.To}, not {end.Type}."));
+            }
+            else
+            {
+                targets.Add((linkType.Name, end));
+            }
+        }
+
+        return targets;
+    }
 
     private static ItemPath? ParsePath(string? text, ItemPath fallback, List<ValidationError> errors)
     {

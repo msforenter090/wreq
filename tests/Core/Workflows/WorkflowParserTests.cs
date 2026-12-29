@@ -66,6 +66,7 @@ public class WorkflowParserTests
         Assert.Equal(["draft", "in-review", "approved", "obsolete"], requirement.Statuses);
         Assert.Equal("draft", requirement.InitialStatus);
         Assert.Equal(["draft", "ready", "automated", "obsolete"], workflow.FindItemType("behavioralTest")!.Statuses);
+        Assert.Equal(["verifies", "tests"], workflow.LinkTypes.Where(l => l.Required).Select(l => l.Name));
         var decision = workflow.FindItemType("decision")!;
         Assert.Equal(("proposed", ItemKind.Item), (decision.InitialStatus, decision.Kind));
         Assert.Equal(
@@ -268,5 +269,34 @@ public class WorkflowParserTests
     {
         Assert.Equal(WorkflowHash.Compute("a: 1\nb: 2\n"), WorkflowHash.Compute("a: 1\r\nb: 2\r\n"));
         Assert.NotEqual(WorkflowHash.Compute("a: 1\n"), WorkflowHash.Compute("a: 2\n"));
+    }
+
+    [Fact]
+    public void Link_type_is_optional_unless_it_says_required()
+    {
+        var yaml = MinimalV2 + "\nlinkTypes:\n  covers: { from: plan, to: requirement, required: true }\n  derivesFrom: { from: requirement, to: requirement }\n";
+
+        var links = WorkflowParser.Parse(yaml).Value!.LinkTypes;
+
+        Assert.Equal([("covers", true), ("derivesFrom", false)], links.Select(l => (l.Name, l.Required)));
+    }
+
+    // AC-55: the first item could never be created.
+    [Theory]
+    [InlineData("  a: { from: plan, to: plan, required: true }", "a")]
+    [InlineData("  a: { from: plan, to: requirement, required: true }\n  b: { from: requirement, to: plan, required: true }", "a,b")]
+    public void Required_links_in_a_circle_are_rejected(string links, string names)
+    {
+        var result = WorkflowParser.Parse(MinimalV2 + "\nlinkTypes:\n" + links + "\n");
+
+        Assert.Equal(names.Split(',').Select(n => $"linkTypes.{n}.required"), result.Error!.Details!.Select(e => e.Path));
+    }
+
+    [Fact]
+    public void Required_link_needs_schema_version_2()
+    {
+        var result = WorkflowParser.Parse(Minimal + "\nlinkTypes:\n  derivesFrom: { from: requirement, to: requirement, required: false }\n");
+
+        Assert.Equal("linkTypes.derivesFrom.required", Assert.Single(result.Error!.Details!).Path);
     }
 }
