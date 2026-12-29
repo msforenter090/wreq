@@ -1,0 +1,69 @@
+# Requests for a REST client (VS Code REST Client, JetBrains HTTP client).
+# Start the API first: dotnet run --project src/Wreq.Api
+@host = http://localhost:5080
+
+### Upload the example workflow (201 the first time, 200 when unchanged)
+POST {{host}}/workflows
+Content-Type: application/yaml
+
+< ../../examples/workflow.yaml
+
+### Check a workflow file without storing it (200 with the definition, or 400 with errors by path)
+POST {{host}}/workflows/validate
+Content-Type: application/yaml
+
+< ../../examples/workflow.yaml
+
+### List all workflow versions
+GET {{host}}/workflows
+
+### One workflow version, with its parsed definition
+GET {{host}}/workflows/default/1
+
+### Create the wreq project, pinned to the latest "default" workflow
+POST {{host}}/projects
+Content-Type: application/json
+
+{ "key": "WREQ", "name": "wreq", "workflow": { "name": "default" } }
+
+### List projects
+GET {{host}}/projects
+
+### The workflow the project is pinned to
+GET {{host}}/projects/WREQ/workflow
+
+### The item types of the project (all, then only the documents)
+GET {{host}}/projects/WREQ/item-types
+
+###
+GET {{host}}/projects/WREQ/item-types?kind=document
+
+### Create a requirement (type by prefix or name); copy the id from the response
+POST {{host}}/projects/WREQ/items
+Content-Type: application/json
+
+{ "type": "REQ", "path": "~/requirements/functional", "fields": { "title": "Pin a project", "kind": "functional", "priority": "must", "estimate": 3, "text": "A project is pinned to one workflow version." } }
+
+### Create an acceptance criterion
+POST {{host}}/projects/WREQ/items
+Content-Type: application/json
+
+{ "type": "AC", "path": "~/requirements/functional", "fields": { "title": "Pinned version", "given": "a project", "when": "the workflow changes", "then": "the project keeps its version" } }
+
+### Search: functional requirements
+GET {{host}}/projects/WREQ/items?REQ:field.kind=functional
+
+### Search: everything under a path, then only the documents
+GET {{host}}/projects/WREQ/items?path=~/requirements
+
+###
+GET {{host}}/projects/WREQ/items?kind=document
+
+### Link the criterion to the requirement (fill in the ids)
+POST {{host}}/projects/WREQ/links
+Content-Type: application/json
+
+{ "type": "verifies", "from": "<acceptance criterion id>", "to": "<requirement id>" }
+
+### Links of one item
+GET {{host}}/projects/WREQ/links?item=<requirement id>

@@ -1,0 +1,69 @@
+using Wreq.Core.Workflows;
+
+namespace Wreq.Core.Items;
+
+/// <summary>
+/// One stored field value. Exactly one of the three is set, matching the column it is stored in:
+/// <see cref="TextValue"/> for string and enum fields, <see cref="IntegerValue"/> for integer fields,
+/// <see cref="MarkdownValue"/> for markdown fields.
+/// </summary>
+public sealed record FieldValue(string? TextValue = null, long? IntegerValue = null, string? MarkdownValue = null)
+{
+    public static FieldValue Text(string value) => new(TextValue: value);
+
+    public static FieldValue Integer(long value) => new(IntegerValue: value);
+
+    public static FieldValue Markdown(string value) => new(MarkdownValue: value);
+
+    /// <summary>The value as the API shows it: a string or a number.</summary>
+    public object Value => (object?)TextValue ?? (object?)MarkdownValue ?? IntegerValue!.Value;
+}
+
+/// <summary>
+/// An item as the data provider stores it. <see cref="Id"/> is the public id, the only one that leaves the server.
+/// There is no versioning yet: <see cref="Version"/> is always 1 and an update overwrites it.
+/// </summary>
+public sealed record StoredItem(
+    Guid Id,
+    string ProjectKey,
+    string Type,
+    ItemPath Path,
+    int Version,
+    string Status,
+    IReadOnlyDictionary<string, FieldValue> Fields,
+    DateTime CreatedAtUtc,
+    string CreatedBy,
+    DateTime UpdatedAtUtc,
+    string UpdatedBy);
+
+/// <param name="Type">The item type's name (<c>requirement</c>) or prefix (<c>REQ</c>).</param>
+/// <param name="Path">Leave out to put the item at the project root, <c>~</c>.</param>
+/// <param name="Fields">Field values as sent: strings, whole numbers (<see cref="long"/>), or anything else, which is rejected.</param>
+public sealed record CreateItem(string Type, string? Path, IReadOnlyDictionary<string, object?> Fields);
+
+/// <param name="Path">Leave out to keep the current path.</param>
+/// <param name="Fields">All fields of the item; fields left out are cleared.</param>
+public sealed record UpdateItem(string? Path, IReadOnlyDictionary<string, object?> Fields);
+
+/// <summary>A field condition from the query: <c>REQ:field.kind=functional</c>, or <c>*:field.kind=functional</c> for every type.</summary>
+public sealed record FieldFilter(string Prefix, string Field, string Value)
+{
+    public const string AnyType = "*";
+
+    public string Key => $"{Prefix}:field.{Field}";
+}
+
+/// <summary>A search as the user wrote it. All conditions must hold.</summary>
+/// <param name="Type">The item type's name or prefix.</param>
+/// <param name="Path">Items at this path or below it.</param>
+public sealed record ItemSearch(string? Type, ItemKind? Kind, ItemPath? Path, IReadOnlyList<FieldFilter> Fields)
+{
+    public static readonly ItemSearch All = new(null, null, null, []);
+}
+
+/// <summary>A field condition for the data provider: the field equals the text, or the whole number when one is given.</summary>
+public sealed record FieldCondition(string Field, string Text, long? Integer);
+
+/// <summary>A search resolved against the workflow, for the data provider.</summary>
+/// <param name="Types">Only items of these types (by name).</param>
+public sealed record ItemQuery(string ProjectKey, IReadOnlyList<string> Types, ItemPath? Under, IReadOnlyList<FieldCondition> Conditions);

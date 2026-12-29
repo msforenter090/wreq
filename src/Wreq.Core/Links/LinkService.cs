@@ -1,0 +1,142 @@
+using Wreq.Core.Common;
+using Wreq.Core.Items;
+using Wreq.Core.Projects;
+using Wreq.Core.Workflows;
+
+namespace Wreq.Core.Links;
+
+public sealed class LinkService(
+    ILinkRepository links,
+    IItemRepository items,
+    IProjectRepository projects,
+    IWorkflowRepository workflows,
+    TimeProvider clock) : ILinkService
+{
+    public async Task<Result<Link>> CreateAsync(string projectKey, CreateLink request, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        var pinned = await PinnedWorkflow.LoadAsync(projects, workflows, projectKey, ct);
+        if (!pinned.IsSuccess)
+        {
+            return pinned.Error!;
+        }
+
+        var errors = new List<ValidationError>();
+        var linkType = string.IsNullOrWhiteSpace(request.Type) ? null : pinned.Value!.Workflow.FindLinkType(request.Type);
+        if (linkType is null)
+        {
+            errors.Add(new("type", string.IsNullOrWhiteSpace(request.Type) ? "Required." : $"Unknown link type '{request.Type}'."));
+        }
+
+        if (request.From is { } f && request.To is { } t && f == t)
+        {
+            errors.Add(new("to", "An item cannot link to itself."));
+            return Invalid(errors);
+        }
+
+        var from = await FindEndAsync(projectKey, request.From, "from", linkType?.From, linkType, errors, ct);
+        var to = await FindEndAsync(projectKey, request.To, "to", linkType?.To, linkType, errors, ct);
+        if (errors.Count > 0)
+        {
+            return Invalid(errors);
+        }
+
+        var link = new NewLink(
+            Guid.NewGuid(), pinned.Value!.Project.Key, linkType!.Name, from!.Id, to!.Id, to.Version,
+            clock.UtcNowMilliseconds(), SystemUser.Name);
+        if (!await links.TryAddAsync(link, ct))
+        {
+            return Error.Conflict("link.exists", $"A '{link.Type}' link from {from.Id} to {to.Id} already exists.");
+        }
+
+        return new Link(
+            link.Id, link.Type, new LinkedItem(from.Id, from.Type), new LinkedItem(to.Id, to.Type),
+            Suspect: false, link.CreatedAtUtc, link.CreatedBy);
+    }
+
+    public async Task<Result<Link>> GetAsync(string projectKey, Guid id, CancellationToken ct = default)
+    {
+        var pinned = await PinnedWorkflow.LoadAsync(projects, workflows, projectKey, ct);
+        if (!pinned.IsSuccess)
+        {
+            return pinned.Error!;
+        }
+
+        var link = await links.GetAsync(projectKey, id, ct);
+        return link is null ? LinkNotFound(projectKey, id) : ToLink(link, pinned.Value!.Workflow);
+    }
+
+    public async Task<Result<IReadOnlyList<Link>>> ListAsync(string projectKey, Guid? item, string? type, CancellationToken ct = default)
+    {
+        var pinned = await PinnedWorkflow.LoadAsync(projects, workflows, projectKey, ct);
+        if (!pinned.IsSuccess)
+        {
+            return pinned.Error!;
+        }
+
+        if (type is not null && pinned.Value!.Workflow.FindLinkType(type) is null)
+        {
+            return Error.Validation("links.invalidQuery", "The search is not valid.", [new ValidationError("type", $"Unknown link type '{type}'.")]);
+        }
+
+        var found = await links.ListAsync(projectKey, item, type, ct);
+        IReadOnlyList<Link> result = [.. found.Select(l => ToLink(l, pinned.Value!.Workflow))];
+        return Result<IReadOnlyList<Link>>.Success(result);
+    }
+
+    public async Task<Result<bool>> RemoveAsync(string projectKey, Guid id, CancellationToken ct = default) =>
+        await links.RemoveAsync(projectKey, id, clock.UtcNowMilliseconds(), SystemUser.Name, ct)
+            ? true
+            : LinkNotFound(projectKey, id);
+
+    // Looks up one end of a new link and checks its type matches the link type's end.
+    private async Task<StoredItem?> FindEndAsync(
+        string projectKey,
+        Guid? id,
+        string path,
+        string? expectedType,
+        LinkTypeDefinition? linkType,
+        List<ValidationError> errors,
+        CancellationToken ct)
+    {
+        if (id is null)
+        {
+            errors.Add(new(path, "Required."));
+            return null;
+        }
+
+        var item = await items.GetAsync(projectKey, id.Value, ct);
+        if (item is null)
+        {
+            errors.Add(new(path, $"Item {id} does not exist in project '{projectKey}'."));
+            return null;
+        }
+
+        if (expectedType is not null && item.Type != expectedType)
+        {
+            errors.Add(new(path, $"A '{linkType!.Name}' link goes {path} {expectedType}, not {item.Type}."));
+            return null;
+        }
+
+        return item;
+    }
+
+    private static Link ToLink(StoredLink link, WorkflowDefinition workflow)
+    {
+        var suspectOnChange = workflow.FindLinkType(link.Type)?.SuspectOnChange ?? false;
+        return new Link(
+            link.Id,
+            link.Type,
+            new LinkedItem(link.From.Id, link.From.Type),
+            new LinkedItem(link.To.Id, link.To.Type),
+            suspectOnChange && link.To.CurrentVersion > link.ReviewedToVersion,
+            link.CreatedAtUtc,
+            link.CreatedBy);
+    }
+
+    private static Error Invalid(List<ValidationError> errors) => Error.Validation("link.invalid", "The link is not valid.", errors);
+
+    private static Error LinkNotFound(string projectKey, Guid id) =>
+        Error.NotFound("link.notFound", $"Link {id} does not exist in project '{projectKey}'.");
+}

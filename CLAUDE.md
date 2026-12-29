@@ -1,0 +1,125 @@
+# wreq
+
+Requirements management backend: a lightweight, self-hosted alternative to tools like Codebeamer. Backend only for now;
+there is no frontend. See `README.md` for the user-facing description.
+
+## Purpose
+- Keep functional and non-functional requirements and their acceptance criteria in a database, with full version history
+- Trace how items are linked, and flag everything downstream of a change for review (suspect links)
+- Freeze the requirements in baselines that clients review and approve, with change reports between baselines
+- Let AI coding agents read the requirements (later through an MCP server), so they stay the reference while code is written
+- Dogfooding: wreq's own requirements (`examples/seed.yaml`) live in a local wreq instance, loaded with the seed commands
+
+## Scope today
+- Done: workflow files (parse, validate, versioned storage, validate-only endpoint), projects pinned to a workflow version,
+  the item types of a project (`GET /projects/{key}/item-types`), items (create, read, update, search) and links
+  (create, read, list, remove), and the seed commands (`seed-workflow`, `seed-data`) that fill a database from files
+- Items for now: no versioning (an update overwrites version 1), no status changes (an item keeps its type's initial status),
+  last write wins, no deleting. Links are suspect only once items are versioned, so `suspect` is always false for now
+- Next: item versioning and status changes, suspect review, deleting items, authentication and users, baselines,
+  review and approval, agent access (MCP). Plans in `docs/plans/`
+- Out of scope for now: status transitions and per-role permissions in workflow files, process rules, upgrading a
+  project to a newer workflow version, frontend, public deployment,
+  clients logging in themselves (clients are modelled as users with the reviewer role)
+- Deferred, to be discussed before any design work: attachments on items, and file types other than Markdown
+  (docx, PDF, images)
+
+## Stack
+- .NET 11, ASP.NET Core Minimal APIs, EF Core with SQLite, YamlDotNet; tests use xUnit and NSubstitute
+- Settings shared by all projects live in `Directory.Build.props` (nullable, warnings as errors, analyzers)
+
+## Prerequisites
+- .NET 11 SDK with the ASP.NET Core targeting pack. Check with `dotnet --list-sdks` and `ls "$(dirname "$(readlink -f "$(which dotnet)")")/packs"`:
+  `Microsoft.AspNetCore.App.Ref` must be listed
+- Arch Linux packages the pack separately: `sudo pacman -S dotnet-sdk aspnet-runtime aspnet-targeting-pack`.
+  Without `aspnet-targeting-pack`, `Wreq.Api` and `Wreq.Api.Tests` fail with `NETSDK1226: Prune Package data not found ... Microsoft.AspNetCore.App`
+  (do not work around it with `AllowMissingPrunePackageData`)
+- Other platforms: the SDK from https://dotnet.microsoft.com/download includes the pack
+- Local tools (`dotnet-ef`): run `dotnet tool restore` once after cloning
+
+## Layout
+- `src/Wreq.Core`: domain logic with no database or HTTP code. Per feature folder (`Workflows/`, `Projects/`, `Items/`, `Links/`, `Seeding/`):
+  the service interface and implementation (`IWorkflowService`/`WorkflowService`), the data provider interface
+  (`IWorkflowRepository`), and the models (`StoredWorkflow`, `WorkflowSummary`, ...). Also `Result<T>`, errors, workflow parsing
+- `src/Wreq.Infrastructure`: EF Core `WreqDbContext`, migrations, and the data providers (`EfWorkflowRepository`, `EfProjectRepository`).
+  Data providers are `internal`; `Wreq.IntegrationTests` sees them through `InternalsVisibleTo`
+- `src/Wreq.Api`: Minimal API endpoints in `Endpoints/`, which depend only on the service interfaces; `Wreq.Api.http` has sample requests.
+  `Commands/SeedCommands.cs` has the `seed-workflow` and `seed-data` commands
+- `examples/`: `workflow.yaml` (the default workflow) and `seed.yaml` (wreq's own requirements); tests load both
+
+## Dependency injection
+- `AddWreqCore()` registers the services, `AddWreqInfrastructure(connectionString)` the DbContext and data providers
+- Dependencies point inwards: Api → Core interfaces; Infrastructure implements Core's repository interfaces; Core references neither
+
+## Tests
+- `tests/Core` (project `Wreq.Core.Tests`): unit tests, in `Workflows/` and `Projects/`. Parser tests, and service tests with the data providers mocked (NSubstitute):
+  check which repository methods are called, with which arguments and how many times (`Received(1)`, `DidNotReceive()`)
+- `tests/Api` (project `Wreq.Api.Tests`): endpoint mapping tests in `Endpoints/`. The real API runs in memory (`ApiFactory`) with the services mocked and
+  no database; check that a request calls the right service method with the right arguments, and that results map to the right status
+- `tests/Integration` (project `Wreq.IntegrationTests`): real SQLite with the real migrations. Data provider tests in `Repositories/` (in-memory SQLite) and
+  end-to-end HTTP tests (a temporary database file per test)
+- A new service method gets mocked unit tests; a new endpoint gets mapping tests; a new data provider method gets integration tests
+- Test files mirror the feature folders of the code they test (e.g. `tests/Core/Workflows/` for `src/Wreq.Core/Workflows/`)
+
+## Commands
+- Build: `dotnet build`
+- Test: `dotnet test` (one project: `dotnet test tests/Core`; one test: `dotnet test --filter "FullyQualifiedName~Upload"`)
+- Run the API: `dotnet run --project src/Wreq.Api` (http://localhost:5080, OpenAPI at `/openapi/v1.json` in Development)
+- Seed the database (`dotnet run` works in `src/Wreq.Api`, so relative paths start there); both commands exit without
+  starting the web server:
+  - `dotnet run --project src/Wreq.Api -- seed-workflow ../../examples/workflow.yaml` uploads a workflow file, like
+    `POST /workflows` (an identical file creates no new version)
+  - `dotnet run --project src/Wreq.Api -- seed-data ../../examples/seed.yaml` creates a project on a stored workflow,
+    with its items and links, through the Core services in one transaction. Fills a new project, or an existing empty
+    one on the same workflow. Format: header of `examples/seed.yaml`
+- New migration: `dotnet ef migrations add <Name> --project src/Wreq.Infrastructure --output-dir Persistence/Migrations`
+  (the API applies migrations on startup)
+- Add a project to the solution with `dotnet sln add --include-references false <path>`; without the flag the .NET 11 CLI
+  tries to add referenced projects again and fails
+
+## API documentation
+- OpenAPI document: `GET http://localhost:5080/openapi/v1.json`, generated by `Microsoft.AspNetCore.OpenApi`
+- The document and Swagger UI are served only in the Development environment (in `Program.cs`); `dotnet run` uses Development
+  through `Properties/launchSettings.json`. To run another environment set `ASPNETCORE_ENVIRONMENT` (`dotnet run --environment` is not applied)
+- Swagger UI: `http://localhost:5080/swagger` (`Swashbuckle.AspNetCore.SwaggerUI`, reading `/openapi/v1.json`); `dotnet run` opens it
+  in the browser (`launchUrl` in `launchSettings.json`). Swashbuckle is used only for the UI, not to generate the document
+- Both are covered by `tests/Api/Documentation/ApiDocumentationTests.cs`; add new routes to its expected path list
+- Other ways in: import the JSON into a REST client, or use `src/Wreq.Api/Wreq.Api.http`
+- Keep the document accurate: every endpoint declares its responses (`.Produces<T>()`, `.ProducesProblem()`, `.ProducesValidationProblem()`)
+  and belongs to a tag group (`.WithTags(...)`)
+
+## Configuration
+- `ConnectionStrings:Wreq` (default `Data Source=wreq.db` in `appsettings.json`). The path is relative to the folder the API is
+  started from; override with the environment variable `ConnectionStrings__Wreq`
+- `Database:MigrateOnStartup` (default `true`); the endpoint tests set it to `false` because they use no database
+
+## Rules
+- The database is the source of truth. Workflow versions and approvals are append-only: never update or delete them.
+  Exception, for now: items are not versioned yet, so an item update overwrites version 1 and its field values. Do not
+  "fix" this into new versions without being asked; versioning is a planned step
+- Only UUID `PublicId`s leave the server (items, links). Integer ids are internal; there are no readable item keys like REQ-42.
+  The item-type prefix (REQ, AC) is only used to pick a type in requests and searches (`type=REQ`, `REQ:field.kind=functional`)
+- Item field values are rows in `ItemFieldValues`, one per field, in the column for the field's type (TextValue for string and
+  enum, IntegerValue, MarkdownValue), never JSON, so they can be queried. A CHECK constraint keeps exactly one column set
+- Links are never deleted: removing one sets `RemovedAtUtc`, and only active links count for the unique (type, from, to) index
+- Until users exist, `CreatedBy` / `UpdatedBy` / `RemovedBy` are `SystemUser.Name`
+- A project is pinned to one workflow version at creation. Uploading a changed workflow file creates version N+1;
+  uploading an unchanged file creates nothing
+- Services return `Result<T>` for expected failures (validation, not found, conflict) and throw only for bugs;
+  endpoints turn errors into problem responses with `ErrorResults.ToProblem()`
+- Validation errors carry a path (e.g. `itemTypes.requirement.prefix`) so clients can point at the problem
+- Workflow schema version 2 is current (`examples/workflow.yaml` lists its rules): statuses per item type, `kind: item | document`,
+  a required string `title`, `integer` fields with `min`/`max`, reserved field names (`WorkflowParser.ReservedFieldNames`).
+  Schema version 1 (statuses for the whole workflow) is still parsed, because stored files never change: the parser maps it
+  onto the same model, so the rest of the code sees only per-type statuses. Never drop a schema version the database still holds
+- A document type is an item like any other: no system content field, its text is in the fields it declares (at least one markdown)
+- Every behaviour change comes with a test; if a test covers an acceptance criterion from `examples/seed.yaml`, cite it (e.g. `// AC-5`)
+- All timestamps are UTC (`DateTime` with `Utc` kind, named `...Utc`). Take the time from the injected `TimeProvider` with
+  `clock.UtcNowMilliseconds()`, never `DateTime.UtcNow`: it cuts to whole milliseconds, the stored precision
+- In the database every `DateTime` is an INTEGER of Unix milliseconds (`UnixMillisecondsConverter`, applied to all `DateTime`
+  properties in `WreqDbContext.ConfigureConventions`). To read one in SQL: `datetime(CreatedAtUtc / 1000, 'unixepoch')`
+- A migration that changes how existing data is stored must convert that data too (`migrationBuilder.Sql`), and gets a
+  test that migrates real old rows (see `tests/Integration/Repositories/TimestampStorageTests.cs`)
+- EF Core queries: filter and sort on the `...Record` entities before projecting into Core models; EF cannot translate a
+  `Where` or `OrderBy` after a record constructor projection
+- Keep the build free of warnings (`TreatWarningsAsErrors` is on)

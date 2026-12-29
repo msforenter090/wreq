@@ -1,0 +1,729 @@
+# Example project: requirements and acceptance criteria for wreq itself.
+# Load it with (dotnet run works in src/Wreq.Api, where wreq.db is, so relative paths start there):
+#   dotnet run --project src/Wreq.Api -- seed-workflow ../../examples/workflow.yaml
+#   dotnet run --project src/Wreq.Api -- seed-data ../../examples/seed.yaml
+#
+# project.workflow: { name, version } of a workflow already stored; leave out version for the latest.
+# items: id is a name for the item inside this file only, so links can refer to it; it is not stored
+#   (the server gives every item a UUID). type is the item type's name or prefix; path is optional (default ~).
+#   Every other key is a field of the item type. Items start in their type's initial status, so no status here.
+# The seed fills a new project, or an existing one that is empty and pinned to the same workflow.
+# It runs in one transaction: if anything fails, nothing is stored.
+#
+# Paths in this file: ~/implemented/<area> works today, ~/planned/<area> is not built yet. An acceptance criterion has the
+# path of the requirement it verifies. Move an item from planned to implemented when it is built.
+# Keep existing ids and add new ones at the end of the numbering: tests cite them (e.g. // AC-5).
+project:
+  key: WREQ
+  name: wreq
+  workflow: { name: default }
+
+items:
+  # ---------------------------------------------------------------- Requirements: workflows
+  - id: REQ-6
+    type: requirement
+    path: ~/implemented/workflows
+    title: Workflow defined in a YAML file
+    kind: functional
+    priority: must
+    text: A YAML workflow file defines the item types a project can use, their fields and statuses, and the link types between them.
+    rationale: Each project can track the kinds of items it needs without changes to the code.
+
+  - id: REQ-7
+    type: requirement
+    path: ~/implemented/workflows
+    title: Workflow errors point at the problem
+    kind: functional
+    priority: must
+    text: An invalid workflow file is rejected with all problems found, each with the path of the offending element, e.g. `itemTypes.requirement.prefix`. A YAML syntax error is reported with its line and column.
+
+  - id: REQ-8
+    type: requirement
+    path: ~/implemented/workflows
+    title: Versioned workflow storage
+    kind: functional
+    priority: must
+    text: Uploading a changed workflow file stores it as the next version of that workflow. Uploading a file identical to the latest version stores nothing. Stored versions are never changed or deleted.
+    rationale: Projects depend on the exact version they are pinned to.
+
+  - id: REQ-9
+    type: requirement
+    path: ~/implemented/workflows
+    title: Validate a workflow without storing it
+    kind: functional
+    priority: should
+    text: A workflow file can be checked without storing it. The response holds the parsed definition, or the same errors an upload would give.
+
+  - id: REQ-10
+    type: requirement
+    path: ~/implemented/workflows
+    title: Statuses per item type
+    kind: functional
+    priority: must
+    text: Each item type declares its own statuses and its initial status.
+    rationale: A behavioural test or a decision goes through different states than a requirement.
+
+  - id: REQ-11
+    type: requirement
+    path: ~/implemented/workflows
+    title: Free-standing documents
+    kind: functional
+    priority: must
+    text: An item type can be marked as a document (test plan, design document, environments). A document is an item like any other, and its content is in the Markdown fields its type declares.
+    rationale: Project documentation is kept next to the requirements and found the same way.
+
+  - id: REQ-12
+    type: requirement
+    path: ~/implemented/workflows
+    title: Field types
+    kind: functional
+    priority: must
+    text: A field is a string, Markdown, an enum with a list of allowed values, or a whole number with an optional minimum and maximum. A field can be required.
+
+  - id: REQ-13
+    type: requirement
+    path: ~/implemented/workflows
+    title: Title on every item type
+    kind: constraint
+    priority: must
+    text: Every item type declares a required string field `title`, and cannot declare a field with a name the system uses, such as `id`, `status` or `path`.
+    rationale: Lists and reports need a label for every item, whatever its type.
+
+  - id: REQ-14
+    type: requirement
+    path: ~/implemented/workflows
+    title: Older workflow schema versions stay readable
+    kind: constraint
+    priority: must
+    text: Workflow files written in schema version 1 can still be uploaded and used after schema version 2 was introduced.
+    rationale: Stored workflow files never change, and existing projects stay pinned to them.
+
+  - id: REQ-15
+    type: requirement
+    path: ~/implemented/workflows
+    title: Workflow file size limit
+    kind: non-functional
+    priority: should
+    text: A workflow file sent to the API is limited to 256 KB.
+
+  # ---------------------------------------------------------------- Requirements: projects
+  - id: REQ-5
+    type: requirement
+    path: ~/implemented/projects
+    title: Workflow pinned to project
+    kind: constraint
+    priority: must
+    text: A project is bound to one workflow version at creation and keeps it. Editing a workflow file creates a new workflow version.
+
+  - id: REQ-16
+    type: requirement
+    path: ~/implemented/projects
+    title: Projects with a unique key
+    kind: functional
+    priority: must
+    text: A project has a name and a unique key of 2 to 10 uppercase letters or digits, starting with a letter. When no workflow version is given, the project gets the latest one.
+
+  - id: REQ-17
+    type: requirement
+    path: ~/implemented/projects
+    title: Discover the item types of a project
+    kind: functional
+    priority: must
+    text: The API lists the item types of a project with their fields and statuses, optionally only the ordinary items or only the documents.
+    rationale: A client or an agent can find out what a project contains without knowing its workflow file.
+
+  # ---------------------------------------------------------------- Requirements: items
+  - id: REQ-18
+    type: requirement
+    path: ~/implemented/items
+    title: Create items checked against the workflow
+    kind: functional
+    priority: must
+    text: An item is created with a type and field values, which are checked against the workflow the project is pinned to. The item starts in the initial status of its type.
+
+  - id: REQ-19
+    type: requirement
+    path: ~/implemented/items
+    title: Read and update an item
+    kind: functional
+    priority: must
+    text: An item can be read by its id and updated. An update replaces all fields and is checked like a new item. The path is kept when the update leaves it out.
+    rationale: For now an update overwrites the item and the last write wins. Version history and concurrency checks are planned separately.
+
+  - id: REQ-20
+    type: requirement
+    path: ~/implemented/items
+    title: Only UUIDs leave the server
+    kind: constraint
+    priority: must
+    text: Items and links are identified by a UUID outside the server. Internal integer ids are never shown.
+    rationale: Sequential ids would expose business metrics, such as how many items exist.
+
+  - id: REQ-21
+    type: requirement
+    path: ~/implemented/items
+    title: Virtual item paths
+    kind: functional
+    priority: must
+    text: An item has a virtual path such as `~/requirements/functional`, where `~` is the project root. Paths follow Unix naming and are used only for search and filtering. What a path says is up to the author.
+    rationale: Authors can organise items their own way without the tool storing them in folders.
+
+  - id: REQ-22
+    type: requirement
+    path: ~/implemented/items
+    title: Search items
+    kind: functional
+    priority: must
+    text: Items can be searched by type, kind, path and field values. A field condition names an item type prefix (`REQ:field.kind=functional`) or all types (`*:field.kind=functional`). All conditions must hold.
+
+  - id: REQ-23
+    type: requirement
+    path: ~/implemented/items
+    title: Field values can be queried
+    kind: constraint
+    priority: must
+    text: Field values are stored as one database row per field, in a column for the type of the value, not as JSON.
+    rationale: Searching by field value has to work in the database.
+
+  # ---------------------------------------------------------------- Requirements: links
+  - id: REQ-24
+    type: requirement
+    path: ~/implemented/links
+    title: Typed links between items
+    kind: functional
+    priority: must
+    text: Two items of a project can be linked with a link type from the workflow. The types of both items must match the direction of the link type, and an item cannot link to itself.
+    rationale: Links trace a requirement to its acceptance criteria and tests.
+
+  - id: REQ-25
+    type: requirement
+    path: ~/implemented/links
+    title: No duplicate links
+    kind: constraint
+    priority: must
+    text: There is at most one active link of the same type between the same two items in the same direction.
+
+  - id: REQ-26
+    type: requirement
+    path: ~/implemented/links
+    title: List links
+    kind: functional
+    priority: must
+    text: The links of a project can be listed, optionally only those of one link type or those that start or end at one item.
+
+  - id: REQ-27
+    type: requirement
+    path: ~/implemented/links
+    title: Removed links are kept for history
+    kind: functional
+    priority: must
+    text: A link can be removed. It is no longer shown, but its record is kept with when and by whom it was removed.
+
+  # ---------------------------------------------------------------- Requirements: seeding
+  - id: REQ-28
+    type: requirement
+    path: ~/implemented/seeding
+    title: Seed a workflow from the command line
+    kind: functional
+    priority: should
+    text: The `seed-workflow` command uploads a workflow file to the database and exits without starting the web server.
+
+  - id: REQ-29
+    type: requirement
+    path: ~/implemented/seeding
+    title: Seed project data from the command line
+    kind: functional
+    priority: should
+    text: The `seed-data` command creates a project with its items and links from a seed file, with the same checks as the API. It stores everything or nothing, and never adds to a project that already has items.
+    rationale: The requirements of wreq itself are kept in a local wreq instance.
+
+  # ---------------------------------------------------------------- Requirements: platform
+  - id: REQ-30
+    type: requirement
+    path: ~/implemented/platform
+    title: Database is the source of truth
+    kind: constraint
+    priority: must
+    text: All data is stored in a SQLite database. The database schema is brought up to date when the application starts.
+
+  - id: REQ-31
+    type: requirement
+    path: ~/implemented/platform
+    title: Uniform error responses
+    kind: functional
+    priority: must
+    text: The API reports expected failures as problem details (RFC 9457) with a stable error code. Validation failures list each problem with its path.
+
+  - id: REQ-32
+    type: requirement
+    path: ~/implemented/platform
+    title: Interactive API documentation
+    kind: functional
+    priority: should
+    text: In the Development environment the API serves an OpenAPI document and Swagger UI.
+
+  - id: REQ-33
+    type: requirement
+    path: ~/implemented/platform
+    title: Creation and update records
+    kind: functional
+    priority: must
+    text: Every item records when and by whom it was created and last updated. Times are in UTC with millisecond precision.
+    rationale: Until users exist, a fixed name is recorded.
+
+  # ---------------------------------------------------------------- Requirements: planned
+  - id: REQ-1
+    type: requirement
+    path: ~/planned/items
+    title: Versioned item history
+    kind: functional
+    priority: must
+    text: Every edit to an item creates a new version. Earlier versions are never changed or deleted.
+    rationale: Baselines, diffs and suspect links all depend on old versions staying intact.
+
+  - id: REQ-2
+    type: requirement
+    path: ~/planned/links
+    title: Suspect links on change
+    kind: functional
+    priority: must
+    text: When an item gets a new version, every link pointing to it whose link type has `suspectOnChange` is marked suspect.
+
+  - id: REQ-3
+    type: requirement
+    path: ~/planned/items
+    title: Optimistic concurrency on edits
+    kind: functional
+    priority: must
+    text: An update must state the version it was based on. If a newer version exists, the update is rejected with 409 Conflict.
+
+  # No acceptance criterion on purpose (coverage-report test case).
+  - id: REQ-4
+    type: requirement
+    path: ~/planned/items
+    title: Item read latency
+    kind: non-functional
+    priority: should
+    text: Reading a single item responds within 200 ms at the 95th percentile for a project with 5,000 items.
+
+  # ---------------------------------------------------------------- Acceptance criteria: workflows
+  - id: AC-6
+    type: acceptanceCriterion
+    path: ~/implemented/workflows
+    title: Valid workflow file accepted
+    given: A valid workflow file for a workflow that is not stored yet
+    when: An author uploads it
+    then: The API responds 201 Created and the workflow is stored as version 1
+
+  - id: AC-7
+    type: acceptanceCriterion
+    path: ~/implemented/workflows
+    title: All workflow errors reported at once
+    given: A workflow file with an item type without a prefix and a link type to an unknown item type
+    when: An author uploads it
+    then: The API responds 400 with one error for each problem, each with its path, and nothing is stored
+
+  - id: AC-8
+    type: acceptanceCriterion
+    path: ~/implemented/workflows
+    title: Changed file becomes the next version
+    given: A workflow stored at version 1
+    when: An author uploads a changed file with the same workflow name
+    then: Version 2 is stored, and version 1 can still be read unchanged
+
+  - id: AC-9
+    type: acceptanceCriterion
+    path: ~/implemented/workflows
+    title: Identical file creates no version
+    given: A workflow stored at version 1
+    when: An author uploads the same file again
+    then: The API responds 200 with version 1, and no new version is stored
+
+  - id: AC-10
+    type: acceptanceCriterion
+    path: ~/implemented/workflows
+    title: Validation stores nothing
+    given: A valid workflow file that is not stored
+    when: An author sends it to the validate endpoint
+    then: The API responds 200 with the parsed definition, and the workflow is still not stored
+
+  - id: AC-11
+    type: acceptanceCriterion
+    path: ~/implemented/workflows
+    title: Initial status must be declared
+    given: A workflow file with an item type whose initial status is not one of its own statuses
+    when: An author uploads it
+    then: The API responds 400 with an error at the initial status of that item type
+
+  - id: AC-12
+    type: acceptanceCriterion
+    path: ~/implemented/workflows
+    title: Document type needs Markdown content
+    given: A workflow file with a document type that has no Markdown field
+    when: An author uploads it
+    then: The API responds 400 with an error at the fields of that item type
+
+  - id: AC-13
+    type: acceptanceCriterion
+    path: ~/implemented/workflows
+    title: Field values outside the declared type rejected
+    given: An item type with an enum field and a whole number field with minimum 0
+    when: An author creates an item with a value that is not in the enum and a negative number
+    then: The API responds 400 with an error at each of the two fields
+
+  - id: AC-14
+    type: acceptanceCriterion
+    path: ~/implemented/workflows
+    title: Item type without a title rejected
+    given: A workflow file with an item type that does not declare the field `title`
+    when: An author uploads it
+    then: The API responds 400 with an error at the title field of that item type
+
+  - id: AC-15
+    type: acceptanceCriterion
+    path: ~/implemented/workflows
+    title: Reserved field name rejected
+    given: A workflow file with an item type that declares a field `status`
+    when: An author uploads it
+    then: The API responds 400 with an error at that field
+
+  - id: AC-16
+    type: acceptanceCriterion
+    path: ~/implemented/workflows
+    title: Schema version 1 file still works
+    given: A workflow file in schema version 1, with one list of statuses for the whole workflow
+    when: An author uploads it and creates a project on it
+    then: Every item type of the project has those statuses
+
+  - id: AC-17
+    type: acceptanceCriterion
+    path: ~/implemented/workflows
+    title: Too large workflow file rejected
+    given: A workflow file larger than 256 KB
+    when: An author uploads or validates it
+    then: The API responds 413 and nothing is stored
+
+  # ---------------------------------------------------------------- Acceptance criteria: projects
+  - id: AC-5
+    type: acceptanceCriterion
+    path: ~/implemented/projects
+    title: Workflow edit does not affect existing project
+    given: A project pinned to workflow "default" version 1
+    when: The workflow file is uploaded again with changes
+    then: Workflow "default" version 2 exists, and the project is still pinned to version 1
+
+  - id: AC-18
+    type: acceptanceCriterion
+    path: ~/implemented/projects
+    title: Project gets the latest workflow version
+    given: A workflow with versions 1 and 2
+    when: An author creates a project on it without giving a version
+    then: The project is pinned to version 2
+
+  - id: AC-19
+    type: acceptanceCriterion
+    path: ~/implemented/projects
+    title: Duplicate project key rejected
+    given: A project with key WREQ
+    when: An author creates another project with key WREQ
+    then: The API responds 409 Conflict and the existing project is unchanged
+
+  - id: AC-20
+    type: acceptanceCriterion
+    path: ~/implemented/projects
+    title: List only document types
+    given: A project whose workflow has ordinary item types and document types
+    when: A client lists its item types with kind document
+    then: Only the document types are returned, with their fields and statuses
+
+  # ---------------------------------------------------------------- Acceptance criteria: items
+  - id: AC-21
+    type: acceptanceCriterion
+    path: ~/implemented/items
+    title: New item starts in its initial status
+    given: A project whose workflow gives requirements the initial status draft
+    when: An author creates a requirement with valid fields
+    then: The API responds 201 Created and the requirement has status draft
+
+  - id: AC-22
+    type: acceptanceCriterion
+    path: ~/implemented/items
+    title: Item with missing or unknown fields rejected
+    given: An item type with a required title
+    when: An author creates an item without a title and with a field the type does not have
+    then: The API responds 400 with an error at each of the two fields, and no item is stored
+
+  - id: AC-23
+    type: acceptanceCriterion
+    path: ~/implemented/items
+    title: Update replaces the fields and keeps the path
+    given: A requirement at path `~/requirements` with a rationale
+    when: An author updates it without a rationale and without a path
+    then: The requirement has no rationale and is still at path `~/requirements`
+
+  - id: AC-24
+    type: acceptanceCriterion
+    path: ~/implemented/items
+    title: Responses show UUIDs only
+    given: A project with items and links
+    when: A client reads an item or a link
+    then: Its id is a UUID, and the response has no integer id
+
+  - id: AC-25
+    type: acceptanceCriterion
+    path: ~/implemented/items
+    title: Path is normalised
+    given: A project
+    when: An author creates an item at path `~/requirements//draft/../functional/`
+    then: The item has path `~/requirements/functional`
+
+  - id: AC-26
+    type: acceptanceCriterion
+    path: ~/implemented/items
+    title: Invalid path rejected
+    given: A project
+    when: An author creates an item at a path that contains a space, or that does not start at the project root
+    then: The API responds 400 with an error at the path
+
+  - id: AC-27
+    type: acceptanceCriterion
+    path: ~/implemented/items
+    title: Search by path includes everything below it
+    given: Items at `~/req`, `~/req/functional` and `~/requirements`
+    when: A client searches with path `~/req`
+    then: The items at `~/req` and `~/req/functional` are returned, and the one at `~/requirements` is not
+
+  - id: AC-28
+    type: acceptanceCriterion
+    path: ~/implemented/items
+    title: Search by field value of one type
+    given: Functional requirements, non-functional requirements and acceptance criteria
+    when: A client searches with `REQ:field.kind=functional`
+    then: Only the functional requirements are returned
+
+  - id: AC-29
+    type: acceptanceCriterion
+    path: ~/implemented/items
+    title: Search by field value across all types
+    given: Several item types with a field of the same name
+    when: A client searches on that field with the prefix `*`
+    then: The matching items of all those types are returned
+
+  - id: AC-30
+    type: acceptanceCriterion
+    path: ~/implemented/items
+    title: Search on a Markdown field rejected
+    given: A requirement type with the Markdown field text
+    when: A client searches with `REQ:field.text=login`
+    then: The API responds 400 and says that Markdown fields cannot be filtered
+
+  - id: AC-31
+    type: acceptanceCriterion
+    path: ~/implemented/items
+    title: One stored value per field
+    given: An item with a string, a whole number and a Markdown field
+    when: It is stored
+    then: The database has one row for each field, with the value in the column for its type and the other columns empty
+
+  # ---------------------------------------------------------------- Acceptance criteria: links
+  - id: AC-32
+    type: acceptanceCriterion
+    path: ~/implemented/links
+    title: Link in the declared direction accepted
+    given: The link type verifies goes from an acceptance criterion to a requirement
+    when: An author links an acceptance criterion to a requirement with it
+    then: The API responds 201 Created with the link
+
+  - id: AC-33
+    type: acceptanceCriterion
+    path: ~/implemented/links
+    title: Link in the wrong direction rejected
+    given: The link type verifies goes from an acceptance criterion to a requirement
+    when: An author links a requirement to an acceptance criterion with it
+    then: The API responds 400 with an error at each end of the link
+
+  - id: AC-34
+    type: acceptanceCriterion
+    path: ~/implemented/links
+    title: Duplicate link rejected
+    given: An active verifies link between two items
+    when: An author creates the same link again
+    then: The API responds 409 Conflict and there is still one link
+
+  - id: AC-35
+    type: acceptanceCriterion
+    path: ~/implemented/links
+    title: Links of one item
+    given: An item with one link that starts at it and one that ends at it, and other links in the project
+    when: A client lists the links of that item
+    then: Exactly those two links are returned
+
+  - id: AC-36
+    type: acceptanceCriterion
+    path: ~/implemented/links
+    title: Removed link is hidden but kept
+    given: An active link
+    when: An author removes it
+    then: Reading the link responds 404, and its record is still in the database with the time and the author of the removal
+
+  - id: AC-37
+    type: acceptanceCriterion
+    path: ~/implemented/links
+    title: Removed link can be made again
+    given: A link that was removed
+    when: An author creates a link of the same type between the same items
+    then: The API responds 201 Created with a new link
+
+  # ---------------------------------------------------------------- Acceptance criteria: seeding
+  - id: AC-38
+    type: acceptanceCriterion
+    path: ~/implemented/seeding
+    title: Seeding the same workflow twice
+    given: A workflow file that was already seeded
+    when: An author runs `seed-workflow` with the same file
+    then: The command succeeds, says the workflow is unchanged, and stores no new version
+
+  - id: AC-39
+    type: acceptanceCriterion
+    path: ~/implemented/seeding
+    title: Failing seed stores nothing
+    given: A seed file in which one item is not valid
+    when: An author runs `seed-data` with it
+    then: The command fails and names the item, and neither the project nor any of its items is stored
+
+  - id: AC-40
+    type: acceptanceCriterion
+    path: ~/implemented/seeding
+    title: Project with items is not seeded again
+    given: A project that already has items
+    when: An author runs `seed-data` for that project
+    then: The command fails and the project is unchanged
+
+  # ---------------------------------------------------------------- Acceptance criteria: platform
+  - id: AC-41
+    type: acceptanceCriterion
+    path: ~/implemented/platform
+    title: Schema created on the first start
+    given: No database file
+    when: The application starts
+    then: The database is created with the current schema
+
+  - id: AC-42
+    type: acceptanceCriterion
+    path: ~/implemented/platform
+    title: Error response has a code
+    given: No project with key NONE
+    when: A client reads project NONE
+    then: The API responds 404 with problem details and the code `project.notFound`
+
+  - id: AC-43
+    type: acceptanceCriterion
+    path: ~/implemented/platform
+    title: Swagger UI in Development
+    given: The API runs in the Development environment
+    when: A developer opens `/swagger`
+    then: Swagger UI shows the endpoints of the API
+
+  - id: AC-44
+    type: acceptanceCriterion
+    path: ~/implemented/platform
+    title: Update changes only the update record
+    given: An item created earlier
+    when: An author updates it
+    then: The time of the last update changes, and the time and author of the creation stay the same
+
+  # ---------------------------------------------------------------- Acceptance criteria: planned
+  - id: AC-1
+    type: acceptanceCriterion
+    path: ~/planned/items
+    title: Old version kept after edit
+    given: A requirement at version 1
+    when: An author changes its text
+    then: The requirement is at version 2, and version 1 can still be read unchanged
+
+  - id: AC-2
+    type: acceptanceCriterion
+    path: ~/planned/links
+    title: Link becomes suspect
+    given: An acceptance criterion verifies a requirement, and the link was reviewed at requirement version 1
+    when: The requirement is edited to version 2
+    then: The link is reported as suspect
+
+  - id: AC-3
+    type: acceptanceCriterion
+    path: ~/planned/links
+    title: Marking a suspect link reviewed
+    given: A suspect link (reviewed at requirement version 1, current version 2)
+    when: An author marks it reviewed
+    then: The link is no longer suspect and records requirement version 2
+
+  - id: AC-4
+    type: acceptanceCriterion
+    path: ~/planned/items
+    title: Stale update rejected
+    given: A requirement at version 3
+    when: An author submits an update based on version 2
+    then: The API responds 409 Conflict and the requirement stays at version 3
+
+links:
+  - { type: verifies, from: AC-1, to: REQ-1 }
+  - { type: verifies, from: AC-2, to: REQ-2 }
+  - { type: verifies, from: AC-3, to: REQ-2 }
+  - { type: verifies, from: AC-4, to: REQ-3 }
+  - { type: verifies, from: AC-5, to: REQ-5 }
+  - { type: verifies, from: AC-6, to: REQ-6 }
+  - { type: verifies, from: AC-7, to: REQ-7 }
+  - { type: verifies, from: AC-8, to: REQ-8 }
+  - { type: verifies, from: AC-9, to: REQ-8 }
+  - { type: verifies, from: AC-10, to: REQ-9 }
+  - { type: verifies, from: AC-11, to: REQ-10 }
+  - { type: verifies, from: AC-12, to: REQ-11 }
+  - { type: verifies, from: AC-13, to: REQ-12 }
+  - { type: verifies, from: AC-14, to: REQ-13 }
+  - { type: verifies, from: AC-15, to: REQ-13 }
+  - { type: verifies, from: AC-16, to: REQ-14 }
+  - { type: verifies, from: AC-17, to: REQ-15 }
+  - { type: verifies, from: AC-18, to: REQ-16 }
+  - { type: verifies, from: AC-19, to: REQ-16 }
+  - { type: verifies, from: AC-20, to: REQ-17 }
+  - { type: verifies, from: AC-21, to: REQ-18 }
+  - { type: verifies, from: AC-22, to: REQ-18 }
+  - { type: verifies, from: AC-23, to: REQ-19 }
+  - { type: verifies, from: AC-24, to: REQ-20 }
+  - { type: verifies, from: AC-25, to: REQ-21 }
+  - { type: verifies, from: AC-26, to: REQ-21 }
+  - { type: verifies, from: AC-27, to: REQ-22 }
+  - { type: verifies, from: AC-28, to: REQ-22 }
+  - { type: verifies, from: AC-29, to: REQ-22 }
+  - { type: verifies, from: AC-30, to: REQ-22 }
+  - { type: verifies, from: AC-31, to: REQ-23 }
+  - { type: verifies, from: AC-32, to: REQ-24 }
+  - { type: verifies, from: AC-33, to: REQ-24 }
+  - { type: verifies, from: AC-34, to: REQ-25 }
+  - { type: verifies, from: AC-35, to: REQ-26 }
+  - { type: verifies, from: AC-36, to: REQ-27 }
+  - { type: verifies, from: AC-37, to: REQ-27 }
+  - { type: verifies, from: AC-38, to: REQ-28 }
+  - { type: verifies, from: AC-39, to: REQ-29 }
+  - { type: verifies, from: AC-40, to: REQ-29 }
+  - { type: verifies, from: AC-41, to: REQ-30 }
+  - { type: verifies, from: AC-42, to: REQ-31 }
+  - { type: verifies, from: AC-43, to: REQ-32 }
+  - { type: verifies, from: AC-44, to: REQ-33 }
+  - { type: derivesFrom, from: REQ-2, to: REQ-1 }
+  - { type: derivesFrom, from: REQ-3, to: REQ-1 }
+  - { type: derivesFrom, from: REQ-7, to: REQ-6 }
+  - { type: derivesFrom, from: REQ-8, to: REQ-6 }
+  - { type: derivesFrom, from: REQ-9, to: REQ-7 }
+  - { type: derivesFrom, from: REQ-10, to: REQ-6 }
+  - { type: derivesFrom, from: REQ-11, to: REQ-6 }
+  - { type: derivesFrom, from: REQ-12, to: REQ-6 }
+  - { type: derivesFrom, from: REQ-13, to: REQ-6 }
+  - { type: derivesFrom, from: REQ-14, to: REQ-8 }
+  - { type: derivesFrom, from: REQ-5, to: REQ-8 }
+  - { type: derivesFrom, from: REQ-17, to: REQ-5 }
+  - { type: derivesFrom, from: REQ-18, to: REQ-5 }
+  - { type: derivesFrom, from: REQ-19, to: REQ-18 }
+  - { type: derivesFrom, from: REQ-23, to: REQ-22 }
+  - { type: derivesFrom, from: REQ-25, to: REQ-24 }
+  - { type: derivesFrom, from: REQ-28, to: REQ-8 }

@@ -1,0 +1,110 @@
+using System.Text.Json;
+using Wreq.Core.Items;
+
+namespace Wreq.Api.Endpoints;
+
+/// <param name="Type">The item type's name (<c>requirement</c>) or prefix (<c>REQ</c>).</param>
+/// <param name="Path">The virtual path, e.g. <c>~/requirements/functional</c>; leave out for the project root.</param>
+/// <param name="Fields">Field values by name: strings, or whole numbers for integer fields.</param>
+public sealed record CreateItemRequest(string? Type, string? Path, Dictionary<string, JsonElement>? Fields);
+
+/// <param name="Path">Leave out to keep the current path.</param>
+/// <param name="Fields">All fields of the item; fields left out are cleared.</param>
+public sealed record UpdateItemRequest(string? Path, Dictionary<string, JsonElement>? Fields);
+
+public sealed record ItemResponse(
+    Guid Id,
+    string Type,
+    string Path,
+    string Status,
+    IReadOnlyDictionary<string, object> Fields,
+    DateTime CreatedAtUtc,
+    string CreatedBy,
+    DateTime UpdatedAtUtc,
+    string UpdatedBy)
+{
+    internal static ItemResponse From(StoredItem i) => new(
+        i.Id,
+        i.Type,
+        i.Path.ToString(),
+        i.Status,
+        i.Fields.ToDictionary(f => f.Key, f => f.Value.Value, StringComparer.Ordinal),
+        i.CreatedAtUtc,
+        i.CreatedBy,
+        i.UpdatedAtUtc,
+        i.UpdatedBy);
+}
+
+internal static class ItemEndpoints
+{
+    public static void MapItemEndpoints(this IEndpointRouteBuilder app)
+    {
+        var group = app.MapGroup("/projects/{key}/items").WithTags("Items");
+
+        group.MapPost("/", async (string key, CreateItemRequest request, IItemService service, CancellationToken ct) =>
+        {
+            var result = await service.CreateAsync(key, new CreateItem(request.Type ?? "", request.Path, ToValues(request.Fields)), ct);
+            if (!result.IsSuccess)
+            {
+                return result.Error!.ToProblem();
+            }
+
+            var body = ItemResponse.From(result.Value!);
+            return TypedResults.Created($"/projects/{key}/items/{body.Id}", body);
+        })
+        .Produces<ItemResponse>(StatusCodes.Status201Created)
+        .ProducesValidationProblem()
+        .ProducesProblem(StatusCodes.Status404NotFound);
+
+        // Query: type, kind, path, and field conditions <prefix>:field.<name>=<value> (prefix * for every type).
+        group.MapGet("/", async (string key, HttpRequest request, IItemService service, CancellationToken ct) =>
+        {
+            var search = ItemSearchParser.Parse(
+                request.Query.Select(q => KeyValuePair.Create(q.Key, (IReadOnlyList<string?>)q.Value.ToArray())));
+            if (!search.IsSuccess)
+            {
+                return search.Error!.ToProblem();
+            }
+
+            var result = await service.ListAsync(key, search.Value!, ct);
+            return result.IsSuccess ? TypedResults.Ok(result.Value!.Select(ItemResponse.From)) : result.Error!.ToProblem();
+        })
+        .WithDescription("Filters: type (name or prefix), kind (item or document), path (includes sub-paths), " +
+                         "and field conditions <prefix>:field.<name>=<value>, e.g. REQ:field.kind=functional or *:field.kind=functional.")
+        .Produces<IEnumerable<ItemResponse>>()
+        .ProducesValidationProblem()
+        .ProducesProblem(StatusCodes.Status404NotFound);
+
+        group.MapGet("/{id:guid}", async (string key, Guid id, IItemService service, CancellationToken ct) =>
+        {
+            var result = await service.GetAsync(key, id, ct);
+            return result.IsSuccess ? TypedResults.Ok(ItemResponse.From(result.Value!)) : result.Error!.ToProblem();
+        })
+        .Produces<ItemResponse>()
+        .ProducesProblem(StatusCodes.Status404NotFound);
+
+        // Replaces the fields (overwrites; there is no versioning yet). Last write wins.
+        group.MapPut("/{id:guid}", async (string key, Guid id, UpdateItemRequest request, IItemService service, CancellationToken ct) =>
+        {
+            var result = await service.UpdateAsync(key, id, new UpdateItem(request.Path, ToValues(request.Fields)), ct);
+            return result.IsSuccess ? TypedResults.Ok(ItemResponse.From(result.Value!)) : result.Error!.ToProblem();
+        })
+        .Produces<ItemResponse>()
+        .ProducesValidationProblem()
+        .ProducesProblem(StatusCodes.Status404NotFound);
+    }
+
+    // JSON to plain values for Core: strings stay strings, whole numbers become long, anything else is passed on
+    // unchanged so the validator reports it as the wrong type.
+    private static Dictionary<string, object?> ToValues(Dictionary<string, JsonElement>? fields) =>
+        (fields ?? []).ToDictionary(
+            f => f.Key,
+            f => f.Value.ValueKind switch
+            {
+                JsonValueKind.String => f.Value.GetString(),
+                JsonValueKind.Number when f.Value.TryGetInt64(out var number) => number,
+                JsonValueKind.Null => null,
+                _ => (object?)f.Value.Clone(),
+            },
+            StringComparer.Ordinal);
+}
