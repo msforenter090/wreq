@@ -19,6 +19,9 @@ public class ItemServiceTests
     {
         TestProject.Setup(_projects, _workflows);
         _items.UpdateAsync(Arg.Any<StoredItem>(), Arg.Any<CancellationToken>()).Returns(true);
+        _items.AddVersionAsync(Arg.Any<StoredItem>(), Arg.Any<CancellationToken>()).Returns(true);
+        _items.SetStatusAsync(Arg.Any<StoredItem>(), Arg.Any<CancellationToken>()).Returns(true);
+        _items.ListVersionsAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns([]);
     }
 
     private ItemService CreateService() => new(_items, _projects, _workflows, _clock);
@@ -31,9 +34,24 @@ public class ItemServiceTests
     };
 
     private static StoredItem Existing() => new(
-        ItemId, TestProject.Key, "requirement", ItemPath.Parse("~/requirements").Value!, 1, "draft",
+        ItemId, TestProject.Key, "requirement", ItemPath.Parse("~/requirements").Value!, 1, 5, "draft",
         new Dictionary<string, FieldValue> { ["title"] = FieldValue.Text("Old") },
         FixedClock.Default.UtcDateTime.AddDays(-1), SystemUser.Name, FixedClock.Default.UtcDateTime.AddDays(-1), SystemUser.Name);
+
+    // Approved at version 2, with the same field values RequirementFields() gives.
+    private static StoredItem Approved() => Existing() with
+    {
+        Version = 2,
+        Status = "approved",
+        Fields = new Dictionary<string, FieldValue>
+        {
+            ["title"] = FieldValue.Text("Pin a project"),
+            ["kind"] = FieldValue.Text("functional"),
+            ["text"] = FieldValue.Markdown("A project is pinned."),
+        },
+    };
+
+    private void Stored(StoredItem item) => _items.GetAsync(TestProject.Key, ItemId, Arg.Any<CancellationToken>()).Returns(item);
 
     private async Task AssertPinnedWorkflowReadOnce()
     {
@@ -51,6 +69,7 @@ public class ItemServiceTests
         Assert.Equal(FieldValue.Markdown("A project is pinned."), item.Fields["text"]);
         Assert.Equal((_clock.Now.UtcDateTime, SystemUser.Name), (item.CreatedAtUtc, item.CreatedBy));
         Assert.Equal((_clock.Now.UtcDateTime, SystemUser.Name), (item.UpdatedAtUtc, item.UpdatedBy));
+        Assert.Equal(1, item.Revision);
         Assert.NotEqual(Guid.Empty, item.Id);
         await _items.Received(1).AddAsync(item, Arg.Any<CancellationToken>());
         Assert.Single(_items.ReceivedCalls());
@@ -123,14 +142,14 @@ public class ItemServiceTests
     }
 
     [Fact]
-    public async Task Update_overwrites_fields_once_and_keeps_path_version_status_and_creation()
+    public async Task Update_in_the_initial_status_overwrites_once_and_keeps_path_version_status_and_creation()
     {
         _items.GetAsync(TestProject.Key, ItemId, Arg.Any<CancellationToken>()).Returns(Existing());
 
-        var result = await CreateService().UpdateAsync(TestProject.Key, ItemId, new UpdateItem(null, RequirementFields()));
+        var result = await CreateService().UpdateAsync(TestProject.Key, ItemId, new UpdateItem(5, null, RequirementFields()));
 
         var item = result.Value!;
-        Assert.Equal(("/requirements", 1, "draft"), (item.Path.Value, item.Version, item.Status));
+        Assert.Equal(("/requirements", 1, 6, "draft"), (item.Path.Value, item.Version, item.Revision, item.Status));
         Assert.Equal(FieldValue.Text("Pin a project"), item.Fields["title"]);
         Assert.Equal(Existing().CreatedAtUtc, item.CreatedAtUtc);
         Assert.Equal(_clock.Now.UtcDateTime, item.UpdatedAtUtc);
@@ -145,7 +164,7 @@ public class ItemServiceTests
     {
         _items.GetAsync(TestProject.Key, ItemId, Arg.Any<CancellationToken>()).Returns(Existing());
 
-        var result = await CreateService().UpdateAsync(TestProject.Key, ItemId, new UpdateItem("~/moved", RequirementFields()));
+        var result = await CreateService().UpdateAsync(TestProject.Key, ItemId, new UpdateItem(5, "~/moved", RequirementFields()));
 
         Assert.Equal("/moved", result.Value!.Path.Value);
     }
@@ -153,7 +172,7 @@ public class ItemServiceTests
     [Fact]
     public async Task Update_of_missing_item_is_not_found_and_writes_nothing()
     {
-        var result = await CreateService().UpdateAsync(TestProject.Key, ItemId, new UpdateItem(null, RequirementFields()));
+        var result = await CreateService().UpdateAsync(TestProject.Key, ItemId, new UpdateItem(5, null, RequirementFields()));
 
         Assert.Equal(ErrorKind.NotFound, result.Error!.Kind);
         await _items.DidNotReceive().UpdateAsync(Arg.Any<StoredItem>(), Arg.Any<CancellationToken>());
@@ -164,7 +183,7 @@ public class ItemServiceTests
     {
         _items.GetAsync(TestProject.Key, ItemId, Arg.Any<CancellationToken>()).Returns(Existing());
 
-        var result = await CreateService().UpdateAsync(TestProject.Key, ItemId, new UpdateItem(null, new Dictionary<string, object?>()));
+        var result = await CreateService().UpdateAsync(TestProject.Key, ItemId, new UpdateItem(5, null, new Dictionary<string, object?>()));
 
         Assert.Equal(ErrorKind.Validation, result.Error!.Kind);
         await _items.DidNotReceive().UpdateAsync(Arg.Any<StoredItem>(), Arg.Any<CancellationToken>());
@@ -256,5 +275,232 @@ public class ItemServiceTests
 
         Assert.Empty(result.Value!);
         Assert.Empty(_items.ReceivedCalls());
+    }
+
+    // AC-1, AC-46: a changed approved item gets a new version, back in the initial status.
+    [Fact]
+    public async Task Update_in_another_status_adds_one_version_in_the_initial_status()
+    {
+        Stored(Approved());
+        var fields = RequirementFields();
+        fields["title"] = "Changed";
+
+        var result = await CreateService().UpdateAsync(TestProject.Key, ItemId, new UpdateItem(5, "~/moved", fields));
+
+        var item = result.Value!;
+        Assert.Equal((3, 6, "draft", "/moved"), (item.Version, item.Revision, item.Status, item.Path.Value));
+        Assert.Equal(FieldValue.Text("Changed"), item.Fields["title"]);
+        Assert.Equal((Approved().CreatedAtUtc, _clock.Now.UtcDateTime), (item.CreatedAtUtc, item.UpdatedAtUtc));
+        await _items.Received(1).AddVersionAsync(item, Arg.Any<CancellationToken>());
+        Assert.Equal(2, _items.ReceivedCalls().Count()); // the read and the new version, no overwrite
+        await AssertPinnedWorkflowReadOnce();
+    }
+
+    [Fact]
+    public async Task Update_that_removes_an_optional_field_adds_a_version()
+    {
+        Stored(Approved() with { Fields = new Dictionary<string, FieldValue>(Approved().Fields) { ["estimate"] = FieldValue.Integer(3) } });
+
+        var result = await CreateService().UpdateAsync(TestProject.Key, ItemId, new UpdateItem(5, null, RequirementFields()));
+
+        Assert.Equal(3, result.Value!.Version);
+        await _items.Received(1).AddVersionAsync(result.Value, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Update_of_only_the_path_keeps_version_and_status()
+    {
+        Stored(Approved());
+
+        var result = await CreateService().UpdateAsync(TestProject.Key, ItemId, new UpdateItem(5, "~/moved", RequirementFields()));
+
+        Assert.Equal((2, 6, "approved", "/moved"), (result.Value!.Version, result.Value.Revision, result.Value.Status, result.Value.Path.Value));
+        await _items.Received(1).UpdateAsync(result.Value, Arg.Any<CancellationToken>());
+        await _items.DidNotReceive().AddVersionAsync(Arg.Any<StoredItem>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Update_that_changes_nothing_writes_nothing()
+    {
+        Stored(Approved());
+
+        var result = await CreateService().UpdateAsync(TestProject.Key, ItemId, new UpdateItem(5, "~/requirements/", RequirementFields()));
+
+        Assert.Equal((2, 5, "approved"), (result.Value!.Version, result.Value.Revision, result.Value.Status));
+        Assert.Single(_items.ReceivedCalls()); // only the read
+    }
+
+    [Theory]
+    [InlineData("draft")]
+    [InlineData("approved")]
+    public async Task Update_that_loses_a_race_is_a_conflict(string status)
+    {
+        Stored(Existing() with { Status = status });
+        _items.UpdateAsync(Arg.Any<StoredItem>(), Arg.Any<CancellationToken>()).Returns(false);
+        _items.AddVersionAsync(Arg.Any<StoredItem>(), Arg.Any<CancellationToken>()).Returns(false);
+
+        var result = await CreateService().UpdateAsync(TestProject.Key, ItemId, new UpdateItem(5, null, RequirementFields()));
+
+        Assert.Equal((ErrorKind.Conflict, "item.concurrentUpdate"), (result.Error!.Kind, result.Error.Code));
+    }
+
+    // AC-47: any declared status can follow any other, on the same version.
+    [Theory]
+    [InlineData("draft", "approved")]
+    [InlineData("approved", "draft")]
+    public async Task Set_status_writes_it_once_and_keeps_version_and_fields(string from, string to)
+    {
+        Stored(Approved() with { Status = from });
+
+        var result = await CreateService().SetStatusAsync(TestProject.Key, ItemId, 5, to);
+
+        var item = result.Value!;
+        Assert.Equal((2, 6, to, _clock.Now.UtcDateTime), (item.Version, item.Revision, item.Status, item.UpdatedAtUtc));
+        Assert.Equal(Approved().Fields, item.Fields);
+        await _items.Received(1).SetStatusAsync(item, Arg.Any<CancellationToken>());
+        Assert.Equal(2, _items.ReceivedCalls().Count());
+        await AssertPinnedWorkflowReadOnce();
+    }
+
+    [Fact]
+    public async Task Set_the_status_it_already_has_writes_nothing()
+    {
+        Stored(Approved());
+
+        var result = await CreateService().SetStatusAsync(TestProject.Key, ItemId, 5, "approved");
+
+        Assert.True(result.IsSuccess);
+        Assert.Single(_items.ReceivedCalls());
+    }
+
+    // AC-48: "accepted" is a status, but of another item type.
+    [Theory]
+    [InlineData("accepted", "Must be one of: draft, approved.")]
+    [InlineData("", "Required.")]
+    public async Task Set_a_status_the_type_does_not_have_writes_nothing(string status, string message)
+    {
+        Stored(Approved());
+
+        var result = await CreateService().SetStatusAsync(TestProject.Key, ItemId, 5, status);
+
+        Assert.Equal([new ValidationError("status", message)], result.Error!.Details!);
+        Assert.Single(_items.ReceivedCalls());
+    }
+
+    [Fact]
+    public async Task Set_status_of_missing_item_is_not_found_and_writes_nothing()
+    {
+        var result = await CreateService().SetStatusAsync(TestProject.Key, ItemId, 5, "approved");
+
+        Assert.Equal(ErrorKind.NotFound, result.Error!.Kind);
+        Assert.Single(_items.ReceivedCalls());
+    }
+
+    [Fact]
+    public async Task Set_status_that_loses_a_race_is_a_conflict()
+    {
+        Stored(Approved());
+        _items.SetStatusAsync(Arg.Any<StoredItem>(), Arg.Any<CancellationToken>()).Returns(false);
+
+        var result = await CreateService().SetStatusAsync(TestProject.Key, ItemId, 5, "draft");
+
+        Assert.Equal(ErrorKind.Conflict, result.Error!.Kind);
+    }
+
+    [Fact]
+    public async Task List_versions_asks_the_repository_once()
+    {
+        ItemVersionSummary[] versions = [new(1, "approved", FixedClock.Default.UtcDateTime, SystemUser.Name)];
+        _items.ListVersionsAsync(TestProject.Key, ItemId, Arg.Any<CancellationToken>()).Returns(versions);
+
+        var result = await CreateService().ListVersionsAsync(TestProject.Key, ItemId);
+
+        Assert.Equal(versions, result.Value!);
+        await _items.Received(1).ListVersionsAsync(TestProject.Key, ItemId, Arg.Any<CancellationToken>());
+        Assert.Single(_items.ReceivedCalls());
+    }
+
+    [Fact]
+    public async Task List_versions_of_missing_item_is_not_found()
+    {
+        var result = await CreateService().ListVersionsAsync(TestProject.Key, ItemId);
+
+        Assert.Equal("item.notFound", result.Error!.Code);
+    }
+
+    [Fact]
+    public async Task Get_version_asks_the_repository_once()
+    {
+        var version = new ItemVersionDetails(1, "approved", Approved().Fields, FixedClock.Default.UtcDateTime, SystemUser.Name);
+        _items.GetVersionAsync(TestProject.Key, ItemId, 1, Arg.Any<CancellationToken>()).Returns(version);
+
+        var result = await CreateService().GetVersionAsync(TestProject.Key, ItemId, 1);
+
+        Assert.Same(version, result.Value);
+        await _items.Received(1).GetVersionAsync(TestProject.Key, ItemId, 1, Arg.Any<CancellationToken>());
+        Assert.Single(_items.ReceivedCalls());
+    }
+
+    [Fact]
+    public async Task Get_missing_version_is_not_found()
+    {
+        var result = await CreateService().GetVersionAsync(TestProject.Key, ItemId, 9);
+
+        Assert.Equal((ErrorKind.NotFound, "item.versionNotFound"), (result.Error!.Kind, result.Error.Code));
+    }
+
+    // AC-4: checked before the fields, which are invalid here too.
+    [Theory]
+    [InlineData(4)]
+    [InlineData(6)]
+    public async Task Update_not_based_on_the_current_revision_is_a_conflict_and_writes_nothing(int revision)
+    {
+        Stored(Approved());
+
+        var result = await CreateService().UpdateAsync(
+            TestProject.Key, ItemId, new UpdateItem(revision, null, new Dictionary<string, object?>()));
+
+        Assert.Equal((ErrorKind.Conflict, "item.staleRevision"), (result.Error!.Kind, result.Error.Code));
+        Assert.Contains("is at revision 5", result.Error.Message, StringComparison.Ordinal);
+        Assert.Single(_items.ReceivedCalls()); // only the read
+    }
+
+    [Fact]
+    public async Task Update_without_a_revision_is_reported_with_the_other_errors_and_writes_nothing()
+    {
+        Stored(Approved());
+        var fields = RequirementFields();
+        fields["kind"] = "other";
+
+        var result = await CreateService().UpdateAsync(TestProject.Key, ItemId, new UpdateItem(null, null, fields));
+
+        Assert.Equal(["revision", "fields.kind"], result.Error!.Details!.Select(e => e.Path));
+        Assert.Single(_items.ReceivedCalls());
+    }
+
+    // AC-51: also when the status is the one it already has, or unknown.
+    [Theory]
+    [InlineData("draft")]
+    [InlineData("approved")]
+    [InlineData("done")]
+    public async Task Set_status_not_based_on_the_current_revision_is_a_conflict_and_writes_nothing(string status)
+    {
+        Stored(Approved());
+
+        var result = await CreateService().SetStatusAsync(TestProject.Key, ItemId, 4, status);
+
+        Assert.Equal((ErrorKind.Conflict, "item.staleRevision"), (result.Error!.Kind, result.Error.Code));
+        Assert.Single(_items.ReceivedCalls());
+    }
+
+    [Fact]
+    public async Task Set_status_without_a_revision_is_reported_with_the_other_errors_and_writes_nothing()
+    {
+        Stored(Approved());
+
+        var result = await CreateService().SetStatusAsync(TestProject.Key, ItemId, null, "done");
+
+        Assert.Equal(["revision", "status"], result.Error!.Details!.Select(e => e.Path));
+        Assert.Single(_items.ReceivedCalls());
     }
 }

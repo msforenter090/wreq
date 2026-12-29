@@ -39,7 +39,7 @@ public sealed class ItemService(
 
         var now = clock.UtcNowMilliseconds();
         var item = new StoredItem(
-            Guid.NewGuid(), pinned.Value!.Project.Key, type!.Name, path!, 1, type.InitialStatus, fields!,
+            Guid.NewGuid(), pinned.Value!.Project.Key, type!.Name, path!, 1, 1, type.InitialStatus, fields!,
             now, SystemUser.Name, now, SystemUser.Name);
         await items.AddAsync(item, ct);
         return item;
@@ -55,21 +55,20 @@ public sealed class ItemService(
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        var pinned = await PinnedWorkflow.LoadAsync(projects, workflows, projectKey, ct);
-        if (!pinned.IsSuccess)
+        var found = await FindWithTypeAsync(projectKey, id, ct);
+        if (!found.IsSuccess)
         {
-            return pinned.Error!;
+            return found.Error!;
         }
 
-        var existing = await items.GetAsync(projectKey, id, ct);
-        if (existing is null)
+        var (existing, type) = found.Value;
+        if (IsStale(request.Revision, existing))
         {
-            return ItemNotFound(projectKey, id);
+            return StaleRevision(request.Revision, existing);
         }
 
-        var type = pinned.Value!.Workflow.FindItemType(existing.Type)
-            ?? throw new InvalidOperationException($"Item {id} has type '{existing.Type}', which its project's workflow does not declare.");
         var errors = new List<ValidationError>();
+        RequireRevision(request.Revision, errors);
         var path = ParsePath(request.Path, existing.Path, errors);
         var fields = ItemFieldValidator.Validate(type, request.Fields, errors);
         if (errors.Count > 0)
@@ -77,19 +76,86 @@ public sealed class ItemService(
             return Invalid(errors);
         }
 
+        var fieldsChanged = !SameFields(existing.Fields, fields);
+        if (!fieldsChanged && path == existing.Path)
+        {
+            return existing;
+        }
+
         var updated = existing with
         {
+            Revision = existing.Revision + 1,
             Path = path!,
             Fields = fields,
             UpdatedAtUtc = clock.UtcNowMilliseconds(),
             UpdatedBy = SystemUser.Name,
         };
-        if (!await items.UpdateAsync(updated, ct))
+
+        // The path is not versioned, and an item in its initial status is still being written: both are overwritten.
+        if (!fieldsChanged || existing.Status == type.InitialStatus)
         {
-            return ItemNotFound(projectKey, id);
+            return await items.UpdateAsync(updated, ct) ? updated : ConcurrentUpdate(id);
         }
 
-        return updated;
+        var next = updated with { Version = existing.Version + 1, Status = type.InitialStatus };
+        return await items.AddVersionAsync(next, ct) ? next : ConcurrentUpdate(id);
+    }
+
+    public async Task<Result<StoredItem>> SetStatusAsync(string projectKey, Guid id, int? revision, string status, CancellationToken ct = default)
+    {
+        var found = await FindWithTypeAsync(projectKey, id, ct);
+        if (!found.IsSuccess)
+        {
+            return found.Error!;
+        }
+
+        var (existing, type) = found.Value;
+        if (IsStale(revision, existing))
+        {
+            return StaleRevision(revision, existing);
+        }
+
+        var errors = new List<ValidationError>();
+        RequireRevision(revision, errors);
+        if (!type.Statuses.Contains(status))
+        {
+            errors.Add(new("status", string.IsNullOrWhiteSpace(status)
+                ? "Required."
+                : $"Must be one of: {string.Join(", ", type.Statuses)}."));
+        }
+
+        if (errors.Count > 0)
+        {
+            return Invalid(errors);
+        }
+
+        if (status == existing.Status)
+        {
+            return existing;
+        }
+
+        var updated = existing with
+        {
+            Revision = existing.Revision + 1,
+            Status = status,
+            UpdatedAtUtc = clock.UtcNowMilliseconds(),
+            UpdatedBy = SystemUser.Name,
+        };
+        return await items.SetStatusAsync(updated, ct) ? updated : ConcurrentUpdate(id);
+    }
+
+    public async Task<Result<IReadOnlyList<ItemVersionSummary>>> ListVersionsAsync(string projectKey, Guid id, CancellationToken ct = default)
+    {
+        var versions = await items.ListVersionsAsync(projectKey, id, ct);
+        return versions.Count == 0 ? ItemNotFound(projectKey, id) : Result<IReadOnlyList<ItemVersionSummary>>.Success(versions);
+    }
+
+    public async Task<Result<ItemVersionDetails>> GetVersionAsync(string projectKey, Guid id, int version, CancellationToken ct = default)
+    {
+        var found = await items.GetVersionAsync(projectKey, id, version, ct);
+        return found is null
+            ? Error.NotFound("item.versionNotFound", $"Version {version} of item {id} does not exist in project '{projectKey}'.")
+            : found;
     }
 
     public async Task<Result<IReadOnlyList<StoredItem>>> ListAsync(string projectKey, ItemSearch search, CancellationToken ct = default)
@@ -195,6 +261,28 @@ public sealed class ItemService(
         return new FieldCondition(filter.Field, filter.Value, isNumber ? number : null);
     }
 
+    private async Task<Result<(StoredItem Item, ItemTypeDefinition Type)>> FindWithTypeAsync(string projectKey, Guid id, CancellationToken ct)
+    {
+        var pinned = await PinnedWorkflow.LoadAsync(projects, workflows, projectKey, ct);
+        if (!pinned.IsSuccess)
+        {
+            return pinned.Error!;
+        }
+
+        var item = await items.GetAsync(projectKey, id, ct);
+        if (item is null)
+        {
+            return ItemNotFound(projectKey, id);
+        }
+
+        var type = pinned.Value!.Workflow.FindItemType(item.Type)
+            ?? throw new InvalidOperationException($"Item {id} has type '{item.Type}', which its project's workflow does not declare.");
+        return (item, type);
+    }
+
+    private static bool SameFields(IReadOnlyDictionary<string, FieldValue> a, IReadOnlyDictionary<string, FieldValue> b) =>
+        a.Count == b.Count && a.All(f => b.TryGetValue(f.Key, out var other) && f.Value == other);
+
     private static ItemPath? ParsePath(string? text, ItemPath fallback, List<ValidationError> errors)
     {
         if (text is null)
@@ -213,6 +301,23 @@ public sealed class ItemService(
     }
 
     private static Error Invalid(List<ValidationError> errors) => Error.Validation("item.invalid", "The item is not valid.", errors);
+
+    private static bool IsStale(int? revision, StoredItem item) => revision is not null && revision != item.Revision;
+
+    private static void RequireRevision(int? revision, List<ValidationError> errors)
+    {
+        if (revision is null)
+        {
+            errors.Add(new("revision", "Required."));
+        }
+    }
+
+    private static Error StaleRevision(int? revision, StoredItem item) => Error.Conflict(
+        "item.staleRevision",
+        $"The change is based on revision {revision}, but item {item.Id} is at revision {item.Revision}. Read it again and retry.");
+
+    private static Error ConcurrentUpdate(Guid id) =>
+        Error.Conflict("item.concurrentUpdate", $"Item {id} was changed by another request. Read it again and retry.");
 
     private static Error ItemNotFound(string projectKey, Guid id) =>
         Error.NotFound("item.notFound", $"Item {id} does not exist in project '{projectKey}'.");

@@ -31,7 +31,7 @@ public class LinkServiceTests
     private LinkService CreateService() => new(_links, _items, _projects, _workflows, _clock);
 
     private static StoredItem Item(Guid id, string type) => new(
-        id, TestProject.Key, type, ItemPath.Root, 1, "draft", new Dictionary<string, FieldValue>(),
+        id, TestProject.Key, type, ItemPath.Root, 1, 1, "draft", new Dictionary<string, FieldValue>(),
         FixedClock.Default.UtcDateTime, SystemUser.Name, FixedClock.Default.UtcDateTime, SystemUser.Name);
 
     private static StoredLink Stored(string type = "verifies", int targetVersion = 1, int reviewed = 1) => new(

@@ -50,7 +50,7 @@ public class SeedServiceTests
     private static ProjectSummary Project(string workflow, int version) => new(TestProject.Key, "wreq", workflow, version, Now);
 
     private static StoredItem Item(Guid id, string type) => new(
-        id, TestProject.Key, type, ItemPath.Root, 1, "draft", new Dictionary<string, FieldValue>(), Now, SystemUser.Name, Now, SystemUser.Name);
+        id, TestProject.Key, type, ItemPath.Root, 1, 1, "draft", new Dictionary<string, FieldValue>(), Now, SystemUser.Name, Now, SystemUser.Name);
 
     private void ProjectExists(string workflow = "items", int version = 1, int items = 0)
     {

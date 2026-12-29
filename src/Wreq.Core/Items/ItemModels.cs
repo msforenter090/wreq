@@ -21,7 +21,8 @@ public sealed record FieldValue(string? TextValue = null, long? IntegerValue = n
 
 /// <summary>
 /// An item as the data provider stores it. <see cref="Id"/> is the public id, the only one that leaves the server.
-/// There is no versioning yet: <see cref="Version"/> is always 1 and an update overwrites it.
+/// <see cref="Version"/>, <see cref="Status"/> and <see cref="Fields"/> are those of the current version.
+/// <see cref="Revision"/> starts at 1 and goes up by one on every change to the item, also when the version stays the same.
 /// </summary>
 public sealed record StoredItem(
     Guid Id,
@@ -29,6 +30,7 @@ public sealed record StoredItem(
     string Type,
     ItemPath Path,
     int Version,
+    int Revision,
     string Status,
     IReadOnlyDictionary<string, FieldValue> Fields,
     DateTime CreatedAtUtc,
@@ -36,14 +38,26 @@ public sealed record StoredItem(
     DateTime UpdatedAtUtc,
     string UpdatedBy);
 
+/// <summary>One version of an item, without its field values.</summary>
+public sealed record ItemVersionSummary(int Version, string Status, DateTime CreatedAtUtc, string CreatedBy);
+
+/// <summary>One version of an item with its field values.</summary>
+public sealed record ItemVersionDetails(
+    int Version,
+    string Status,
+    IReadOnlyDictionary<string, FieldValue> Fields,
+    DateTime CreatedAtUtc,
+    string CreatedBy);
+
 /// <param name="Type">The item type's name (<c>requirement</c>) or prefix (<c>REQ</c>).</param>
 /// <param name="Path">Leave out to put the item at the project root, <c>~</c>.</param>
 /// <param name="Fields">Field values as sent: strings, whole numbers (<see cref="long"/>), or anything else, which is rejected.</param>
 public sealed record CreateItem(string Type, string? Path, IReadOnlyDictionary<string, object?> Fields);
 
+/// <param name="Revision">The revision the update is based on; it must still be the current one.</param>
 /// <param name="Path">Leave out to keep the current path.</param>
 /// <param name="Fields">All fields of the item; fields left out are cleared.</param>
-public sealed record UpdateItem(string? Path, IReadOnlyDictionary<string, object?> Fields);
+public sealed record UpdateItem(int? Revision, string? Path, IReadOnlyDictionary<string, object?> Fields);
 
 /// <summary>A field condition from the query: <c>REQ:field.kind=functional</c>, or <c>*:field.kind=functional</c> for every type.</summary>
 public sealed record FieldFilter(string Prefix, string Field, string Value)

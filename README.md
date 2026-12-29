@@ -26,6 +26,10 @@ Working now:
 - **Items:** create, read and update items; fields are checked against the project's workflow. Each item has a virtual
   path for organising (`~/requirements/functional`). Search by type, kind, path and field values:
   `GET /projects/{key}/items?REQ:field.kind=functional` (or `*:field.kind=...` across all types)
+- **Item versions:** changing an item that has left its initial status creates a new version, which starts in the
+  initial status again; a draft is simply overwritten. Old versions stay readable (`GET .../items/{id}/versions`).
+  An edit or status change states the item's `revision` as last read, and is refused if the item has changed since
+- **Statuses:** move an item to any status its type declares (`PUT .../items/{id}/status`)
 - **Links:** connect two items with a link type from the workflow (`verifies`, `tests`, ...); the direction is checked,
   duplicates are refused, and removed links are kept for history
 - **Validation:** check a workflow file without storing it (`POST /workflows/validate`)
@@ -34,8 +38,7 @@ Working now:
   `dotnet run --project src/Wreq.Api -- seed-data ../../examples/seed.yaml`; a failing seed stores nothing
 
 Planned:
-- Version history for items (today an edit overwrites the item) and status changes
-- Suspect-link impact analysis: when an item changes, the items linked to it are flagged for review
+- Suspect-link review: a link is already flagged when the item it points to gets a new version; marking it as reviewed is next
 - Baselines: a snapshot of all items at a point in time, with a change report between two baselines
 - Review and approval of a baseline by clients
 - Agent access through an MCP server

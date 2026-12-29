@@ -148,7 +148,6 @@ items:
     kind: functional
     priority: must
     text: An item can be read by its id and updated. An update replaces all fields and is checked like a new item. The path is kept when the update leaves it out.
-    rationale: For now an update overwrites the item and the last write wins. Version history and concurrency checks are planned separately.
 
   - id: REQ-20
     type: requirement
@@ -184,6 +183,33 @@ items:
     priority: must
     text: Field values are stored as one database row per field, in a column for the type of the value, not as JSON.
     rationale: Searching by field value has to work in the database.
+
+  - id: REQ-1
+    type: requirement
+    path: ~/implemented/items
+    title: Versioned item history
+    kind: functional
+    priority: must
+    text: Changing the fields of an item creates a new version, which starts in the initial status of the type. Only an item in its initial status is overwritten instead. All versions can be listed and read, and moving an item to another path creates no version.
+    rationale: Baselines, diffs and suspect links all depend on old versions staying intact. An item in its initial status is still being written, so its edits are not worth keeping.
+
+  - id: REQ-3
+    type: requirement
+    path: ~/implemented/items
+    title: Optimistic concurrency on edits
+    kind: functional
+    priority: must
+    text: Every item has a revision number that goes up on every change, including edits of a draft and status changes. An update or a status change must state the revision it is based on. If the item has changed since, it is rejected with 409 Conflict.
+    rationale: The version alone is not enough, because a draft is overwritten and a status is changed without a new version.
+
+  - id: REQ-34
+    type: requirement
+    path: ~/implemented/items
+    title: Change the status of an item
+    kind: functional
+    priority: must
+    text: The status of the current version of an item can be changed to any status the workflow declares for its type. This creates no new version.
+    rationale: The workflow lists the statuses but no transitions between them, so any order is allowed for now.
 
   # ---------------------------------------------------------------- Requirements: links
   - id: REQ-24
@@ -272,15 +298,6 @@ items:
     rationale: Until users exist, a fixed name is recorded.
 
   # ---------------------------------------------------------------- Requirements: planned
-  - id: REQ-1
-    type: requirement
-    path: ~/planned/items
-    title: Versioned item history
-    kind: functional
-    priority: must
-    text: Every edit to an item creates a new version. Earlier versions are never changed or deleted.
-    rationale: Baselines, diffs and suspect links all depend on old versions staying intact.
-
   - id: REQ-2
     type: requirement
     path: ~/planned/links
@@ -288,14 +305,6 @@ items:
     kind: functional
     priority: must
     text: When an item gets a new version, every link pointing to it whose link type has `suspectOnChange` is marked suspect.
-
-  - id: REQ-3
-    type: requirement
-    path: ~/planned/items
-    title: Optimistic concurrency on edits
-    kind: functional
-    priority: must
-    text: An update must state the version it was based on. If a newer version exists, the update is rejected with 409 Conflict.
 
   # No acceptance criterion on purpose (coverage-report test case).
   - id: REQ-4
@@ -305,6 +314,15 @@ items:
     kind: non-functional
     priority: should
     text: Reading a single item responds within 200 ms at the 95th percentile for a project with 5,000 items.
+
+  - id: REQ-35
+    type: requirement
+    path: ~/planned/items
+    title: Branching item versions
+    kind: functional
+    priority: should
+    text: More than one version of an item can be based on the same earlier version, so an item can be developed in parallel branches. Each version records the version it is based on.
+    rationale: Today the versions of an item form a straight line. How branches are named, chosen as current and merged is still to be decided.
 
   # ---------------------------------------------------------------- Acceptance criteria: workflows
   - id: AC-6
@@ -525,6 +543,70 @@ items:
     when: It is stored
     then: The database has one row for each field, with the value in the column for its type and the other columns empty
 
+  - id: AC-1
+    type: acceptanceCriterion
+    path: ~/implemented/items
+    title: Old version kept after edit
+    given: An approved requirement at version 1
+    when: An author changes its text
+    then: The requirement is at version 2, and version 1 can still be read unchanged
+
+  - id: AC-4
+    type: acceptanceCriterion
+    path: ~/implemented/items
+    title: Stale update rejected
+    given: A requirement at revision 3
+    when: An author submits an update based on revision 2
+    then: The API responds 409 Conflict and the requirement stays at revision 3
+
+  - id: AC-45
+    type: acceptanceCriterion
+    path: ~/implemented/items
+    title: Draft overwritten by an edit
+    given: A requirement at version 1 in its initial status draft
+    when: An author changes its text
+    then: The requirement is still at version 1, with the new text
+
+  - id: AC-46
+    type: acceptanceCriterion
+    path: ~/implemented/items
+    title: New version starts in the initial status
+    given: An approved requirement
+    when: An author changes its text
+    then: The new version has status draft, and the old version still has status approved
+
+  - id: AC-47
+    type: acceptanceCriterion
+    path: ~/implemented/items
+    title: Status changed
+    given: A requirement at version 1 with status draft
+    when: An author sets its status to approved
+    then: The requirement has status approved and is still at version 1
+
+  - id: AC-48
+    type: acceptanceCriterion
+    path: ~/implemented/items
+    title: Unknown status rejected
+    given: A requirement type without a status named done
+    when: An author sets the status of a requirement to done
+    then: The API responds 400 with an error at the status, and the status is unchanged
+
+  - id: AC-50
+    type: acceptanceCriterion
+    path: ~/implemented/items
+    title: Second edit of the same draft rejected
+    given: Two authors have read the same draft requirement
+    when: Both submit an update, one after the other
+    then: The first update is stored, and the second is rejected with 409 Conflict
+
+  - id: AC-51
+    type: acceptanceCriterion
+    path: ~/implemented/items
+    title: Stale status change rejected
+    given: An author has read a requirement, and it was edited afterwards
+    when: The author sets its status to approved, based on the revision they read
+    then: The API responds 409 Conflict and the status is unchanged
+
   # ---------------------------------------------------------------- Acceptance criteria: links
   - id: AC-32
     type: acceptanceCriterion
@@ -633,14 +715,6 @@ items:
     then: The time of the last update changes, and the time and author of the creation stay the same
 
   # ---------------------------------------------------------------- Acceptance criteria: planned
-  - id: AC-1
-    type: acceptanceCriterion
-    path: ~/planned/items
-    title: Old version kept after edit
-    given: A requirement at version 1
-    when: An author changes its text
-    then: The requirement is at version 2, and version 1 can still be read unchanged
-
   - id: AC-2
     type: acceptanceCriterion
     path: ~/planned/links
@@ -657,13 +731,13 @@ items:
     when: An author marks it reviewed
     then: The link is no longer suspect and records requirement version 2
 
-  - id: AC-4
+  - id: AC-49
     type: acceptanceCriterion
     path: ~/planned/items
-    title: Stale update rejected
-    given: A requirement at version 3
-    when: An author submits an update based on version 2
-    then: The API responds 409 Conflict and the requirement stays at version 3
+    title: Two versions based on the same version
+    given: A requirement at version 1
+    when: An author creates two different versions based on version 1, on separate branches
+    then: Both versions can be read, and each one shows that it is based on version 1
 
 links:
   - { type: verifies, from: AC-1, to: REQ-1 }
@@ -710,6 +784,13 @@ links:
   - { type: verifies, from: AC-42, to: REQ-31 }
   - { type: verifies, from: AC-43, to: REQ-32 }
   - { type: verifies, from: AC-44, to: REQ-33 }
+  - { type: verifies, from: AC-45, to: REQ-1 }
+  - { type: verifies, from: AC-46, to: REQ-1 }
+  - { type: verifies, from: AC-47, to: REQ-34 }
+  - { type: verifies, from: AC-48, to: REQ-34 }
+  - { type: verifies, from: AC-49, to: REQ-35 }
+  - { type: verifies, from: AC-50, to: REQ-3 }
+  - { type: verifies, from: AC-51, to: REQ-3 }
   - { type: derivesFrom, from: REQ-2, to: REQ-1 }
   - { type: derivesFrom, from: REQ-3, to: REQ-1 }
   - { type: derivesFrom, from: REQ-7, to: REQ-6 }
@@ -727,3 +808,5 @@ links:
   - { type: derivesFrom, from: REQ-23, to: REQ-22 }
   - { type: derivesFrom, from: REQ-25, to: REQ-24 }
   - { type: derivesFrom, from: REQ-28, to: REQ-8 }
+  - { type: derivesFrom, from: REQ-34, to: REQ-18 }
+  - { type: derivesFrom, from: REQ-35, to: REQ-1 }

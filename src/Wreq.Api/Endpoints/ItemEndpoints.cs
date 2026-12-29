@@ -8,14 +8,17 @@ namespace Wreq.Api.Endpoints;
 /// <param name="Fields">Field values by name: strings, or whole numbers for integer fields.</param>
 public sealed record CreateItemRequest(string? Type, string? Path, Dictionary<string, JsonElement>? Fields);
 
+/// <param name="Revision">The item's revision as last read. 409 when the item has changed since.</param>
 /// <param name="Path">Leave out to keep the current path.</param>
 /// <param name="Fields">All fields of the item; fields left out are cleared.</param>
-public sealed record UpdateItemRequest(string? Path, Dictionary<string, JsonElement>? Fields);
+public sealed record UpdateItemRequest(int? Revision, string? Path, Dictionary<string, JsonElement>? Fields);
 
 public sealed record ItemResponse(
     Guid Id,
     string Type,
     string Path,
+    int Version,
+    int Revision,
     string Status,
     IReadOnlyDictionary<string, object> Fields,
     DateTime CreatedAtUtc,
@@ -27,12 +30,33 @@ public sealed record ItemResponse(
         i.Id,
         i.Type,
         i.Path.ToString(),
+        i.Version,
+        i.Revision,
         i.Status,
-        i.Fields.ToDictionary(f => f.Key, f => f.Value.Value, StringComparer.Ordinal),
+        ToPlainValues(i.Fields),
         i.CreatedAtUtc,
         i.CreatedBy,
         i.UpdatedAtUtc,
         i.UpdatedBy);
+
+    internal static Dictionary<string, object> ToPlainValues(IReadOnlyDictionary<string, FieldValue> fields) =>
+        fields.ToDictionary(f => f.Key, f => f.Value.Value, StringComparer.Ordinal);
+}
+
+/// <param name="Revision">The item's revision as last read. 409 when the item has changed since.</param>
+/// <param name="Status">One of the statuses the workflow declares for the item's type.</param>
+public sealed record SetItemStatusRequest(int? Revision, string? Status);
+
+/// <summary>One version of an item with its field values.</summary>
+public sealed record ItemVersionResponse(
+    int Version,
+    string Status,
+    IReadOnlyDictionary<string, object> Fields,
+    DateTime CreatedAtUtc,
+    string CreatedBy)
+{
+    internal static ItemVersionResponse From(ItemVersionDetails v) =>
+        new(v.Version, v.Status, ItemResponse.ToPlainValues(v.Fields), v.CreatedAtUtc, v.CreatedBy);
 }
 
 internal static class ItemEndpoints
@@ -83,14 +107,45 @@ internal static class ItemEndpoints
         .Produces<ItemResponse>()
         .ProducesProblem(StatusCodes.Status404NotFound);
 
-        // Replaces the fields (overwrites; there is no versioning yet). Last write wins.
         group.MapPut("/{id:guid}", async (string key, Guid id, UpdateItemRequest request, IItemService service, CancellationToken ct) =>
         {
-            var result = await service.UpdateAsync(key, id, new UpdateItem(request.Path, ToValues(request.Fields)), ct);
+            var result = await service.UpdateAsync(key, id, new UpdateItem(request.Revision, request.Path, ToValues(request.Fields)), ct);
             return result.IsSuccess ? TypedResults.Ok(ItemResponse.From(result.Value!)) : result.Error!.ToProblem();
         })
+        .WithDescription("Replaces all fields. revision is the item's revision as last read; if the item has changed since, the answer is 409. " +
+                         "In the type's initial status the current version is overwritten; in any other status changed fields become a new version in the initial status. Changing only the path creates no version.")
         .Produces<ItemResponse>()
         .ProducesValidationProblem()
+        .ProducesProblem(StatusCodes.Status404NotFound)
+        .ProducesProblem(StatusCodes.Status409Conflict);
+
+        group.MapPut("/{id:guid}/status", async (string key, Guid id, SetItemStatusRequest request, IItemService service, CancellationToken ct) =>
+        {
+            var result = await service.SetStatusAsync(key, id, request.Revision, request.Status ?? "", ct);
+            return result.IsSuccess ? TypedResults.Ok(ItemResponse.From(result.Value!)) : result.Error!.ToProblem();
+        })
+        .WithDescription("Changes the status of the current version to any status the workflow declares for the item's type. " +
+                         "revision is the item's revision as last read; if the item has changed since, the answer is 409.")
+        .Produces<ItemResponse>()
+        .ProducesValidationProblem()
+        .ProducesProblem(StatusCodes.Status404NotFound)
+        .ProducesProblem(StatusCodes.Status409Conflict);
+
+        group.MapGet("/{id:guid}/versions", async (string key, Guid id, IItemService service, CancellationToken ct) =>
+        {
+            var result = await service.ListVersionsAsync(key, id, ct);
+            return result.IsSuccess ? TypedResults.Ok(result.Value!) : result.Error!.ToProblem();
+        })
+        .WithDescription("The item's versions, oldest first, without field values.")
+        .Produces<IEnumerable<ItemVersionSummary>>()
+        .ProducesProblem(StatusCodes.Status404NotFound);
+
+        group.MapGet("/{id:guid}/versions/{version:int}", async (string key, Guid id, int version, IItemService service, CancellationToken ct) =>
+        {
+            var result = await service.GetVersionAsync(key, id, version, ct);
+            return result.IsSuccess ? TypedResults.Ok(ItemVersionResponse.From(result.Value!)) : result.Error!.ToProblem();
+        })
+        .Produces<ItemVersionResponse>()
         .ProducesProblem(StatusCodes.Status404NotFound);
     }
 
