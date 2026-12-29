@@ -1,6 +1,6 @@
 # wreq
 
-A requirements management platform, an API with a web UI: a lightweight, self-hosted alternative to tools like Codebeamer,
+A requirements management platform API: a lightweight, self-hosted alternative to tools like Codebeamer,
 for software teams who need to keep functional and non-functional requirements under control without an
 enterprise ALM.
 
@@ -35,9 +35,6 @@ Working now:
   checked, duplicates are refused, and removed links are kept for history
 - **Suspect links:** when an item gets a new version, the links pointing to it are flagged until someone marks them
   reviewed (`GET .../links?suspect=true`, `PUT .../links/{id}/review`)
-- **Web UI (read-only so far):** a project opens on a map: the workflow's item types and links on top, and below them the
-  items grouped by path. Open a path, a requirement and its acceptance criteria to follow the links; suspect links are
-  red. The item list has a path tree, search and filters, and shows what no acceptance criterion verifies yet
 - **Validation:** check a workflow file without storing it (`POST /workflows/validate`)
 - **Seeding:** upload a workflow file and fill a database from a seed file (a project, its items and the links between
   them): `dotnet run --project src/Wreq.Api -- seed-workflow ../../examples/workflow.yaml`, then
@@ -47,7 +44,6 @@ Planned:
 - Baselines: a snapshot of all items at a point in time, with a change report between two baselines
 - Review and approval of a baseline by clients
 - Agent access through an MCP server
-- Web UI: creating and editing items, reviewing suspect links, version history
 - Later: attachments on items (docx, PDF and other files), ReqIF import and export, Jira sync
 
 ## Getting started
@@ -64,12 +60,6 @@ dotnet run --project src/Wreq.Api
 
 The API runs at http://localhost:5080 and opens Swagger UI at http://localhost:5080/swagger (Development only).
 Data is stored in a SQLite file, `wreq.db`; set `ConnectionStrings__Wreq` to use another location.
-
-The web UI is a second program. With the API running, start it in another terminal and open http://localhost:5090:
-
-```sh
-dotnet run --project src/Wreq.Web
-```
 
 Load the example workflow and wreq's own requirements (project `WREQ`). Run these from the repository root; the `../../`
 is needed because `dotnet run` works in `src/Wreq.Api`, where `wreq.db` is:
@@ -90,11 +80,12 @@ The same can be done over HTTP; sample requests are in `src/Wreq.Api/Wreq.Api.ht
 - `src/Wreq.Core`: domain logic and services, with no database or HTTP code
 - `src/Wreq.Infrastructure`: EF Core and SQLite data access
 - `src/Wreq.Api`: ASP.NET Core Minimal API endpoints and the seed commands
-- `src/Wreq.Web`: the Blazor web UI, which only talks to the API
-- `tests/Core`, `tests/Api`, `tests/Integration`, `tests/Web`: unit, endpoint, integration and web UI tests
+- `tests/Core`, `tests/Api`, `tests/Integration`: unit, endpoint and integration tests
 - `examples/`: the default workflow file and wreq's own requirements as sample data
 
 ## Status
+
+This is the backend; its web UI, `wreq-ui`, is a separate project that uses this API.
 
 Early development, for local use: there is no authentication yet, so do not expose it to a network.
 

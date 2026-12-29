@@ -3,7 +3,6 @@
     <Project Path="src/Wreq.Api/Wreq.Api.csproj" />
     <Project Path="src/Wreq.Core/Wreq.Core.csproj" />
     <Project Path="src/Wreq.Infrastructure/Wreq.Infrastructure.csproj" />
-    <Project Path="src/Wreq.Web/Wreq.Web.csproj" />
   </Folder>
   <Folder Name="/tests/" />
   <Folder Name="/tests/Api/">
@@ -14,8 +13,5 @@
   </Folder>
   <Folder Name="/tests/Integration/">
     <Project Path="tests/Integration/Wreq.IntegrationTests.csproj" />
-  </Folder>
-  <Folder Name="/tests/Web/">
-    <Project Path="tests/Web/Wreq.Web.Tests.csproj" />
   </Folder>
 </Solution>
