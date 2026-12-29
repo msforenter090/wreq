@@ -1,14 +1,16 @@
 # wreq
 
-Requirements management backend: a lightweight, self-hosted alternative to tools like Codebeamer. Backend only for now;
-there is no frontend. See `README.md` for the user-facing description.
+Requirements management backend: a lightweight, self-hosted alternative to tools like Codebeamer. Backend only: the
+web UI is a separate project (https://github.com/msforenter090/wreq-ui) that only talks to this API and has its own models
+of the responses, so a changed response must be followed there. See `README.md` for the user-facing description.
 
 ## Purpose
 - Keep functional and non-functional requirements and their acceptance criteria in a database, with full version history
 - Trace how items are linked, and flag everything downstream of a change for review (suspect links)
 - Freeze the requirements in baselines that clients review and approve, with change reports between baselines
 - Let AI coding agents read the requirements (later through an MCP server), so they stay the reference while code is written
-- Dogfooding: wreq's own requirements (`examples/seed.yaml`) live in a local wreq instance, loaded with the seed commands
+- Dogfooding: the requirements of wreq (`examples/wreq/seed.yaml`) and of its web UI (`examples/wreq-ui/seed.yaml`) live in a
+  local wreq instance, loaded with the seed commands
 
 ## Scope today
 - Done: workflow files (parse, validate, versioned storage, validate-only endpoint), projects pinned to a workflow version,
@@ -19,7 +21,7 @@ there is no frontend. See `README.md` for the user-facing description.
 - Next: deleting items, authentication and users, baselines,
   review and approval, agent access (MCP). Plans in `docs/plans/`
 - Out of scope for now: status transitions and per-role permissions in workflow files, process rules, upgrading a
-  project to a newer workflow version, frontend, public deployment,
+  project to a newer workflow version, public deployment,
   clients logging in themselves (clients are modelled as users with the reviewer role)
 - Deferred, to be discussed before any design work: attachments on items, and file types other than Markdown
   (docx, PDF, images)
@@ -45,14 +47,16 @@ there is no frontend. See `README.md` for the user-facing description.
   Data providers are `internal`; `Wreq.IntegrationTests` sees them through `InternalsVisibleTo`
 - `src/Wreq.Api`: Minimal API endpoints in `Endpoints/`, which depend only on the service interfaces; `Wreq.Api.http` has sample requests.
   `Commands/SeedCommands.cs` has the `seed-workflow` and `seed-data` commands
-- `examples/`: `workflow.yaml` (the default workflow) and `seed.yaml` (wreq's own requirements); tests load both
+- `examples/`: a folder per project, each with a `workflow.yaml` and a `seed.yaml`; tests load all four. The text of each
+  requirement is in `requirements/<id>.md`, that of each document in `docs/`; the seed names the file (`text: { file: ... }`). `wreq/` has the workflow
+  `wreq` and wreq's own requirements, `wreq-ui/` the workflow `wreq-ui` (it adds screens) and the requirements of the web UI
 
 ## Dependency injection
 - `AddWreqCore()` registers the services, `AddWreqInfrastructure(connectionString)` the DbContext and data providers
 - Dependencies point inwards: Api → Core interfaces; Infrastructure implements Core's repository interfaces; Core references neither
 
 ## Tests
-- `tests/Core` (project `Wreq.Core.Tests`): unit tests, in `Workflows/` and `Projects/`. Parser tests, and service tests with the data providers mocked (NSubstitute):
+- `tests/Core` (project `Wreq.Core.Tests`): unit tests, in a folder per feature. Parser tests, and service tests with the data providers mocked (NSubstitute):
   check which repository methods are called, with which arguments and how many times (`Received(1)`, `DidNotReceive()`)
 - `tests/Api` (project `Wreq.Api.Tests`): endpoint mapping tests in `Endpoints/`. The real API runs in memory (`ApiFactory`) with the services mocked and
   no database; check that a request calls the right service method with the right arguments, and that results map to the right status
@@ -67,11 +71,12 @@ there is no frontend. See `README.md` for the user-facing description.
 - Run the API: `dotnet run --project src/Wreq.Api` (http://localhost:5080, OpenAPI at `/openapi/v1.json` in Development)
 - Seed the database (`dotnet run` works in `src/Wreq.Api`, so relative paths start there); both commands exit without
   starting the web server:
-  - `dotnet run --project src/Wreq.Api -- seed-workflow ../../examples/workflow.yaml` uploads a workflow file, like
+  - `dotnet run --project src/Wreq.Api -- seed-workflow ../../examples/wreq/workflow.yaml` uploads a workflow file, like
     `POST /workflows` (an identical file creates no new version)
-  - `dotnet run --project src/Wreq.Api -- seed-data ../../examples/seed.yaml` creates a project on a stored workflow,
+  - `dotnet run --project src/Wreq.Api -- seed-data ../../examples/wreq/seed.yaml` creates a project on a stored workflow,
     with its items and links, through the Core services in one transaction. Fills a new project, or an existing empty
-    one on the same workflow. Format: header of `examples/seed.yaml`
+    one on the same workflow. Format: header of `examples/wreq/seed.yaml`. `SeedParser` checks that a file it names stays in
+    the folder of the seed file; the command reads it
 - New migration: `dotnet ef migrations add <Name> --project src/Wreq.Infrastructure --output-dir Persistence/Migrations`
   (the API applies migrations on startup)
 - Add a project to the solution with `dotnet sln add --include-references false <path>`; without the flag the .NET 11 CLI
@@ -117,12 +122,12 @@ there is no frontend. See `README.md` for the user-facing description.
 - Services return `Result<T>` for expected failures (validation, not found, conflict) and throw only for bugs;
   endpoints turn errors into problem responses with `ErrorResults.ToProblem()`
 - Validation errors carry a path (e.g. `itemTypes.requirement.prefix`) so clients can point at the problem
-- Workflow schema version 2 is current (`examples/workflow.yaml` lists its rules): statuses per item type, `kind: item | document`,
+- Workflow schema version 2 is current (`examples/wreq/workflow.yaml` lists its rules): statuses per item type, `kind: item | document`,
   a required string `title`, `integer` fields with `min`/`max`, reserved field names (`WorkflowParser.ReservedFieldNames`).
   Schema version 1 (statuses for the whole workflow) is still parsed, because stored files never change: the parser maps it
   onto the same model, so the rest of the code sees only per-type statuses. Never drop a schema version the database still holds
 - A document type is an item like any other: no system content field, its text is in the fields it declares (at least one markdown)
-- Every behaviour change comes with a test; if a test covers an acceptance criterion from `examples/seed.yaml`, cite it (e.g. `// AC-5`)
+- Every behaviour change comes with a test; if a test covers an acceptance criterion from `examples/wreq/seed.yaml`, cite it (e.g. `// AC-5`)
 - All timestamps are UTC (`DateTime` with `Utc` kind, named `...Utc`). Take the time from the injected `TimeProvider` with
   `clock.UtcNowMilliseconds()`, never `DateTime.UtcNow`: it cuts to whole milliseconds, the stored precision
 - In the database every `DateTime` is an INTEGER of Unix milliseconds (`UnixMillisecondsConverter`, applied to all `DateTime`

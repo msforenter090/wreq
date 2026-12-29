@@ -51,6 +51,7 @@ public class ProjectServiceTests
         await _workflows.DidNotReceive().GetLatestAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
+    // AC-62
     [Theory]
     [InlineData("wreq", "lowercase key")]
     [InlineData("W", "too short")]
@@ -102,7 +103,7 @@ public class ProjectServiceTests
     [Fact]
     public async Task Get_workflow_reads_the_pinned_version_not_the_latest()
     {
-        // AC-5: a project keeps its workflow version after the workflow is edited.
+        // AC-5, AC-61: a project keeps its workflow version after the workflow is edited.
         _projects.GetAsync("WREQ", Arg.Any<CancellationToken>())
             .Returns(new StoredProject("WREQ", "wreq", "default", 1, FixedClock.Default.UtcDateTime));
 

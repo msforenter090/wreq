@@ -22,7 +22,7 @@
 # - at most 255 characters per segment and 4096 in total
 # - changing an item's path does not create a new version or mark links suspect
 schemaVersion: 2
-name: default
+name: wreq
 
 itemTypes:
   requirement:

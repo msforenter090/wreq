@@ -9,6 +9,7 @@ namespace Wreq.Core.Seeding;
 /// <summary>
 /// Parses a seed file and checks its shape: required keys, unique seed ids, links that name items of the file.
 /// Whether items and links fit the workflow is left to the item and link services, while seeding.
+/// A field can take its text from a file next to the seed file: <c>text: { file: docs/architecture.md }</c>.
 /// </summary>
 public static class SeedParser
 {
@@ -16,7 +17,12 @@ public static class SeedParser
         .WithNamingConvention(CamelCaseNamingConvention.Instance)
         .Build();
 
-    public static Result<SeedDefinition> Parse(string yaml)
+    /// <param name="yaml">The seed file.</param>
+    /// <param name="readFile">
+    /// Reads a file named in the seed file, or returns null when it does not exist. The name is relative to the folder of the seed
+    /// file, uses <c>/</c>, and never leads out of that folder. Without a reader no file exists.
+    /// </param>
+    public static Result<SeedDefinition> Parse(string yaml, Func<string, string?>? readFile = null)
     {
         ArgumentNullException.ThrowIfNull(yaml);
 
@@ -39,7 +45,7 @@ public static class SeedParser
         var errors = new List<ValidationError>();
         var project = ParseProject(file.Project, errors);
         var workflow = ParseWorkflow(file.Project?.Workflow, errors);
-        var items = ParseItems(file.Items, errors);
+        var items = ParseItems(file.Items, readFile ?? (_ => null), errors);
         var links = ParseLinks(file.Links, items, errors);
 
         return errors.Count == 0
@@ -77,7 +83,8 @@ public static class SeedParser
         return new SeedWorkflow(workflow.Name ?? "", workflow.Version);
     }
 
-    private static List<SeedItem> ParseItems(List<Dictionary<string, object?>?>? items, List<ValidationError> errors)
+    private static List<SeedItem> ParseItems(
+        List<Dictionary<string, object?>?>? items, Func<string, string?> readFile, List<ValidationError> errors)
     {
         var result = new List<SeedItem>();
         var ids = new HashSet<string>(StringComparer.Ordinal);
@@ -118,7 +125,7 @@ public static class SeedParser
                     continue;
                 }
 
-                fields.Add(key, value);
+                fields.Add(key, value is IDictionary<object, object> map ? TextFromFile(map, $"{path}.{key}", readFile, errors) : value);
             }
 
             if (id is not null && type is not null)
@@ -128,6 +135,31 @@ public static class SeedParser
         }
 
         return result;
+    }
+
+    private static string? TextFromFile(
+        IDictionary<object, object> map, string path, Func<string, string?> readFile, List<ValidationError> errors)
+    {
+        if (map.Count != 1 || !map.TryGetValue("file", out var value) || value is not string name)
+        {
+            errors.Add(new(path, "Must be a text, or { file: <name> } to take the text from a file."));
+            return null;
+        }
+
+        if (name.Contains('\\') || name.Contains(':') || name.Split('/').Any(part => part is "" or "." or ".."))
+        {
+            errors.Add(new($"{path}.file", "Must be the name of a file in the folder of the seed file or below it, e.g. docs/architecture.md."));
+            return null;
+        }
+
+        if (readFile(name) is not { } text)
+        {
+            errors.Add(new($"{path}.file", $"'{name}' does not exist in the folder of the seed file."));
+            return null;
+        }
+
+        // Editors end a file with a line break that is not part of its text, and some of them with \r\n.
+        return text.ReplaceLineEndings("\n").TrimEnd();
     }
 
     private static List<SeedLink> ParseLinks(List<SeedLinkFile?>? links, List<SeedItem> items, List<ValidationError> errors)

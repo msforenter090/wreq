@@ -1,0 +1,99 @@
+# Workflow for a project that builds a user interface, used by wreq-ui (https://github.com/msforenter090/wreq-ui).
+# The rules for workflow files are listed at the top of ../wreq/workflow.yaml. What is different from that workflow:
+# - screen is an item type of its own, linked to the requirements it implements: when one of those changes, the link turns
+#   suspect and says which screens to look at again
+# - the kinds of requirement tell usability, accessibility and performance apart instead of calling all three non-functional
+# - a behavioural test says where it runs, because some things only show in a real browser
+# - fewer document types
+schemaVersion: 2
+name: wreq-ui
+
+itemTypes:
+  requirement:
+    prefix: REQ
+    fields:
+      title:     { type: string, required: true }
+      kind:      { type: enum, values: [functional, usability, accessibility, performance, constraint], required: true }
+      priority:  { type: enum, values: [must, should, could] }
+      estimate:  { type: integer, min: 0 }   # effort in story points
+      text:      { type: markdown, required: true }
+      rationale: { type: markdown }
+    statuses: [draft, in-review, approved, obsolete]
+    initialStatus: draft
+
+  acceptanceCriterion:
+    prefix: AC
+    fields:
+      title: { type: string, required: true }
+      given: { type: markdown, required: true }
+      when:  { type: markdown, required: true }
+      then:  { type: markdown, required: true }
+    statuses: [draft, in-review, approved, obsolete]
+    initialStatus: draft
+
+  # A page, or a part of one that is designed on its own, such as a panel or a form.
+  screen:
+    prefix: SCR
+    fields:
+      title:          { type: string, required: true }
+      purpose:        { type: markdown, required: true }
+      address:        { type: string }     # where it is shown, e.g. /projects/{key}
+      mockup:         { type: markdown }   # a link to the mockup, or a description
+      implementation: { type: string }     # the file in the code, e.g. src/Wreq.Web/Components/Shared/MapView.razor
+    statuses: [sketch, agreed, built, obsolete]
+    initialStatus: sketch
+
+  # Describes a test; whether it passes is recorded per run, not as a status.
+  behavioralTest:
+    prefix: BT
+    fields:
+      title:          { type: string, required: true }
+      purpose:        { type: markdown, required: true }
+      # unit: plain code. page: a page drawn without a browser. browser: a real browser, by hand or by a script.
+      level:          { type: enum, values: [unit, page, browser], required: true }
+      given:          { type: markdown }
+      when:           { type: markdown }
+      then:           { type: markdown }
+      implementation: { type: string }   # the test in the code, e.g. tests/Web/Map/MapLayoutTests.cs::Name
+    statuses: [draft, ready, automated, obsolete]
+    initialStatus: draft
+
+  # Results of one test run, for example a check of all screens in one browser, written up as a document.
+  testReport:
+    kind: document
+    prefix: TR
+    fields:
+      title:   { type: string, required: true }
+      text:    { type: markdown, required: true }
+      result:  { type: enum, values: [passed, failed, partial], required: true }
+      browser: { type: string }   # with its version and the size of the window
+    statuses: [draft, final, obsolete]
+    initialStatus: draft
+
+  # How a part of the user interface is built, or how it should look and behave throughout.
+  designDocument:
+    kind: document
+    prefix: DD
+    fields:
+      title: { type: string, required: true }
+      text:  { type: markdown, required: true }
+    statuses: [draft, in-review, approved, obsolete]
+    initialStatus: draft
+
+  # Decision record (ADR): one decision, why it was made and what follows from it.
+  decision:
+    prefix: ADR
+    fields:
+      title:        { type: string, required: true }
+      context:      { type: markdown, required: true }
+      decision:     { type: markdown, required: true }
+      consequences: { type: markdown }
+      alternatives: { type: markdown }
+    statuses: [proposed, accepted, rejected, deprecated, superseded]
+    initialStatus: proposed
+
+linkTypes:
+  verifies:    { from: acceptanceCriterion, to: requirement, suspectOnChange: true, required: true }
+  implements:  { from: screen, to: requirement, suspectOnChange: true }
+  tests:       { from: behavioralTest, to: acceptanceCriterion, suspectOnChange: true, required: true }
+  derivesFrom: { from: requirement, to: requirement, suspectOnChange: true }

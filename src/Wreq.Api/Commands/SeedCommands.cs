@@ -11,7 +11,7 @@ namespace Wreq.Api.Commands;
 /// <list type="bullet">
 /// <item><c>dotnet run --project src/Wreq.Api -- seed-workflow &lt;workflow.yaml&gt;</c>: uploads a workflow file, like <c>POST /workflows</c>.</item>
 /// <item><c>dotnet run --project src/Wreq.Api -- seed-data &lt;seed.yaml&gt;</c>: creates a project on a stored workflow, with its items and links,
-/// in one transaction, so a failing seed leaves nothing behind.</item>
+/// in one transaction, so a failing seed leaves nothing behind. Files it names, such as Markdown documents, are read from its own folder.</item>
 /// </list>
 /// </summary>
 public static class SeedCommands
@@ -58,7 +58,7 @@ public static class SeedCommands
         using var scope = services.CreateScope();
         return args[0] == Workflow
             ? await SeedWorkflowAsync(scope.ServiceProvider, yaml, output, error, ct)
-            : await SeedDataAsync(scope.ServiceProvider, yaml, output, error, ct);
+            : await SeedDataAsync(scope.ServiceProvider, yaml, Path.GetDirectoryName(path)!, output, error, ct);
     }
 
     private static async Task<int> SeedWorkflowAsync(IServiceProvider services, string yaml, TextWriter output, TextWriter error, CancellationToken ct)
@@ -78,9 +78,10 @@ public static class SeedCommands
         return 0;
     }
 
-    private static async Task<int> SeedDataAsync(IServiceProvider services, string yaml, TextWriter output, TextWriter error, CancellationToken ct)
+    private static async Task<int> SeedDataAsync(
+        IServiceProvider services, string yaml, string folder, TextWriter output, TextWriter error, CancellationToken ct)
     {
-        var seed = SeedParser.Parse(yaml);
+        var seed = SeedParser.Parse(yaml, name => Path.Combine(folder, name) is var file && File.Exists(file) ? File.ReadAllText(file) : null);
         if (!seed.IsSuccess)
         {
             await WriteAsync(error, seed.Error!);

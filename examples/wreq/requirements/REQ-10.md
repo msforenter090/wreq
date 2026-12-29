@@ -1,0 +1,11 @@
+Each item type declares its own statuses and its initial status.
+
+The initial status is the one every new item and every new version starts in. It has a special meaning: an item in its initial status is still being written, so an edit overwrites it instead of creating a version.
+
+## Example
+
+| Item type | Statuses | Initial |
+|---|---|---|
+| Requirement | draft, in-review, approved, obsolete | draft |
+| Behavioural test | draft, ready, automated, obsolete | draft |
+| Decision | proposed, accepted, rejected, deprecated, superseded | proposed |

@@ -77,6 +77,7 @@ public sealed class EfLinkRepositoryTests : IDisposable
         Assert.Equal(1L, _database.Scalar("SELECT COUNT(*) FROM Links WHERE RemovedAtUtc IS NOT NULL AND RemovedBy IS NOT NULL"));
     }
 
+    // AC-69
     [Fact]
     public async Task List_filters_by_either_end_and_by_type_oldest_first()
     {
@@ -87,6 +88,7 @@ public sealed class EfLinkRepositoryTests : IDisposable
 
         Assert.Equal([first.Id, second.Id], (await Repository().ListAsync("WREQ", _requirement, null)).Select(l => l.Id));
         Assert.Equal([second.Id], (await Repository().ListAsync("WREQ", _other, null)).Select(l => l.Id));
+        Assert.Equal([first.Id, second.Id], (await Repository().ListAsync("WREQ", null, "verifies")).Select(l => l.Id));
         Assert.Empty(await Repository().ListAsync("WREQ", null, "tests"));
     }
 

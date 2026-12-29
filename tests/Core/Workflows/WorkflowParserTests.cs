@@ -43,14 +43,14 @@ public class WorkflowParserTests
     [Fact]
     public void Example_workflow_file_is_valid()
     {
-        var yaml = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "examples", "workflow.yaml"));
+        var yaml = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "examples", "wreq", "workflow.yaml"));
 
         var result = WorkflowParser.Parse(yaml);
 
         Assert.True(result.IsSuccess, string.Join("\n", result.Error?.Details?.Select(d => $"{d.Path}: {d.Message}") ?? []));
         var workflow = result.Value!;
         Assert.Equal(2, workflow.SchemaVersion);
-        Assert.Equal("default", workflow.Name);
+        Assert.Equal("wreq", workflow.Name);
         Assert.Equal(
             ["requirement", "acceptanceCriterion", "behavioralTest", "testStrategy", "testPlan", "testReport",
              "visionAndScope", "designDocument", "environments", "decision"],
@@ -76,6 +76,23 @@ public class WorkflowParserTests
         Assert.Equal(("acceptanceCriterion", "requirement", true), (verifies.From, verifies.To, verifies.SuspectOnChange));
         var tests = workflow.FindLinkType("tests")!;
         Assert.Equal(("behavioralTest", "acceptanceCriterion"), (tests.From, tests.To));
+    }
+
+    [Fact]
+    public void Example_workflow_file_for_a_user_interface_is_valid()
+    {
+        var yaml = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "examples", "wreq-ui", "workflow.yaml"));
+
+        var result = WorkflowParser.Parse(yaml);
+
+        Assert.True(result.IsSuccess, string.Join("\n", result.Error?.Details?.Select(d => $"{d.Path}: {d.Message}") ?? []));
+        var workflow = result.Value!;
+        Assert.Equal("wreq-ui", workflow.Name); // a name of its own, or it would become the next version of the other example
+        Assert.Equal(
+            ["requirement", "acceptanceCriterion", "screen", "behavioralTest", "testReport", "designDocument", "decision"],
+            workflow.ItemTypes.Select(t => t.Name));
+        var implements = workflow.FindLinkType("implements")!;
+        Assert.Equal(("screen", "requirement", true, false), (implements.From, implements.To, implements.SuspectOnChange, implements.Required));
     }
 
     [Fact]

@@ -158,6 +158,7 @@ public sealed class EfItemRepositoryTests : IDisposable
         Assert.Equal(4, root.Count);
     }
 
+    // AC-66
     [Fact]
     public async Task Field_conditions_match_text_and_integer_values_and_combine_with_and()
     {
@@ -208,6 +209,7 @@ public sealed class EfItemRepositoryTests : IDisposable
             await Repository().ListVersionsAsync("WREQ", item.Id));
     }
 
+    // AC-67
     [Fact]
     public async Task Search_sees_only_the_current_version()
     {
@@ -273,6 +275,7 @@ public sealed class EfItemRepositoryTests : IDisposable
         AssertSame(first, await Repository().GetAsync("WREQ", draft.Id));
     }
 
+    // AC-74
     [Fact]
     public async Task Migration_starts_existing_items_at_revision_1()
     {
