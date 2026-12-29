@@ -86,7 +86,7 @@ The same can be done over HTTP; sample requests are in `src/Wreq.Api/Wreq.Api.ht
 ## Status
 
 This is the backend. Its web UI is a separate project that uses this API: [wreq-ui](https://github.com/msforenter090/wreq-ui),
-read-only so far, with a map, a 3D view and a list of a project's items and links.
+with a map, a 3D view and a list of a project's items, and forms to create, edit and link them.
 
 Early development, for local use: there is no authentication yet, so do not expose it to a network.
 
