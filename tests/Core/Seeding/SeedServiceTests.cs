@@ -42,7 +42,7 @@ public class SeedServiceTests
         _items.CreateAsync(TestProject.Key, Arg.Is<CreateItem>(i => i.Type == "AC"), Arg.Any<CancellationToken>())
             .Returns(Item(Criterion, "acceptanceCriterion"));
         _links.CreateAsync(TestProject.Key, Arg.Any<CreateLink>(), Arg.Any<CancellationToken>())
-            .Returns(new Link(Guid.NewGuid(), "verifies", new(Criterion, "acceptanceCriterion"), new(Requirement, "requirement"), false, Now, SystemUser.Name));
+            .Returns(new Link(Guid.NewGuid(), "verifies", new(Criterion, "acceptanceCriterion", 1), new(Requirement, "requirement", 1), false, 1, Now, SystemUser.Name));
     }
 
     private SeedService CreateService() => new(_projects, _items, _links);
@@ -57,7 +57,7 @@ public class SeedServiceTests
         _projects.GetAsync(TestProject.Key, Arg.Any<CancellationToken>()).Returns(Project(workflow, version));
         _items.ListAsync(TestProject.Key, ItemSearch.All, Arg.Any<CancellationToken>())
             .Returns(Result<IReadOnlyList<StoredItem>>.Success([.. Enumerable.Repeat(Item(Requirement, "requirement"), items)]));
-        _links.ListAsync(TestProject.Key, null, null, Arg.Any<CancellationToken>())
+        _links.ListAsync(TestProject.Key, null, null, null, Arg.Any<CancellationToken>())
             .Returns(Result<IReadOnlyList<Link>>.Success([]));
     }
 
@@ -121,7 +121,7 @@ public class SeedServiceTests
         Assert.False(result.Value!.ProjectCreated);
         await _projects.DidNotReceiveWithAnyArgs().CreateAsync(default!, default);
         await _items.Received(1).ListAsync(TestProject.Key, ItemSearch.All, Arg.Any<CancellationToken>());
-        await _links.Received(1).ListAsync(TestProject.Key, null, null, Arg.Any<CancellationToken>());
+        await _links.Received(1).ListAsync(TestProject.Key, null, null, null, Arg.Any<CancellationToken>());
         await _items.ReceivedWithAnyArgs(2).CreateAsync(default!, default!, default);
     }
 

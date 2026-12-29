@@ -85,3 +85,12 @@ Content-Type: application/json
 
 ### Links of one item
 GET {{host}}/projects/WREQ/links?item=<requirement id>
+
+### Links to review: their target changed since they were last checked
+GET {{host}}/projects/WREQ/links?suspect=true
+
+### Mark a link reviewed: version is the version of its target you checked
+PUT {{host}}/projects/WREQ/links/<link id>/review
+Content-Type: application/json
+
+{ "version": 2 }

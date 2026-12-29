@@ -19,7 +19,7 @@ public sealed class LinkEndpointTests : IDisposable
     public void Dispose() => _api.Dispose();
 
     private static Link Link() => new(
-        Id, "verifies", new LinkedItem(From, "acceptanceCriterion"), new LinkedItem(To, "requirement"), false, Now, SystemUser.Name);
+        Id, "verifies", new LinkedItem(From, "acceptanceCriterion", 1), new LinkedItem(To, "requirement", 3), false, 3, Now, SystemUser.Name);
 
     [Fact]
     public async Task Post_maps_the_body_to_create_once_and_returns_201_with_location()
@@ -48,25 +48,25 @@ public sealed class LinkEndpointTests : IDisposable
     }
 
     [Fact]
-    public async Task List_passes_item_and_type_once()
+    public async Task List_passes_item_type_and_suspect_once()
     {
-        _api.Links.ListAsync("WREQ", To, "verifies", Arg.Any<CancellationToken>()).Returns(new List<Link> { Link() });
+        _api.Links.ListAsync("WREQ", To, "verifies", true, Arg.Any<CancellationToken>()).Returns(new List<Link> { Link() });
 
-        var response = await _api.Client.GetAsync(Url($"/projects/WREQ/links?item={To}&type=verifies"));
+        var response = await _api.Client.GetAsync(Url($"/projects/WREQ/links?item={To}&type=verifies&suspect=true"));
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        await _api.Links.Received(1).ListAsync("WREQ", To, "verifies", Arg.Any<CancellationToken>());
+        await _api.Links.Received(1).ListAsync("WREQ", To, "verifies", true, Arg.Any<CancellationToken>());
         Assert.Single(_api.Links.ReceivedCalls());
     }
 
     [Fact]
     public async Task List_without_filters_passes_nulls()
     {
-        _api.Links.ListAsync("WREQ", null, null, Arg.Any<CancellationToken>()).Returns(new List<Link>());
+        _api.Links.ListAsync("WREQ", null, null, null, Arg.Any<CancellationToken>()).Returns(new List<Link>());
 
         await _api.Client.GetAsync(Url("/projects/WREQ/links"));
 
-        await _api.Links.Received(1).ListAsync("WREQ", null, null, Arg.Any<CancellationToken>());
+        await _api.Links.Received(1).ListAsync("WREQ", null, null, null, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -109,5 +109,34 @@ public sealed class LinkEndpointTests : IDisposable
         var response = await _api.Client.DeleteAsync(Url($"/projects/WREQ/links/{Id}"));
 
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Review_passes_the_version_once_and_returns_the_link()
+    {
+        _api.Links.ReviewAsync("WREQ", Id, 3, Arg.Any<CancellationToken>()).Returns(Link() with { ReviewedAtUtc = Now, ReviewedBy = SystemUser.Name });
+
+        var response = await _api.Client.PutAsJsonAsync(Url($"/projects/WREQ/links/{Id}/review"), new { version = 3 });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.Equal(3, body.RootElement.GetProperty("reviewedVersion").GetInt32());
+        Assert.Equal(3, body.RootElement.GetProperty("to").GetProperty("version").GetInt32());
+        Assert.Equal(SystemUser.Name, body.RootElement.GetProperty("reviewedBy").GetString());
+        await _api.Links.Received(1).ReviewAsync("WREQ", Id, 3, Arg.Any<CancellationToken>());
+        Assert.Single(_api.Links.ReceivedCalls());
+    }
+
+    [Fact]
+    public async Task Review_without_a_version_passes_null_and_conflict_is_409()
+    {
+        _api.Links.ReviewAsync("WREQ", Id, null, Arg.Any<CancellationToken>())
+            .Returns(Error.Validation("link.invalid", "No.", [new ValidationError("version", "Required.")]));
+        _api.Links.ReviewAsync("WREQ", Id, 2, Arg.Any<CancellationToken>()).Returns(Error.Conflict("link.staleReview", "No."));
+
+        var missing = await _api.Client.PutAsJsonAsync(Url($"/projects/WREQ/links/{Id}/review"), new { });
+        var stale = await _api.Client.PutAsJsonAsync(Url($"/projects/WREQ/links/{Id}/review"), new { version = 2 });
+
+        Assert.Equal((HttpStatusCode.BadRequest, HttpStatusCode.Conflict), (missing.StatusCode, stale.StatusCode));
     }
 }

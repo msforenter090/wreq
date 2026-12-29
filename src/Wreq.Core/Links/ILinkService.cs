@@ -9,7 +9,13 @@ public interface ILinkService
 
     Task<Result<Link>> GetAsync(string projectKey, Guid id, CancellationToken ct = default);
 
-    Task<Result<IReadOnlyList<Link>>> ListAsync(string projectKey, Guid? item, string? type, CancellationToken ct = default);
+    Task<Result<IReadOnlyList<Link>>> ListAsync(string projectKey, Guid? item, string? type, bool? suspect, CancellationToken ct = default);
+
+    /// <summary>
+    /// Marks the link reviewed against the current version of its target, so it is no longer suspect. A conflict when that
+    /// is not <paramref name="version"/>, or while the target is in its type's initial status and can still be overwritten.
+    /// </summary>
+    Task<Result<Link>> ReviewAsync(string projectKey, Guid id, int? version, CancellationToken ct = default);
 
     /// <summary>Removes a link. A conflict when the workflow requires the link type and this is the item's last link of it.</summary>
     Task<Result<bool>> RemoveAsync(string projectKey, Guid id, CancellationToken ct = default);

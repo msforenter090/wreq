@@ -86,6 +86,7 @@ public sealed class WreqDbContext(DbContextOptions<WreqDbContext> options) : DbC
             e.HasIndex(l => l.ToItemId);
             e.Property(l => l.Type).HasMaxLength(100);
             e.Property(l => l.CreatedBy).HasMaxLength(320);
+            e.Property(l => l.ReviewedBy).HasMaxLength(320);
             e.Property(l => l.RemovedBy).HasMaxLength(320);
             e.HasOne<ProjectRecord>().WithMany().HasForeignKey(l => l.ProjectId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne(l => l.FromItem).WithMany().HasForeignKey(l => l.FromItemId).OnDelete(DeleteBehavior.Restrict);

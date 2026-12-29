@@ -51,8 +51,8 @@ public sealed class LinkService(
         }
 
         return new Link(
-            link.Id, link.Type, new LinkedItem(from.Id, from.Type), new LinkedItem(to.Id, to.Type),
-            Suspect: false, link.CreatedAtUtc, link.CreatedBy);
+            link.Id, link.Type, new LinkedItem(from.Id, from.Type, from.Version), new LinkedItem(to.Id, to.Type, to.Version),
+            Suspect: false, link.ReviewedToVersion, link.CreatedAtUtc, link.CreatedBy);
     }
 
     public async Task<Result<Link>> GetAsync(string projectKey, Guid id, CancellationToken ct = default)
@@ -67,7 +67,7 @@ public sealed class LinkService(
         return link is null ? LinkNotFound(projectKey, id) : ToLink(link, pinned.Value!.Workflow);
     }
 
-    public async Task<Result<IReadOnlyList<Link>>> ListAsync(string projectKey, Guid? item, string? type, CancellationToken ct = default)
+    public async Task<Result<IReadOnlyList<Link>>> ListAsync(string projectKey, Guid? item, string? type, bool? suspect, CancellationToken ct = default)
     {
         var pinned = await PinnedWorkflow.LoadAsync(projects, workflows, projectKey, ct);
         if (!pinned.IsSuccess)
@@ -81,8 +81,62 @@ public sealed class LinkService(
         }
 
         var found = await links.ListAsync(projectKey, item, type, ct);
-        IReadOnlyList<Link> result = [.. found.Select(l => ToLink(l, pinned.Value!.Workflow))];
+        IReadOnlyList<Link> result =
+            [.. found.Select(l => ToLink(l, pinned.Value!.Workflow)).Where(l => suspect is null || l.Suspect == suspect)];
         return Result<IReadOnlyList<Link>>.Success(result);
+    }
+
+    public async Task<Result<Link>> ReviewAsync(string projectKey, Guid id, int? version, CancellationToken ct = default)
+    {
+        if (version is not { } reviewed)
+        {
+            return Invalid([new("version", "Required.")]);
+        }
+
+        var pinned = await PinnedWorkflow.LoadAsync(projects, workflows, projectKey, ct);
+        if (!pinned.IsSuccess)
+        {
+            return pinned.Error!;
+        }
+
+        var link = await links.GetAsync(projectKey, id, ct);
+        if (link is null)
+        {
+            return LinkNotFound(projectKey, id);
+        }
+
+        var workflow = pinned.Value!.Workflow;
+        var target = await items.GetAsync(projectKey, link.To.Id, ct)
+            ?? throw new InvalidOperationException($"Link {id} points to item {link.To.Id}, which does not exist.");
+        if (target.Version != reviewed)
+        {
+            return Error.Conflict("link.staleReview",
+                $"The review is of version {reviewed}, but item {target.Id} is at version {target.Version}. Read it again and retry.");
+        }
+
+        // An item in its initial status is overwritten without a new version, so the link would not turn suspect again.
+        var initialStatus = workflow.FindItemType(target.Type)!.InitialStatus;
+        if (target.Status == initialStatus)
+        {
+            return Error.Conflict("link.targetNotReady",
+                $"Item {target.Id} is still '{initialStatus}' and can change without a new version. Review the link once it has another status.");
+        }
+
+        var now = clock.UtcNowMilliseconds();
+        if (!await links.SetReviewedAsync(projectKey, id, reviewed, initialStatus, now, SystemUser.Name, ct))
+        {
+            return Error.Conflict("link.concurrentUpdate", $"Link {id} or its target was changed by another request. Read them again and retry.");
+        }
+
+        return ToLink(
+            link with
+            {
+                To = link.To with { CurrentVersion = reviewed },
+                ReviewedToVersion = reviewed,
+                ReviewedAtUtc = now,
+                ReviewedBy = SystemUser.Name,
+            },
+            workflow);
     }
 
     public async Task<Result<bool>> RemoveAsync(string projectKey, Guid id, CancellationToken ct = default)
@@ -147,11 +201,14 @@ public sealed class LinkService(
         return new Link(
             link.Id,
             link.Type,
-            new LinkedItem(link.From.Id, link.From.Type),
-            new LinkedItem(link.To.Id, link.To.Type),
+            new LinkedItem(link.From.Id, link.From.Type, link.From.CurrentVersion),
+            new LinkedItem(link.To.Id, link.To.Type, link.To.CurrentVersion),
             suspectOnChange && link.To.CurrentVersion > link.ReviewedToVersion,
+            link.ReviewedToVersion,
             link.CreatedAtUtc,
-            link.CreatedBy);
+            link.CreatedBy,
+            link.ReviewedAtUtc,
+            link.ReviewedBy);
     }
 
     private static Error Invalid(List<ValidationError> errors) => Error.Validation("link.invalid", "The link is not valid.", errors);

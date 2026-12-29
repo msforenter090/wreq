@@ -58,6 +58,26 @@ internal sealed class EfLinkRepository(WreqDbContext db) : ILinkRepository
         return await ToModel(links.OrderBy(l => l.CreatedAtUtc).ThenBy(l => l.Id), projectKey).ToListAsync(ct);
     }
 
+    public async Task<bool> SetReviewedAsync(
+        string projectKey, Guid id, int version, string initialStatus, DateTime reviewedAtUtc, string reviewedBy, CancellationToken ct = default)
+    {
+        // The write lock is taken when the transaction starts, so the target cannot change between the check and the write.
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        var record = await Active(projectKey).SingleOrDefaultAsync(l => l.PublicId == id && l.ToItem.CurrentVersion == version, ct);
+        if (record is null ||
+            !await db.ItemVersions.AnyAsync(v => v.ItemId == record.ToItemId && v.Version == version && v.Status != initialStatus, ct))
+        {
+            return false;
+        }
+
+        record.ReviewedToVersion = version;
+        record.ReviewedAtUtc = reviewedAtUtc;
+        record.ReviewedBy = reviewedBy;
+        await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
+        return true;
+    }
+
     public async Task<LinkRemoval> RemoveAsync(
         string projectKey, Guid id, bool keepOne, DateTime removedAtUtc, string removedBy, CancellationToken ct = default)
     {
@@ -101,5 +121,7 @@ internal sealed class EfLinkRepository(WreqDbContext db) : ILinkRepository
             new LinkEnd(l.ToItem.PublicId, l.ToItem.Type, l.ToItem.CurrentVersion),
             l.ReviewedToVersion,
             l.CreatedAtUtc,
-            l.CreatedBy));
+            l.CreatedBy,
+            l.ReviewedAtUtc,
+            l.ReviewedBy));
 }

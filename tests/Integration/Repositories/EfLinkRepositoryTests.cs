@@ -105,4 +105,42 @@ public sealed class EfLinkRepositoryTests : IDisposable
 
         Assert.NotNull(await Repository().GetAsync("WREQ", link.Id));
     }
+
+    private void Target(int version, string status) => _database.Execute($"""
+        INSERT OR REPLACE INTO ItemVersions (ItemId, Version, Status, CreatedAtUtc, CreatedBy) VALUES (1, {version}, '{status}', 0, 'a');
+        UPDATE Items SET CurrentVersion = {version} WHERE Id = 1;
+        """);
+
+    [Fact]
+    public async Task Review_is_stored_and_reads_back_with_the_link()
+    {
+        var link = Link();
+        await Repository().TryAddAsync(link);
+        Target(2, "approved");
+        Assert.Null((await Repository().GetAsync("WREQ", link.Id))!.ReviewedAtUtc);
+
+        Assert.True(await Repository().SetReviewedAsync("WREQ", link.Id, 2, "draft", Now.AddHours(1), SystemUser.Name));
+
+        var stored = await Repository().GetAsync("WREQ", link.Id);
+        Assert.Equal((2, Now.AddHours(1), SystemUser.Name), (stored!.ReviewedToVersion, stored.ReviewedAtUtc!.Value, stored.ReviewedBy));
+    }
+
+    [Theory]
+    [InlineData(3, "approved", false)] // the target got a newer version
+    [InlineData(2, "draft", false)] // the target went back to its initial status
+    [InlineData(2, "approved", true)] // the link was removed
+    public async Task Review_writes_nothing_when_the_target_or_link_changed_meanwhile(int version, string status, bool removed)
+    {
+        var link = Link();
+        await Repository().TryAddAsync(link);
+        Target(version, status);
+        if (removed)
+        {
+            await Repository().RemoveAsync("WREQ", link.Id, false, Now, SystemUser.Name);
+        }
+
+        Assert.False(await Repository().SetReviewedAsync("WREQ", link.Id, 2, "draft", Now, SystemUser.Name));
+
+        Assert.Equal(1L, _database.Scalar("SELECT COUNT(*) FROM Links WHERE ReviewedToVersion = 1 AND ReviewedAtUtc IS NULL"));
+    }
 }

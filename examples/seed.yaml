@@ -235,7 +235,7 @@ items:
     title: List links
     kind: functional
     priority: must
-    text: The links of a project can be listed, optionally only those of one link type or those that start or end at one item.
+    text: The links of a project can be listed, optionally only those of one link type, those that start or end at one item, or those that are suspect.
 
   - id: REQ-27
     type: requirement
@@ -262,6 +262,15 @@ items:
     priority: must
     text: A workflow can mark a link type as required. An item of the type it starts at cannot be created without such a link, and its last one cannot be removed.
     rationale: The workflow, not the author, makes sure that every acceptance criterion verifies a requirement.
+
+  - id: REQ-2
+    type: requirement
+    path: ~/implemented/links
+    title: Suspect links on change
+    kind: functional
+    priority: must
+    text: When an item gets a new version, every link pointing to it whose link type has `suspectOnChange` is marked suspect until an author marks it reviewed. A review states the version of the item that was checked, which must be its current version and no longer in its initial status. The last review is kept with when and by whom it was made.
+    rationale: An item in its initial status is overwritten without a new version, so a link reviewed too early would not turn suspect again.
 
   # ---------------------------------------------------------------- Requirements: seeding
   - id: REQ-28
@@ -316,14 +325,6 @@ items:
     rationale: Until users exist, a fixed name is recorded.
 
   # ---------------------------------------------------------------- Requirements: planned
-  - id: REQ-2
-    type: requirement
-    path: ~/planned/links
-    title: Suspect links on change
-    kind: functional
-    priority: must
-    text: When an item gets a new version, every link pointing to it whose link type has `suspectOnChange` is marked suspect.
-
   # No acceptance criterion on purpose (coverage-report test case).
   - id: REQ-4
     type: requirement
@@ -706,6 +707,46 @@ items:
     when: An author uploads it
     then: The API responds 400 with an error at each link type of the circle
 
+  - id: AC-2
+    type: acceptanceCriterion
+    path: ~/implemented/links
+    title: Link becomes suspect
+    given: An acceptance criterion verifies a requirement, and the link was reviewed at requirement version 1
+    when: The requirement is edited to version 2
+    then: The link is reported as suspect
+
+  - id: AC-3
+    type: acceptanceCriterion
+    path: ~/implemented/links
+    title: Marking a suspect link reviewed
+    given: A suspect link (reviewed at requirement version 1, current version 2, which is approved)
+    when: An author marks it reviewed
+    then: The link is no longer suspect, and records requirement version 2 with the time and author of the review
+
+  - id: AC-56
+    type: acceptanceCriterion
+    path: ~/implemented/links
+    title: Review of an outdated version rejected
+    given: A suspect link to a requirement at version 3
+    when: An author marks it reviewed at version 2
+    then: The API responds 409 Conflict and the link stays suspect
+
+  - id: AC-57
+    type: acceptanceCriterion
+    path: ~/implemented/links
+    title: Review of a draft rejected
+    given: A suspect link to a requirement whose current version has status draft
+    when: An author marks it reviewed at that version
+    then: The API responds 409 Conflict and the link stays suspect
+
+  - id: AC-58
+    type: acceptanceCriterion
+    path: ~/implemented/links
+    title: List only suspect links
+    given: A project with suspect links and other links
+    when: A client lists its links with suspect set to true
+    then: Only the suspect links are returned
+
   # ---------------------------------------------------------------- Acceptance criteria: seeding
   - id: AC-38
     type: acceptanceCriterion
@@ -765,22 +806,6 @@ items:
     then: The time of the last update changes, and the time and author of the creation stay the same
 
   # ---------------------------------------------------------------- Acceptance criteria: planned
-  - id: AC-2
-    type: acceptanceCriterion
-    path: ~/planned/links
-    title: Link becomes suspect
-    given: An acceptance criterion verifies a requirement, and the link was reviewed at requirement version 1
-    when: The requirement is edited to version 2
-    then: The link is reported as suspect
-
-  - id: AC-3
-    type: acceptanceCriterion
-    path: ~/planned/links
-    title: Marking a suspect link reviewed
-    given: A suspect link (reviewed at requirement version 1, current version 2)
-    when: An author marks it reviewed
-    then: The link is no longer suspect and records requirement version 2
-
   - id: AC-49
     type: acceptanceCriterion
     path: ~/planned/items
@@ -845,6 +870,9 @@ links:
   - { type: verifies, from: AC-53, to: REQ-37 }
   - { type: verifies, from: AC-54, to: REQ-37 }
   - { type: verifies, from: AC-55, to: REQ-37 }
+  - { type: verifies, from: AC-56, to: REQ-2 }
+  - { type: verifies, from: AC-57, to: REQ-2 }
+  - { type: verifies, from: AC-58, to: REQ-2 }
   - { type: derivesFrom, from: REQ-2, to: REQ-1 }
   - { type: derivesFrom, from: REQ-3, to: REQ-1 }
   - { type: derivesFrom, from: REQ-7, to: REQ-6 }
