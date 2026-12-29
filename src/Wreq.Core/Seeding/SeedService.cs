@@ -113,7 +113,7 @@ public sealed class SeedService(
             return existingItems.Error!;
         }
 
-        var existingLinks = await links.ListAsync(key, null, null, ct);
+        var existingLinks = await links.ListAsync(key, null, null, null, ct);
         if (!existingLinks.IsSuccess)
         {
             return existingLinks.Error!;

@@ -15,7 +15,7 @@ partial class WreqDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261229141740_AddItemRevision";
+    public override string LastMigrationId => "20261229150559_AddLinkReviews";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -164,6 +164,13 @@ partial class WreqDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("INTEGER");
 
                 b.Property<string>("RemovedBy")
+                    .HasMaxLength(320)
+                    .HasColumnType("TEXT");
+
+                b.Property<long?>("ReviewedAtUtc")
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("ReviewedBy")
                     .HasMaxLength(320)
                     .HasColumnType("TEXT");
 

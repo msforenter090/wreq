@@ -33,13 +33,14 @@ Working now:
 - **Links:** connect two items with a link type from the workflow (`verifies`, `tests`, ...), when creating an item or
   later. The workflow can require a link, so that every acceptance criterion verifies a requirement. The direction is
   checked, duplicates are refused, and removed links are kept for history
+- **Suspect links:** when an item gets a new version, the links pointing to it are flagged until someone marks them
+  reviewed (`GET .../links?suspect=true`, `PUT .../links/{id}/review`)
 - **Validation:** check a workflow file without storing it (`POST /workflows/validate`)
 - **Seeding:** upload a workflow file and fill a database from a seed file (a project, its items and the links between
   them): `dotnet run --project src/Wreq.Api -- seed-workflow ../../examples/workflow.yaml`, then
   `dotnet run --project src/Wreq.Api -- seed-data ../../examples/seed.yaml`; a failing seed stores nothing
 
 Planned:
-- Suspect-link review: a link is already flagged when the item it points to gets a new version; marking it as reviewed is next
 - Baselines: a snapshot of all items at a point in time, with a change report between two baselines
 - Review and approval of a baseline by clients
 - Agent access through an MCP server

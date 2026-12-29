@@ -15,9 +15,8 @@ there is no frontend. See `README.md` for the user-facing description.
   the item types of a project (`GET /projects/{key}/item-types`), items (create, read, update, search,
   versions, status changes) and links
   (create, read, list, remove), and the seed commands (`seed-workflow`, `seed-data`) that fill a database from files
-- Items for now: any status can follow any other, status changes are not kept as history, no deleting. A link turns suspect
-  when its target gets a new version, but it cannot be marked reviewed yet
-- Next: suspect review, deleting items, authentication and users, baselines,
+- Items for now: any status can follow any other, status changes are not kept as history, no deleting.
+- Next: deleting items, authentication and users, baselines,
   review and approval, agent access (MCP). Plans in `docs/plans/`
 - Out of scope for now: status transitions and per-role permissions in workflow files, process rules, upgrading a
   project to a newer workflow version, frontend, public deployment,
@@ -108,6 +107,9 @@ there is no frontend. See `README.md` for the user-facing description.
 - Links are given when an item is created (`links` in the POST body: item ids by link type) or added later through the link
   endpoints; updating an item does not touch its links. A link type with `required: true` must be given at creation, and its
   last link cannot be removed (`link.required`). An item and its links are stored in one SaveChanges
+- A link is suspect when its type has `suspectOnChange` and its target is newer than `ReviewedToVersion`; this is computed, not
+  stored. A review must name the target's current version, and is refused while the target is in its initial status,
+  because it can then change without a new version
 - Links are never deleted: removing one sets `RemovedAtUtc`, and only active links count for the unique (type, from, to) index
 - Until users exist, `CreatedBy` / `UpdatedBy` / `RemovedBy` are `SystemUser.Name`
 - A project is pinned to one workflow version at creation. Uploading a changed workflow file creates version N+1;

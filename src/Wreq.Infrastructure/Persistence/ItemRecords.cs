@@ -90,6 +90,11 @@ public sealed class LinkRecord
     /// <summary>The target's version when the link was made or last reviewed; the link is suspect once the target is newer.</summary>
     public int ReviewedToVersion { get; set; }
 
+    /// <summary>The last review; null when the link was never marked reviewed.</summary>
+    public DateTime? ReviewedAtUtc { get; set; }
+
+    public string? ReviewedBy { get; set; }
+
     public DateTime CreatedAtUtc { get; set; }
 
     public required string CreatedBy { get; set; }

@@ -110,7 +110,7 @@ public class LinkServiceTests
     {
         _links.ListAsync(TestProject.Key, Requirement, "verifies", Arg.Any<CancellationToken>()).Returns([Stored()]);
 
-        var result = await CreateService().ListAsync(TestProject.Key, Requirement, "verifies");
+        var result = await CreateService().ListAsync(TestProject.Key, Requirement, "verifies", null);
 
         Assert.Equal(LinkId, Assert.Single(result.Value!).Id);
         await _links.Received(1).ListAsync(TestProject.Key, Requirement, "verifies", Arg.Any<CancellationToken>());
@@ -120,7 +120,7 @@ public class LinkServiceTests
     [Fact]
     public async Task List_with_unknown_link_type_does_not_query_links()
     {
-        var result = await CreateService().ListAsync(TestProject.Key, null, "relatesTo");
+        var result = await CreateService().ListAsync(TestProject.Key, null, "relatesTo", null);
 
         Assert.Equal("type", Assert.Single(result.Error!.Details!).Path);
         Assert.Empty(_links.ReceivedCalls());
@@ -197,4 +197,91 @@ public class LinkServiceTests
 
     private void Removal(LinkRemoval outcome) => _links.RemoveAsync(
         TestProject.Key, LinkId, Arg.Any<bool>(), Arg.Any<DateTime>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(outcome);
+
+    // AC-58
+    [Theory]
+    [InlineData(null, 2)]
+    [InlineData(true, 1)]
+    [InlineData(false, 1)]
+    public async Task List_can_return_only_suspect_or_only_other_links(bool? suspect, int count)
+    {
+        _links.ListAsync(TestProject.Key, null, null, Arg.Any<CancellationToken>()).Returns([Stored(targetVersion: 2), Stored(targetVersion: 1)]);
+
+        var result = await CreateService().ListAsync(TestProject.Key, null, null, suspect);
+
+        Assert.Equal(count, result.Value!.Count);
+        Assert.All(result.Value, l => Assert.True(suspect is null || l.Suspect == suspect));
+        Assert.Single(_links.ReceivedCalls());
+    }
+
+    private void Suspect(string targetStatus = "approved", int targetVersion = 2)
+    {
+        _links.GetAsync(TestProject.Key, LinkId, Arg.Any<CancellationToken>()).Returns(Stored(targetVersion: 2));
+        _items.GetAsync(TestProject.Key, Requirement, Arg.Any<CancellationToken>())
+            .Returns(Item(Requirement, "requirement") with { Version = targetVersion, Status = targetStatus });
+        _links.SetReviewedAsync(
+            TestProject.Key, LinkId, Arg.Any<int>(), Arg.Any<string>(), Arg.Any<DateTime>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(true);
+    }
+
+    // AC-3
+    [Fact]
+    public async Task Review_records_the_version_time_and_user_once_and_clears_suspect()
+    {
+        Suspect();
+
+        var result = await CreateService().ReviewAsync(TestProject.Key, LinkId, 2);
+
+        var link = result.Value!;
+        Assert.Equal((false, 2, 2), (link.Suspect, link.ReviewedVersion, link.To.Version));
+        Assert.Equal((_clock.Now.UtcDateTime, SystemUser.Name), (link.ReviewedAtUtc!.Value, link.ReviewedBy));
+        await _links.Received(1).SetReviewedAsync(
+            TestProject.Key, LinkId, 2, "draft", _clock.Now.UtcDateTime, SystemUser.Name, Arg.Any<CancellationToken>());
+        Assert.Equal(2, _links.ReceivedCalls().Count());
+        Assert.Single(_items.ReceivedCalls());
+    }
+
+    // AC-56, AC-57
+    [Theory]
+    [InlineData(1, "approved", "link.staleReview")]
+    [InlineData(3, "approved", "link.staleReview")]
+    [InlineData(2, "draft", "link.targetNotReady")]
+    public async Task Review_of_another_version_or_of_a_draft_is_a_conflict_and_writes_nothing(int version, string status, string code)
+    {
+        Suspect(status);
+
+        var result = await CreateService().ReviewAsync(TestProject.Key, LinkId, version);
+
+        Assert.Equal((ErrorKind.Conflict, code), (result.Error!.Kind, result.Error.Code));
+        Assert.Single(_links.ReceivedCalls()); // only the read
+    }
+
+    [Fact]
+    public async Task Review_that_loses_a_race_is_a_conflict()
+    {
+        Suspect();
+        _links.SetReviewedAsync(
+            TestProject.Key, LinkId, 2, "draft", Arg.Any<DateTime>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(false);
+
+        var result = await CreateService().ReviewAsync(TestProject.Key, LinkId, 2);
+
+        Assert.Equal("link.concurrentUpdate", result.Error!.Code);
+    }
+
+    [Fact]
+    public async Task Review_without_a_version_queries_nothing()
+    {
+        var result = await CreateService().ReviewAsync(TestProject.Key, LinkId, null);
+
+        Assert.Equal([new ValidationError("version", "Required.")], result.Error!.Details!);
+        Assert.Empty(_links.ReceivedCalls());
+    }
+
+    [Fact]
+    public async Task Review_of_a_missing_link_is_not_found()
+    {
+        var result = await CreateService().ReviewAsync(TestProject.Key, LinkId, 2);
+
+        Assert.Equal(ErrorKind.NotFound, result.Error!.Kind);
+        Assert.Empty(_items.ReceivedCalls());
+    }
 }

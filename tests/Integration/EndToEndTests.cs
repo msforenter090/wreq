@@ -242,9 +242,9 @@ public sealed class EndToEndTests : IDisposable
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
     }
 
-    // AC-1, AC-2, AC-4, AC-45..AC-48, AC-50, AC-51
+    // AC-1..AC-4, AC-45..AC-48, AC-50, AC-51, AC-56..AC-58
     [Fact]
-    public async Task Editing_an_approved_item_adds_a_version_and_makes_its_link_suspect()
+    public async Task Editing_an_approved_item_adds_a_version_and_makes_its_link_suspect_until_reviewed()
     {
         await UploadAsync(ExampleWorkflow());
         await _client.PostAsJsonAsync(new Uri("/projects", UriKind.Relative), new { key = "WREQ", name = "wreq", workflow = new { name = "default" } });
@@ -273,6 +273,17 @@ public sealed class EndToEndTests : IDisposable
         var unknown = await _client.PutAsJsonAsync(ItemUri("/status"), new { revision = 4, status = "done" });
         Assert.Equal(HttpStatusCode.BadRequest, unknown.StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await _client.GetAsync(ItemUri("/versions/3"))).StatusCode);
+
+        // The new version has to leave draft before the link can be reviewed, and only that version counts.
+        using var suspects = JsonDocument.Parse(await _client.GetStringAsync(new Uri("/projects/WREQ/links?suspect=true", UriKind.Relative)));
+        var review = new Uri($"/projects/WREQ/links/{suspects.RootElement[0].GetProperty("id").GetString()}/review", UriKind.Relative);
+        Assert.Equal(HttpStatusCode.Conflict, (await _client.PutAsJsonAsync(review, new { version = 2 })).StatusCode);
+        Assert.Equal((2, "approved"), await PutAsync("/status", new { revision = 4, status = "approved" }));
+        Assert.Equal(HttpStatusCode.Conflict, (await _client.PutAsJsonAsync(review, new { version = 1 })).StatusCode);
+        Assert.True(await SuspectAsync());
+        Assert.Equal(HttpStatusCode.OK, (await _client.PutAsJsonAsync(review, new { version = 2 })).StatusCode);
+        Assert.False(await SuspectAsync());
+        Assert.Equal("[]", await _client.GetStringAsync(new Uri("/projects/WREQ/links?suspect=true", UriKind.Relative)));
 
         Uri ItemUri(string rest) => new($"/projects/WREQ/items/{requirement}{rest}", UriKind.Relative);
 

@@ -5,6 +5,7 @@ public sealed record LinkEnd(Guid Id, string Type, int CurrentVersion);
 
 /// <summary>An active (not removed) link as the data provider returns it.</summary>
 /// <param name="ReviewedToVersion">The version of the target the link was last checked against; set to the target's version when the link is made.</param>
+/// <param name="ReviewedAtUtc">When the link was last marked reviewed; null when it never was.</param>
 public sealed record StoredLink(
     Guid Id,
     string ProjectKey,
@@ -13,7 +14,9 @@ public sealed record StoredLink(
     LinkEnd To,
     int ReviewedToVersion,
     DateTime CreatedAtUtc,
-    string CreatedBy);
+    string CreatedBy,
+    DateTime? ReviewedAtUtc = null,
+    string? ReviewedBy = null);
 
 /// <summary>A link to store. The items are given by their public ids and must be in the project.</summary>
 public sealed record NewLink(
@@ -41,10 +44,23 @@ public enum LinkRemoval
 /// <param name="Type">The link type, e.g. <c>verifies</c>.</param>
 public sealed record CreateLink(string Type, Guid? From, Guid? To);
 
-public sealed record LinkedItem(Guid Id, string Type);
+/// <param name="Version">The item's current version.</param>
+public sealed record LinkedItem(Guid Id, string Type, int Version);
 
 /// <summary>A link as the API shows it.</summary>
 /// <param name="Suspect">
 /// True when the link type has <c>suspectOnChange</c> and the target changed after the link was last reviewed.
 /// </param>
-public sealed record Link(Guid Id, string Type, LinkedItem From, LinkedItem To, bool Suspect, DateTime CreatedAtUtc, string CreatedBy);
+/// <param name="ReviewedVersion">The version of the target the link was last checked against, or was made with.</param>
+/// <param name="ReviewedAtUtc">When the link was last marked reviewed; null when it never was.</param>
+public sealed record Link(
+    Guid Id,
+    string Type,
+    LinkedItem From,
+    LinkedItem To,
+    bool Suspect,
+    int ReviewedVersion,
+    DateTime CreatedAtUtc,
+    string CreatedBy,
+    DateTime? ReviewedAtUtc = null,
+    string? ReviewedBy = null);
