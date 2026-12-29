@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using Wreq.Core.Items;
 using Wreq.Infrastructure.Persistence;
 
@@ -44,27 +45,78 @@ internal sealed class EfItemRepository(WreqDbContext db) : IItemRepository
     public async Task<bool> UpdateAsync(StoredItem item, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(item);
-        var record = await db.Items.SingleOrDefaultAsync(i => i.PublicId == item.Id && i.Project.Key == item.ProjectKey, ct);
-        if (record is null)
+        await using var transaction = await BeginAsync(ct);
+        var current = await FindCurrentAsync(item, item.Version, ct);
+        if (current is null || current.Value.Version.Status != item.Status)
         {
             return false;
         }
 
-        // No versioning yet: overwrite the current version's field values. One SaveChanges, so one transaction.
-        var old = await db.ItemFieldValues.Where(f => f.ItemId == record.Id && f.Version == record.CurrentVersion).ToListAsync(ct);
-        db.ItemFieldValues.RemoveRange(old);
-        foreach (var field in ToRecords(item))
+        var (record, version) = current.Value;
+        await db.Entry(version).Collection(v => v.Fields).LoadAsync(ct);
+        db.ItemFieldValues.RemoveRange(version.Fields.ToList());
+        AddFields(record.Id, item);
+        Stamp(record, item);
+        await SaveAsync(transaction, ct);
+        return true;
+    }
+
+    public async Task<bool> AddVersionAsync(StoredItem item, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        await using var transaction = await BeginAsync(ct);
+        if (await FindCurrentAsync(item, item.Version - 1, ct) is not var (record, _))
         {
-            field.ItemId = record.Id;
-            field.Version = record.CurrentVersion;
-            db.ItemFieldValues.Add(field);
+            return false;
         }
 
-        record.Path = item.Path.Value;
-        record.UpdatedAtUtc = item.UpdatedAtUtc;
-        record.UpdatedBy = item.UpdatedBy;
-        await db.SaveChangesAsync(ct);
+        db.ItemVersions.Add(new ItemVersionRecord
+        {
+            ItemId = record.Id,
+            Version = item.Version,
+            Status = item.Status,
+            CreatedAtUtc = item.UpdatedAtUtc,
+            CreatedBy = item.UpdatedBy,
+        });
+        AddFields(record.Id, item);
+        record.CurrentVersion = item.Version;
+        Stamp(record, item);
+        await SaveAsync(transaction, ct);
         return true;
+    }
+
+    public async Task<bool> SetStatusAsync(StoredItem item, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        await using var transaction = await BeginAsync(ct);
+        if (await FindCurrentAsync(item, item.Version, ct) is not var (record, version))
+        {
+            return false;
+        }
+
+        version.Status = item.Status;
+        Stamp(record, item);
+        await SaveAsync(transaction, ct);
+        return true;
+    }
+
+    public async Task<IReadOnlyList<ItemVersionSummary>> ListVersionsAsync(string projectKey, Guid id, CancellationToken ct = default) =>
+        await Versions(projectKey, id)
+            .OrderBy(v => v.Version)
+            .Select(v => new ItemVersionSummary(v.Version, v.Status, v.CreatedAtUtc, v.CreatedBy))
+            .ToListAsync(ct);
+
+    public async Task<ItemVersionDetails?> GetVersionAsync(string projectKey, Guid id, int version, CancellationToken ct = default)
+    {
+        var record = await Versions(projectKey, id).Include(v => v.Fields).SingleOrDefaultAsync(v => v.Version == version, ct);
+        return record is null
+            ? null
+            : new ItemVersionDetails(
+                record.Version,
+                record.Status,
+                record.Fields.ToDictionary(f => f.Field, ToValue, StringComparer.Ordinal),
+                record.CreatedAtUtc,
+                record.CreatedBy);
     }
 
     public async Task<IReadOnlyList<StoredItem>> ListAsync(ItemQuery query, CancellationToken ct = default)
@@ -98,6 +150,50 @@ internal sealed class EfItemRepository(WreqDbContext db) : IItemRepository
         }
 
         return await LoadAsync(items.OrderBy(i => i.CreatedAtUtc).ThenBy(i => i.Id), ct);
+    }
+
+    private IQueryable<ItemVersionRecord> Versions(string projectKey, Guid id) =>
+        db.Items.AsNoTracking().Where(i => i.PublicId == id && i.Project.Key == projectKey).SelectMany(i => i.Versions);
+
+    // SQLite takes the write lock when the transaction starts, so nothing can change between the check and the write.
+    // Null when the caller already has a transaction, as the seed command does.
+    private async Task<IDbContextTransaction?> BeginAsync(CancellationToken ct) =>
+        db.Database.CurrentTransaction is null ? await db.Database.BeginTransactionAsync(ct) : null;
+
+    private async Task SaveAsync(IDbContextTransaction? transaction, CancellationToken ct)
+    {
+        await db.SaveChangesAsync(ct);
+        if (transaction is not null)
+        {
+            await transaction.CommitAsync(ct);
+        }
+    }
+
+    // The item and its current version, or null unless that is the expected version.
+    private async Task<(ItemRecord Item, ItemVersionRecord Version)?> FindCurrentAsync(StoredItem item, int expectedVersion, CancellationToken ct)
+    {
+        var record = await db.Items.SingleOrDefaultAsync(
+            i => i.PublicId == item.Id && i.Project.Key == item.ProjectKey && i.CurrentVersion == expectedVersion, ct);
+        return record is null
+            ? null
+            : (record, await db.ItemVersions.SingleAsync(v => v.ItemId == record.Id && v.Version == expectedVersion, ct));
+    }
+
+    private void AddFields(int itemId, StoredItem item)
+    {
+        foreach (var field in ToRecords(item))
+        {
+            field.ItemId = itemId;
+            field.Version = item.Version;
+            db.ItemFieldValues.Add(field);
+        }
+    }
+
+    private static void Stamp(ItemRecord record, StoredItem item)
+    {
+        record.Path = item.Path.Value;
+        record.UpdatedAtUtc = item.UpdatedAtUtc;
+        record.UpdatedBy = item.UpdatedBy;
     }
 
     // Reads the items with the status and field values of their current version: three queries, however many items.

@@ -50,6 +50,24 @@ Content-Type: application/json
 
 { "type": "AC", "path": "~/requirements/functional", "fields": { "title": "Pinned version", "given": "a project", "when": "the workflow changes", "then": "the project keeps its version" } }
 
+### Update an item: version is the one you read (409 if there is a newer one), fields replace all fields
+PUT {{host}}/projects/WREQ/items/<item id>
+Content-Type: application/json
+
+{ "version": 1, "fields": { "title": "Pin a project", "kind": "functional", "text": "Changed text." } }
+
+### Change the status of an item (fill in the id)
+PUT {{host}}/projects/WREQ/items/<item id>/status
+Content-Type: application/json
+
+{ "status": "approved" }
+
+### The versions of an item, then one version with its fields
+GET {{host}}/projects/WREQ/items/<item id>/versions
+
+###
+GET {{host}}/projects/WREQ/items/<item id>/versions/1
+
 ### Search: functional requirements
 GET {{host}}/projects/WREQ/items?REQ:field.kind=functional
 

@@ -12,11 +12,13 @@ there is no frontend. See `README.md` for the user-facing description.
 
 ## Scope today
 - Done: workflow files (parse, validate, versioned storage, validate-only endpoint), projects pinned to a workflow version,
-  the item types of a project (`GET /projects/{key}/item-types`), items (create, read, update, search) and links
+  the item types of a project (`GET /projects/{key}/item-types`), items (create, read, update, search,
+  versions, status changes) and links
   (create, read, list, remove), and the seed commands (`seed-workflow`, `seed-data`) that fill a database from files
-- Items for now: no versioning (an update overwrites version 1), no status changes (an item keeps its type's initial status),
-  last write wins, no deleting. Links are suspect only once items are versioned, so `suspect` is always false for now
-- Next: item versioning and status changes, suspect review, deleting items, authentication and users, baselines,
+- Items for now: any status can follow any other, status changes are not kept as history, no deleting. An update states the
+  version it is based on, but drafts are overwritten within one version, so between two draft edits the last write wins. A link turns suspect when its target gets a new version, but it
+  cannot be marked reviewed yet
+- Next: suspect review, deleting items, authentication and users, baselines,
   review and approval, agent access (MCP). Plans in `docs/plans/`
 - Out of scope for now: status transitions and per-role permissions in workflow files, process rules, upgrading a
   project to a newer workflow version, frontend, public deployment,
@@ -95,8 +97,11 @@ there is no frontend. See `README.md` for the user-facing description.
 
 ## Rules
 - The database is the source of truth. Workflow versions and approvals are append-only: never update or delete them.
-  Exception, for now: items are not versioned yet, so an item update overwrites version 1 and its field values. Do not
-  "fix" this into new versions without being asked; versioning is a planned step
+- Item versions: changed fields create version N+1 in the type's initial status. Only while the current version is in the
+  initial status is it overwritten instead. Path and status changes never create a version. Older versions are never changed
+- An item update must carry the current version (`version` in the PUT body); any other version is the conflict `item.staleVersion`
+- Item writes check, in one transaction, that the item is still at the expected version (`IItemRepository`); if not, the
+  service returns the conflict `item.concurrentUpdate`
 - Only UUID `PublicId`s leave the server (items, links). Integer ids are internal; there are no readable item keys like REQ-42.
   The item-type prefix (REQ, AC) is only used to pick a type in requests and searches (`type=REQ`, `REQ:field.kind=functional`)
 - Item field values are rows in `ItemFieldValues`, one per field, in the column for the field's type (TextValue for string and

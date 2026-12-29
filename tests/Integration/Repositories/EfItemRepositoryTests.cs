@@ -178,4 +178,81 @@ public sealed class EfItemRepositoryTests : IDisposable
         Assert.Equal([constraint.Id], byEstimate.Select(i => i.Id));
         Assert.Empty(both);
     }
+
+    private static StoredItem Next(StoredItem item) => item with
+    {
+        Version = item.Version + 1,
+        Status = "draft",
+        Fields = new Dictionary<string, FieldValue> { ["title"] = FieldValue.Text("Changed") },
+        UpdatedAtUtc = item.UpdatedAtUtc.AddHours(1),
+    };
+
+    [Fact]
+    public async Task Added_version_becomes_current_and_the_old_one_reads_back_unchanged()
+    {
+        var item = Item() with { Status = "approved" };
+        await Repository().AddAsync(item);
+        var next = Next(item);
+
+        Assert.True(await Repository().AddVersionAsync(next));
+
+        AssertSame(next, await Repository().GetAsync("WREQ", item.Id));
+        var old = await Repository().GetVersionAsync("WREQ", item.Id, 1);
+        Assert.Equal((1, "approved", item.CreatedAtUtc), (old!.Version, old.Status, old.CreatedAtUtc));
+        Assert.Equal(item.Fields.OrderBy(f => f.Key), old.Fields.OrderBy(f => f.Key));
+        Assert.Equal(
+            [new ItemVersionSummary(1, "approved", item.CreatedAtUtc, SystemUser.Name), new ItemVersionSummary(2, "draft", next.UpdatedAtUtc, SystemUser.Name)],
+            await Repository().ListVersionsAsync("WREQ", item.Id));
+    }
+
+    [Fact]
+    public async Task Search_sees_only_the_current_version()
+    {
+        var item = Item() with { Status = "approved" };
+        await Repository().AddAsync(item);
+        await Repository().AddVersionAsync(Next(item));
+
+        Assert.Empty(await Repository().ListAsync(Query(null, null, new FieldCondition("title", "Pin a project", null))));
+        Assert.Single(await Repository().ListAsync(Query(null, null, new FieldCondition("title", "Changed", null))));
+    }
+
+    [Fact]
+    public async Task Second_edit_based_on_the_same_version_writes_nothing()
+    {
+        var item = Item() with { Status = "approved" };
+        await Repository().AddAsync(item);
+        var first = Next(item);
+        await Repository().AddVersionAsync(first);
+
+        Assert.False(await Repository().AddVersionAsync(Next(item) with { Path = ItemPath.Root }));
+        Assert.False(await Repository().UpdateAsync(item with { Path = ItemPath.Root }));
+        Assert.False(await Repository().SetStatusAsync(item with { Status = "obsolete" }));
+
+        AssertSame(first, await Repository().GetAsync("WREQ", item.Id));
+    }
+
+    [Fact]
+    public async Task Overwriting_a_draft_that_was_approved_meanwhile_writes_nothing()
+    {
+        var draft = Item();
+        await Repository().AddAsync(draft);
+        var approved = draft with { Status = "approved", UpdatedAtUtc = Now.AddHours(1) };
+        Assert.True(await Repository().SetStatusAsync(approved));
+
+        Assert.False(await Repository().UpdateAsync(draft with { Fields = Next(draft).Fields }));
+
+        AssertSame(approved, await Repository().GetAsync("WREQ", draft.Id));
+        Assert.Equal(1L, _database.Scalar("SELECT COUNT(*) FROM ItemVersions"));
+    }
+
+    [Fact]
+    public async Task Versions_are_only_found_in_the_items_own_project()
+    {
+        var item = Item();
+        await Repository().AddAsync(item);
+
+        Assert.Empty(await Repository().ListVersionsAsync("OTHER", item.Id));
+        Assert.Null(await Repository().GetVersionAsync("OTHER", item.Id, 1));
+        Assert.Null(await Repository().GetVersionAsync("WREQ", item.Id, 2));
+    }
 }

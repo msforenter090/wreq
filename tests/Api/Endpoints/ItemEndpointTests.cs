@@ -52,6 +52,7 @@ public sealed class ItemEndpointTests : IDisposable
         var root = body.RootElement;
         Assert.Equal(Id.ToString(), root.GetProperty("id").GetString());
         Assert.Equal("~/requirements", root.GetProperty("path").GetString());
+        Assert.Equal(1, root.GetProperty("version").GetInt32());
         Assert.Equal("Pin", root.GetProperty("fields").GetProperty("title").GetString());
         Assert.Equal(3, root.GetProperty("fields").GetProperty("estimate").GetInt64());
         Assert.Equal(SystemUser.Name, root.GetProperty("createdBy").GetString());
@@ -76,11 +77,11 @@ public sealed class ItemEndpointTests : IDisposable
     {
         _api.Items.UpdateAsync("WREQ", Id, Arg.Any<UpdateItem>(), Arg.Any<CancellationToken>()).Returns(Item());
 
-        var response = await _api.Client.PutAsJsonAsync(Url($"/projects/WREQ/items/{Id}"), new { fields = new { title = "New" } });
+        var response = await _api.Client.PutAsJsonAsync(Url($"/projects/WREQ/items/{Id}"), new { version = 4, fields = new { title = "New" } });
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         await _api.Items.Received(1).UpdateAsync(
-            "WREQ", Id, Arg.Is<UpdateItem>(r => r.Path == null && (string)r.Fields["title"]! == "New"), Arg.Any<CancellationToken>());
+            "WREQ", Id, Arg.Is<UpdateItem>(r => r.Version == 4 && r.Path == null && (string)r.Fields["title"]! == "New"), Arg.Any<CancellationToken>());
         Assert.Single(_api.Items.ReceivedCalls());
     }
 
@@ -138,5 +139,78 @@ public sealed class ItemEndpointTests : IDisposable
         using var problem = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         Assert.True(problem.RootElement.GetProperty("errors").TryGetProperty("colour", out _));
         Assert.Empty(_api.Items.ReceivedCalls());
+    }
+
+    [Fact]
+    public async Task Put_that_loses_a_race_is_409()
+    {
+        _api.Items.UpdateAsync("WREQ", Id, Arg.Any<UpdateItem>(), Arg.Any<CancellationToken>()).Returns(Error.Conflict("item.concurrentUpdate", "No."));
+
+        var response = await _api.Client.PutAsJsonAsync(Url($"/projects/WREQ/items/{Id}"), new { version = 4, fields = new { title = "New" } });
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Put_status_calls_the_service_once_and_returns_the_item()
+    {
+        _api.Items.SetStatusAsync("WREQ", Id, "approved", Arg.Any<CancellationToken>()).Returns(Item() with { Status = "approved" });
+
+        var response = await _api.Client.PutAsJsonAsync(Url($"/projects/WREQ/items/{Id}/status"), new { status = "approved" });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.Equal("approved", body.RootElement.GetProperty("status").GetString());
+        await _api.Items.Received(1).SetStatusAsync("WREQ", Id, "approved", Arg.Any<CancellationToken>());
+        Assert.Single(_api.Items.ReceivedCalls());
+    }
+
+    [Fact]
+    public async Task Put_without_a_status_is_400_at_status()
+    {
+        _api.Items.SetStatusAsync("WREQ", Id, "", Arg.Any<CancellationToken>())
+            .Returns(Error.Validation("item.invalid", "Not valid.", [new ValidationError("status", "Required.")]));
+
+        var response = await _api.Client.PutAsJsonAsync(Url($"/projects/WREQ/items/{Id}/status"), new { });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        using var problem = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.True(problem.RootElement.GetProperty("errors").TryGetProperty("status", out _));
+    }
+
+    [Fact]
+    public async Task Get_versions_lists_them_without_fields()
+    {
+        _api.Items.ListVersionsAsync("WREQ", Id, Arg.Any<CancellationToken>())
+            .Returns(new List<ItemVersionSummary> { new(1, "approved", Now, SystemUser.Name), new(2, "draft", Now, SystemUser.Name) });
+
+        using var body = JsonDocument.Parse(await _api.Client.GetStringAsync(Url($"/projects/WREQ/items/{Id}/versions")));
+
+        Assert.Equal([1, 2], body.RootElement.EnumerateArray().Select(v => v.GetProperty("version").GetInt32()));
+        Assert.Equal("approved", body.RootElement[0].GetProperty("status").GetString());
+        await _api.Items.Received(1).ListVersionsAsync("WREQ", Id, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Get_version_returns_its_plain_field_values()
+    {
+        _api.Items.GetVersionAsync("WREQ", Id, 1, Arg.Any<CancellationToken>())
+            .Returns(new ItemVersionDetails(1, "approved", Item().Fields, Now, SystemUser.Name));
+
+        using var body = JsonDocument.Parse(await _api.Client.GetStringAsync(Url($"/projects/WREQ/items/{Id}/versions/1")));
+
+        Assert.Equal(1, body.RootElement.GetProperty("version").GetInt32());
+        Assert.Equal("Pin", body.RootElement.GetProperty("fields").GetProperty("title").GetString());
+        await _api.Items.Received(1).GetVersionAsync("WREQ", Id, 1, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Missing_version_is_404()
+    {
+        _api.Items.GetVersionAsync("WREQ", Id, 9, Arg.Any<CancellationToken>()).Returns(Error.NotFound("item.versionNotFound", "No."));
+
+        var response = await _api.Client.GetAsync(Url($"/projects/WREQ/items/{Id}/versions/9"));
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 }

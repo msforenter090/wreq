@@ -9,8 +9,20 @@ public interface IItemService
 
     Task<Result<StoredItem>> GetAsync(string projectKey, Guid id, CancellationToken ct = default);
 
-    /// <summary>Replaces the item's fields (and path, when given). Overwrites: there is no versioning yet.</summary>
+    /// <summary>
+    /// Replaces the item's fields (and path, when given). In the type's initial status the current version is overwritten;
+    /// in any other status changed fields become a new version, which starts in the initial status.
+    /// A conflict when the update is not based on the current version.
+    /// </summary>
     Task<Result<StoredItem>> UpdateAsync(string projectKey, Guid id, UpdateItem request, CancellationToken ct = default);
+
+    /// <summary>Changes the status of the item's current version to any status its type declares.</summary>
+    Task<Result<StoredItem>> SetStatusAsync(string projectKey, Guid id, string status, CancellationToken ct = default);
+
+    /// <summary>The item's versions, oldest first.</summary>
+    Task<Result<IReadOnlyList<ItemVersionSummary>>> ListVersionsAsync(string projectKey, Guid id, CancellationToken ct = default);
+
+    Task<Result<ItemVersionDetails>> GetVersionAsync(string projectKey, Guid id, int version, CancellationToken ct = default);
 
     Task<Result<IReadOnlyList<StoredItem>>> ListAsync(string projectKey, ItemSearch search, CancellationToken ct = default);
 }

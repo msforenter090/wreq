@@ -19,6 +19,7 @@ public sealed class ApiDocumentationTests : IDisposable
         var paths = document.RootElement.GetProperty("paths").EnumerateObject().Select(p => p.Name).Order(StringComparer.Ordinal);
         Assert.Equal(
             ["/projects", "/projects/{key}", "/projects/{key}/item-types", "/projects/{key}/items", "/projects/{key}/items/{id}",
+             "/projects/{key}/items/{id}/status", "/projects/{key}/items/{id}/versions", "/projects/{key}/items/{id}/versions/{version}",
              "/projects/{key}/links", "/projects/{key}/links/{id}", "/projects/{key}/workflow", "/workflows", "/workflows/validate", "/workflows/{name}/{version}"],
             paths);
     }
