@@ -100,8 +100,9 @@ of the responses, so a changed response must be followed there. See `README.md` 
 
 ## Rules
 - The database is the source of truth. Workflow versions and approvals are append-only: never update or delete them.
-- Item versions: changed fields create version N+1 in the type's initial status. Only while the current version is in the
-  initial status is it overwritten instead. Path and status changes never create a version. Older versions are never changed
+- Item versions: changed fields create version N+1 in the type's initial status. Only a version that has never left the
+  initial status is overwritten instead; any status change sets `LeftInitialStatus` on the version, for good, so going back to
+  draft does not open it again. Path and status changes never create a version. Older versions are never changed
 - Every change to an item (draft edit, new version, path, status) raises its `Revision` by one. An update or status change must
   carry the revision it is based on (`revision` in the PUT body); any other revision is the conflict `item.staleRevision`.
   The repository checks it again in the transaction that writes; losing that race is the conflict `item.concurrentUpdate`
@@ -114,7 +115,7 @@ of the responses, so a changed response must be followed there. See `README.md` 
   last link cannot be removed (`link.required`). An item and its links are stored in one SaveChanges
 - A link is suspect when its type has `suspectOnChange` and its target is newer than `ReviewedToVersion`; this is computed, not
   stored. A review must name the target's current version, and is refused while the target is in its initial status,
-  because it can then change without a new version
+  because it is still being written then
 - Links are never deleted: removing one sets `RemovedAtUtc`, and only active links count for the unique (type, from, to) index
 - Until users exist, `CreatedBy` / `UpdatedBy` / `RemovedBy` are `SystemUser.Name`
 - A project is pinned to one workflow version at creation. Uploading a changed workflow file creates version N+1;

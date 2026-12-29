@@ -29,7 +29,9 @@ public interface IItemRepository
     /// </summary>
     Task<bool> AddVersionAsync(StoredItem item, CancellationToken ct = default);
 
-    /// <summary>Sets the status of the item's current version, and the item's update stamp.</summary>
+    /// <summary>
+    /// Sets the status of the item's current version and whether it has left its initial status, and the item's update stamp.
+    /// </summary>
     Task<bool> SetStatusAsync(StoredItem item, CancellationToken ct = default);
 
     /// <summary>The item's versions, oldest first; empty when the item does not exist.</summary>

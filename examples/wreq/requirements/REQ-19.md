@@ -3,4 +3,4 @@ An item can be read by its id and updated. An update replaces all fields and is 
 - An update that leaves out an optional field removes its value.
 - An update that leaves out a required field is refused.
 - Changing the type of an item is not possible.
-- Whether the change creates a new version is decided by the status the item has. The status itself is changed separately.
+- Whether the change creates a new version depends on whether the current version has left its initial status. The status itself is changed separately.

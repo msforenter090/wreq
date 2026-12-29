@@ -242,7 +242,7 @@ public sealed class EndToEndTests : IDisposable
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
     }
 
-    // AC-1..AC-4, AC-45..AC-48, AC-50, AC-51, AC-56..AC-58, AC-71
+    // AC-1..AC-4, AC-45..AC-48, AC-50, AC-51, AC-56..AC-58, AC-71, AC-77
     [Fact]
     public async Task Editing_an_approved_item_adds_a_version_and_makes_its_link_suspect_until_reviewed()
     {
@@ -284,6 +284,15 @@ public sealed class EndToEndTests : IDisposable
         Assert.Equal(HttpStatusCode.OK, (await _client.PutAsJsonAsync(review, new { version = 2 })).StatusCode);
         Assert.False(await SuspectAsync());
         Assert.Equal("[]", await _client.GetStringAsync(new Uri("/projects/WREQ/links?suspect=true", UriKind.Relative)));
+
+        // Setting the item back to draft does not open the reviewed version for overwriting; the version after it is a normal draft.
+        Assert.Equal((2, "draft"), await PutAsync("/status", new { revision = 5, status = "draft" }));
+        Assert.False(await SuspectAsync());
+        Assert.Equal((3, "draft"), await PutAsync("", new { revision = 6, fields = new { title = "Third", kind = "functional", text = "t" } }));
+        Assert.True(await SuspectAsync());
+        Assert.Equal((3, "draft"), await PutAsync("", new { revision = 7, fields = new { title = "Third again", kind = "functional", text = "t" } }));
+        using var reviewed = JsonDocument.Parse(await _client.GetStringAsync(ItemUri("/versions/2")));
+        Assert.Equal("Second", reviewed.RootElement.GetProperty("fields").GetProperty("title").GetString());
 
         Uri ItemUri(string rest) => new($"/projects/WREQ/items/{requirement}{rest}", UriKind.Relative);
 

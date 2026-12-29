@@ -16,7 +16,7 @@ public sealed class ItemRecord
     /// <summary>The virtual path, stored normalised without <c>~</c> (<c>/</c> for the root). Updated in place, not versioned.</summary>
     public required string Path { get; set; }
 
-    /// <summary>The newest version. Its field values are only overwritten while it is in the item type's initial status.</summary>
+    /// <summary>The newest version. Its field values are only overwritten until it leaves the item type's initial status.</summary>
     public int CurrentVersion { get; set; }
 
     /// <summary>Starts at 1 and goes up by one on every change, so a change based on an old read can be refused.</summary>
@@ -41,6 +41,12 @@ public sealed class ItemVersionRecord
     public int Version { get; set; }
 
     public required string Status { get; set; }
+
+    /// <summary>
+    /// Whether the version has ever had another status than its type's initial one; its field values are then final.
+    /// Versions from before this column existed can have another status without it being set.
+    /// </summary>
+    public bool LeftInitialStatus { get; set; }
 
     public DateTime CreatedAtUtc { get; set; }
 

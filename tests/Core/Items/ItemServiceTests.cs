@@ -297,6 +297,34 @@ public class ItemServiceTests
         await AssertPinnedWorkflowReadOnce();
     }
 
+    // AC-77: back in the initial status, the text that was approved is still kept.
+    [Fact]
+    public async Task Update_of_an_item_set_back_to_the_initial_status_adds_one_version()
+    {
+        Stored(Approved() with { Status = "draft", LeftInitialStatus = true });
+        var fields = RequirementFields();
+        fields["title"] = "Changed";
+
+        var result = await CreateService().UpdateAsync(TestProject.Key, ItemId, new UpdateItem(5, null, fields));
+
+        var item = result.Value!;
+        Assert.Equal((3, 6, "draft", false), (item.Version, item.Revision, item.Status, item.LeftInitialStatus));
+        await _items.Received(1).AddVersionAsync(item, Arg.Any<CancellationToken>());
+        Assert.Equal(2, _items.ReceivedCalls().Count()); // the read and the new version, no overwrite
+    }
+
+    [Fact]
+    public async Task Moving_an_item_set_back_to_the_initial_status_adds_no_version()
+    {
+        Stored(Approved() with { Status = "draft", LeftInitialStatus = true });
+
+        var result = await CreateService().UpdateAsync(TestProject.Key, ItemId, new UpdateItem(5, "~/moved", RequirementFields()));
+
+        Assert.Equal((2, true), (result.Value!.Version, result.Value.LeftInitialStatus));
+        await _items.Received(1).UpdateAsync(result.Value, Arg.Any<CancellationToken>());
+        await _items.DidNotReceive().AddVersionAsync(Arg.Any<StoredItem>(), Arg.Any<CancellationToken>());
+    }
+
     [Fact]
     public async Task Update_that_removes_an_optional_field_adds_a_version()
     {
@@ -347,7 +375,7 @@ public class ItemServiceTests
         Assert.Equal((ErrorKind.Conflict, "item.concurrentUpdate"), (result.Error!.Kind, result.Error.Code));
     }
 
-    // AC-47: any declared status can follow any other, on the same version.
+    // AC-47: any declared status can follow any other, on the same version. AC-77: the version is final from then on.
     [Theory]
     [InlineData("draft", "approved")]
     [InlineData("approved", "draft")]
@@ -359,6 +387,7 @@ public class ItemServiceTests
 
         var item = result.Value!;
         Assert.Equal((2, 6, to, _clock.Now.UtcDateTime), (item.Version, item.Revision, item.Status, item.UpdatedAtUtc));
+        Assert.True(item.LeftInitialStatus);
         Assert.Equal(Approved().Fields, item.Fields);
         await _items.Received(1).SetStatusAsync(item, Arg.Any<CancellationToken>());
         Assert.Equal(2, _items.ReceivedCalls().Count());
