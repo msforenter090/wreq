@@ -95,13 +95,14 @@ public sealed class ItemService(
             UpdatedBy = SystemUser.Name,
         };
 
-        // The path is not versioned, and an item in its initial status is still being written: both are overwritten.
-        if (!fieldsChanged || existing.Status == type.InitialStatus)
+        // The path is not versioned, and a version that never left its initial status is still being written: both are
+        // overwritten. The status is checked too, because versions from before LeftInitialStatus existed do not have it set.
+        if (!fieldsChanged || (existing.Status == type.InitialStatus && !existing.LeftInitialStatus))
         {
             return await items.UpdateAsync(updated, ct) ? updated : ConcurrentUpdate(id);
         }
 
-        var next = updated with { Version = existing.Version + 1, Status = type.InitialStatus };
+        var next = updated with { Version = existing.Version + 1, Status = type.InitialStatus, LeftInitialStatus = false };
         return await items.AddVersionAsync(next, ct) ? next : ConcurrentUpdate(id);
     }
 
@@ -142,6 +143,7 @@ public sealed class ItemService(
         {
             Revision = existing.Revision + 1,
             Status = status,
+            LeftInitialStatus = true, // the old or the new status is another one than the initial, as they differ
             UpdatedAtUtc = clock.UtcNowMilliseconds(),
             UpdatedBy = SystemUser.Name,
         };

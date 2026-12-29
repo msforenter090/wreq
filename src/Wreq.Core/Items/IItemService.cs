@@ -13,8 +13,8 @@ public interface IItemService
     Task<Result<StoredItem>> GetAsync(string projectKey, Guid id, CancellationToken ct = default);
 
     /// <summary>
-    /// Replaces the item's fields (and path, when given). In the type's initial status the current version is overwritten;
-    /// in any other status changed fields become a new version, which starts in the initial status.
+    /// Replaces the item's fields (and path, when given). The current version is overwritten until it leaves the type's
+    /// initial status for the first time; after that changed fields become a new version, which starts in the initial status.
     /// A conflict when the update is not based on the current revision.
     /// </summary>
     Task<Result<StoredItem>> UpdateAsync(string projectKey, Guid id, UpdateItem request, CancellationToken ct = default);

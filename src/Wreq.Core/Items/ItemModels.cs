@@ -23,6 +23,8 @@ public sealed record FieldValue(string? TextValue = null, long? IntegerValue = n
 /// An item as the data provider stores it. <see cref="Id"/> is the public id, the only one that leaves the server.
 /// <see cref="Version"/>, <see cref="Status"/> and <see cref="Fields"/> are those of the current version.
 /// <see cref="Revision"/> starts at 1 and goes up by one on every change to the item, also when the version stays the same.
+/// <see cref="LeftInitialStatus"/> says that the current version has had another status than its type's initial one, also
+/// when it is back in it: its fields are then never overwritten.
 /// </summary>
 public sealed record StoredItem(
     Guid Id,
@@ -36,7 +38,8 @@ public sealed record StoredItem(
     DateTime CreatedAtUtc,
     string CreatedBy,
     DateTime UpdatedAtUtc,
-    string UpdatedBy);
+    string UpdatedBy,
+    bool LeftInitialStatus = false);
 
 /// <summary>One version of an item, without its field values.</summary>
 public sealed record ItemVersionSummary(int Version, string Status, DateTime CreatedAtUtc, string CreatedBy);

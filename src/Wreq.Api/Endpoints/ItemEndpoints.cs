@@ -122,7 +122,8 @@ internal static class ItemEndpoints
             return result.IsSuccess ? TypedResults.Ok(ItemResponse.From(result.Value!)) : result.Error!.ToProblem();
         })
         .WithDescription("Replaces all fields. revision is the item's revision as last read; if the item has changed since, the answer is 409. " +
-                         "In the type's initial status the current version is overwritten; in any other status changed fields become a new version in the initial status. Changing only the path creates no version.")
+                         "The current version is overwritten until it leaves the type's initial status for the first time; after that changed fields become a new version in the initial status, " +
+                         "also when the item was set back to it. Changing only the path creates no version.")
         .Produces<ItemResponse>()
         .ProducesValidationProblem()
         .ProducesProblem(StatusCodes.Status404NotFound)

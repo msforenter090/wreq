@@ -33,6 +33,7 @@ internal sealed class EfItemRepository(WreqDbContext db) : IItemRepository
                 {
                     Version = item.Version,
                     Status = item.Status,
+                    LeftInitialStatus = item.LeftInitialStatus,
                     CreatedAtUtc = item.CreatedAtUtc,
                     CreatedBy = item.CreatedBy,
                     Fields = ToRecords(item),
@@ -101,6 +102,7 @@ internal sealed class EfItemRepository(WreqDbContext db) : IItemRepository
             ItemId = record.Id,
             Version = item.Version,
             Status = item.Status,
+            LeftInitialStatus = item.LeftInitialStatus,
             CreatedAtUtc = item.UpdatedAtUtc,
             CreatedBy = item.UpdatedBy,
         });
@@ -121,6 +123,7 @@ internal sealed class EfItemRepository(WreqDbContext db) : IItemRepository
         }
 
         version.Status = item.Status;
+        version.LeftInitialStatus = item.LeftInitialStatus;
         Stamp(record, item);
         await SaveAsync(transaction, ct);
         return true;
@@ -231,7 +234,7 @@ internal sealed class EfItemRepository(WreqDbContext db) : IItemRepository
             {
                 Item = i,
                 ProjectKey = i.Project.Key,
-                Status = i.Versions.Where(v => v.Version == i.CurrentVersion).Select(v => v.Status).First(),
+                Current = i.Versions.Where(v => v.Version == i.CurrentVersion).Select(v => new { v.Status, v.LeftInitialStatus }).First(),
             })
             .ToListAsync(ct);
         if (rows.Count == 0)
@@ -252,12 +255,13 @@ internal sealed class EfItemRepository(WreqDbContext db) : IItemRepository
             ItemPath.FromStored(r.Item.Path),
             r.Item.CurrentVersion,
             r.Item.Revision,
-            r.Status,
+            r.Current.Status,
             byItem[r.Item.Id].ToDictionary(f => f.Field, ToValue, StringComparer.Ordinal),
             r.Item.CreatedAtUtc,
             r.Item.CreatedBy,
             r.Item.UpdatedAtUtc,
-            r.Item.UpdatedBy))];
+            r.Item.UpdatedBy,
+            r.Current.LeftInitialStatus))];
     }
 
     private static List<ItemFieldValueRecord> ToRecords(StoredItem item) =>

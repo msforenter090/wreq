@@ -211,7 +211,7 @@ items:
     kind: functional
     priority: must
     text: { file: requirements/REQ-1.md }
-    rationale: Baselines, diffs and suspect links all depend on old versions staying intact. An item in its initial status is still being written, so its edits are not worth keeping.
+    rationale: Baselines, diffs and suspect links all depend on old versions staying intact. A version that never left its initial status is still being written, so its edits are not worth keeping.
 
   - id: REQ-3
     type: requirement
@@ -290,7 +290,7 @@ items:
     kind: functional
     priority: must
     text: { file: requirements/REQ-2.md }
-    rationale: An item in its initial status is overwritten without a new version, so a link reviewed too early would not turn suspect again.
+    rationale: A new version is overwritten until it leaves its initial status, so a link reviewed too early would not turn suspect again.
 
   # ---------------------------------------------------------------- Requirements: seeding
   - id: REQ-28
@@ -725,6 +725,14 @@ items:
     when: An author changes its text
     then: The new version has status draft, and the old version still has status approved
 
+  - id: AC-77
+    type: acceptanceCriterion
+    path: ~/implemented/items
+    title: Approved text kept when set back to draft
+    given: A requirement at version 1 that was approved and then set back to draft
+    when: An author changes its text
+    then: The requirement is at version 2 with status draft, version 1 still has the approved text, and links to the requirement are suspect
+
   - id: AC-47
     type: acceptanceCriterion
     path: ~/implemented/items
@@ -1104,6 +1112,7 @@ links:
   - { type: verifies, from: AC-44, to: REQ-33 }
   - { type: verifies, from: AC-45, to: REQ-1 }
   - { type: verifies, from: AC-46, to: REQ-1 }
+  - { type: verifies, from: AC-77, to: REQ-1 }
   - { type: verifies, from: AC-47, to: REQ-34 }
   - { type: verifies, from: AC-48, to: REQ-34 }
   - { type: verifies, from: AC-49, to: REQ-35 }

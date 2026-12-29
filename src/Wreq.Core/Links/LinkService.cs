@@ -114,12 +114,13 @@ public sealed class LinkService(
                 $"The review is of version {reviewed}, but item {target.Id} is at version {target.Version}. Read it again and retry.");
         }
 
-        // An item in its initial status is overwritten without a new version, so the link would not turn suspect again.
+        // A new version is overwritten until it leaves its initial status, so the link would not turn suspect again. An item
+        // that is back in its initial status is refused too: it was put there to be changed.
         var initialStatus = workflow.FindItemType(target.Type)!.InitialStatus;
         if (target.Status == initialStatus)
         {
             return Error.Conflict("link.targetNotReady",
-                $"Item {target.Id} is still '{initialStatus}' and can change without a new version. Review the link once it has another status.");
+                $"Item {target.Id} is '{initialStatus}', so it is still being written. Review the link once the item has another status.");
         }
 
         var now = clock.UtcNowMilliseconds();
