@@ -28,7 +28,7 @@ Working now:
   `GET /projects/{key}/items?REQ:field.kind=functional` (or `*:field.kind=...` across all types)
 - **Item versions:** changing an item that has left its initial status creates a new version, which starts in the
   initial status again; a draft is simply overwritten. Old versions stay readable (`GET .../items/{id}/versions`).
-  An update states the version it is based on, and is refused if there is a newer one
+  An edit or status change states the item's `revision` as last read, and is refused if the item has changed since
 - **Statuses:** move an item to any status its type declares (`PUT .../items/{id}/status`)
 - **Links:** connect two items with a link type from the workflow (`verifies`, `tests`, ...); the direction is checked,
   duplicates are refused, and removed links are kept for history

@@ -39,7 +39,7 @@ public sealed class ItemService(
 
         var now = clock.UtcNowMilliseconds();
         var item = new StoredItem(
-            Guid.NewGuid(), pinned.Value!.Project.Key, type!.Name, path!, 1, type.InitialStatus, fields!,
+            Guid.NewGuid(), pinned.Value!.Project.Key, type!.Name, path!, 1, 1, type.InitialStatus, fields!,
             now, SystemUser.Name, now, SystemUser.Name);
         await items.AddAsync(item, ct);
         return item;
@@ -62,19 +62,13 @@ public sealed class ItemService(
         }
 
         var (existing, type) = found.Value;
-        if (request.Version is { } basedOn && basedOn != existing.Version)
+        if (IsStale(request.Revision, existing))
         {
-            return Error.Conflict(
-                "item.staleVersion",
-                $"The update is based on version {basedOn}, but item {id} is at version {existing.Version}. Read it again and retry.");
+            return StaleRevision(request.Revision, existing);
         }
 
         var errors = new List<ValidationError>();
-        if (request.Version is null)
-        {
-            errors.Add(new("version", "Required."));
-        }
-
+        RequireRevision(request.Revision, errors);
         var path = ParsePath(request.Path, existing.Path, errors);
         var fields = ItemFieldValidator.Validate(type, request.Fields, errors);
         if (errors.Count > 0)
@@ -90,6 +84,7 @@ public sealed class ItemService(
 
         var updated = existing with
         {
+            Revision = existing.Revision + 1,
             Path = path!,
             Fields = fields,
             UpdatedAtUtc = clock.UtcNowMilliseconds(),
@@ -106,7 +101,7 @@ public sealed class ItemService(
         return await items.AddVersionAsync(next, ct) ? next : ConcurrentUpdate(id);
     }
 
-    public async Task<Result<StoredItem>> SetStatusAsync(string projectKey, Guid id, string status, CancellationToken ct = default)
+    public async Task<Result<StoredItem>> SetStatusAsync(string projectKey, Guid id, int? revision, string status, CancellationToken ct = default)
     {
         var found = await FindWithTypeAsync(projectKey, id, ct);
         if (!found.IsSuccess)
@@ -115,11 +110,23 @@ public sealed class ItemService(
         }
 
         var (existing, type) = found.Value;
+        if (IsStale(revision, existing))
+        {
+            return StaleRevision(revision, existing);
+        }
+
+        var errors = new List<ValidationError>();
+        RequireRevision(revision, errors);
         if (!type.Statuses.Contains(status))
         {
-            return Invalid([new("status", string.IsNullOrWhiteSpace(status)
+            errors.Add(new("status", string.IsNullOrWhiteSpace(status)
                 ? "Required."
-                : $"Must be one of: {string.Join(", ", type.Statuses)}.")]);
+                : $"Must be one of: {string.Join(", ", type.Statuses)}."));
+        }
+
+        if (errors.Count > 0)
+        {
+            return Invalid(errors);
         }
 
         if (status == existing.Status)
@@ -127,7 +134,13 @@ public sealed class ItemService(
             return existing;
         }
 
-        var updated = existing with { Status = status, UpdatedAtUtc = clock.UtcNowMilliseconds(), UpdatedBy = SystemUser.Name };
+        var updated = existing with
+        {
+            Revision = existing.Revision + 1,
+            Status = status,
+            UpdatedAtUtc = clock.UtcNowMilliseconds(),
+            UpdatedBy = SystemUser.Name,
+        };
         return await items.SetStatusAsync(updated, ct) ? updated : ConcurrentUpdate(id);
     }
 
@@ -288,6 +301,20 @@ public sealed class ItemService(
     }
 
     private static Error Invalid(List<ValidationError> errors) => Error.Validation("item.invalid", "The item is not valid.", errors);
+
+    private static bool IsStale(int? revision, StoredItem item) => revision is not null && revision != item.Revision;
+
+    private static void RequireRevision(int? revision, List<ValidationError> errors)
+    {
+        if (revision is null)
+        {
+            errors.Add(new("revision", "Required."));
+        }
+    }
+
+    private static Error StaleRevision(int? revision, StoredItem item) => Error.Conflict(
+        "item.staleRevision",
+        $"The change is based on revision {revision}, but item {item.Id} is at revision {item.Revision}. Read it again and retry.");
 
     private static Error ConcurrentUpdate(Guid id) =>
         Error.Conflict("item.concurrentUpdate", $"Item {id} was changed by another request. Read it again and retry.");

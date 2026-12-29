@@ -199,7 +199,8 @@ items:
     title: Optimistic concurrency on edits
     kind: functional
     priority: must
-    text: An update must state the version it was based on. If a newer version exists, the update is rejected with 409 Conflict.
+    text: Every item has a revision number that goes up on every change, including edits of a draft and status changes. An update or a status change must state the revision it is based on. If the item has changed since, it is rejected with 409 Conflict.
+    rationale: The version alone is not enough, because a draft is overwritten and a status is changed without a new version.
 
   - id: REQ-34
     type: requirement
@@ -554,9 +555,9 @@ items:
     type: acceptanceCriterion
     path: ~/implemented/items
     title: Stale update rejected
-    given: A requirement at version 3
-    when: An author submits an update based on version 2
-    then: The API responds 409 Conflict and the requirement stays at version 3
+    given: A requirement at revision 3
+    when: An author submits an update based on revision 2
+    then: The API responds 409 Conflict and the requirement stays at revision 3
 
   - id: AC-45
     type: acceptanceCriterion
@@ -589,6 +590,22 @@ items:
     given: A requirement type without a status named done
     when: An author sets the status of a requirement to done
     then: The API responds 400 with an error at the status, and the status is unchanged
+
+  - id: AC-50
+    type: acceptanceCriterion
+    path: ~/implemented/items
+    title: Second edit of the same draft rejected
+    given: Two authors have read the same draft requirement
+    when: Both submit an update, one after the other
+    then: The first update is stored, and the second is rejected with 409 Conflict
+
+  - id: AC-51
+    type: acceptanceCriterion
+    path: ~/implemented/items
+    title: Stale status change rejected
+    given: An author has read a requirement, and it was edited afterwards
+    when: The author sets its status to approved, based on the revision they read
+    then: The API responds 409 Conflict and the status is unchanged
 
   # ---------------------------------------------------------------- Acceptance criteria: links
   - id: AC-32
@@ -772,6 +789,8 @@ links:
   - { type: verifies, from: AC-47, to: REQ-34 }
   - { type: verifies, from: AC-48, to: REQ-34 }
   - { type: verifies, from: AC-49, to: REQ-35 }
+  - { type: verifies, from: AC-50, to: REQ-3 }
+  - { type: verifies, from: AC-51, to: REQ-3 }
   - { type: derivesFrom, from: REQ-2, to: REQ-1 }
   - { type: derivesFrom, from: REQ-3, to: REQ-1 }
   - { type: derivesFrom, from: REQ-7, to: REQ-6 }

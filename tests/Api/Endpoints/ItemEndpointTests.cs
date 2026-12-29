@@ -18,7 +18,7 @@ public sealed class ItemEndpointTests : IDisposable
     public void Dispose() => _api.Dispose();
 
     private static StoredItem Item() => new(
-        Id, "WREQ", "requirement", ItemPath.Parse("~/requirements").Value!, 1, "draft",
+        Id, "WREQ", "requirement", ItemPath.Parse("~/requirements").Value!, 1, 7, "draft",
         new Dictionary<string, FieldValue> { ["title"] = FieldValue.Text("Pin"), ["estimate"] = FieldValue.Integer(3) },
         Now, SystemUser.Name, Now, SystemUser.Name);
 
@@ -53,6 +53,7 @@ public sealed class ItemEndpointTests : IDisposable
         Assert.Equal(Id.ToString(), root.GetProperty("id").GetString());
         Assert.Equal("~/requirements", root.GetProperty("path").GetString());
         Assert.Equal(1, root.GetProperty("version").GetInt32());
+        Assert.Equal(7, root.GetProperty("revision").GetInt32());
         Assert.Equal("Pin", root.GetProperty("fields").GetProperty("title").GetString());
         Assert.Equal(3, root.GetProperty("fields").GetProperty("estimate").GetInt64());
         Assert.Equal(SystemUser.Name, root.GetProperty("createdBy").GetString());
@@ -77,11 +78,11 @@ public sealed class ItemEndpointTests : IDisposable
     {
         _api.Items.UpdateAsync("WREQ", Id, Arg.Any<UpdateItem>(), Arg.Any<CancellationToken>()).Returns(Item());
 
-        var response = await _api.Client.PutAsJsonAsync(Url($"/projects/WREQ/items/{Id}"), new { version = 4, fields = new { title = "New" } });
+        var response = await _api.Client.PutAsJsonAsync(Url($"/projects/WREQ/items/{Id}"), new { revision = 4, fields = new { title = "New" } });
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         await _api.Items.Received(1).UpdateAsync(
-            "WREQ", Id, Arg.Is<UpdateItem>(r => r.Version == 4 && r.Path == null && (string)r.Fields["title"]! == "New"), Arg.Any<CancellationToken>());
+            "WREQ", Id, Arg.Is<UpdateItem>(r => r.Revision == 4 && r.Path == null && (string)r.Fields["title"]! == "New"), Arg.Any<CancellationToken>());
         Assert.Single(_api.Items.ReceivedCalls());
     }
 
@@ -146,7 +147,7 @@ public sealed class ItemEndpointTests : IDisposable
     {
         _api.Items.UpdateAsync("WREQ", Id, Arg.Any<UpdateItem>(), Arg.Any<CancellationToken>()).Returns(Error.Conflict("item.concurrentUpdate", "No."));
 
-        var response = await _api.Client.PutAsJsonAsync(Url($"/projects/WREQ/items/{Id}"), new { version = 4, fields = new { title = "New" } });
+        var response = await _api.Client.PutAsJsonAsync(Url($"/projects/WREQ/items/{Id}"), new { revision = 4, fields = new { title = "New" } });
 
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
     }
@@ -154,21 +155,21 @@ public sealed class ItemEndpointTests : IDisposable
     [Fact]
     public async Task Put_status_calls_the_service_once_and_returns_the_item()
     {
-        _api.Items.SetStatusAsync("WREQ", Id, "approved", Arg.Any<CancellationToken>()).Returns(Item() with { Status = "approved" });
+        _api.Items.SetStatusAsync("WREQ", Id, 4, "approved", Arg.Any<CancellationToken>()).Returns(Item() with { Status = "approved" });
 
-        var response = await _api.Client.PutAsJsonAsync(Url($"/projects/WREQ/items/{Id}/status"), new { status = "approved" });
+        var response = await _api.Client.PutAsJsonAsync(Url($"/projects/WREQ/items/{Id}/status"), new { revision = 4, status = "approved" });
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         Assert.Equal("approved", body.RootElement.GetProperty("status").GetString());
-        await _api.Items.Received(1).SetStatusAsync("WREQ", Id, "approved", Arg.Any<CancellationToken>());
+        await _api.Items.Received(1).SetStatusAsync("WREQ", Id, 4, "approved", Arg.Any<CancellationToken>());
         Assert.Single(_api.Items.ReceivedCalls());
     }
 
     [Fact]
     public async Task Put_without_a_status_is_400_at_status()
     {
-        _api.Items.SetStatusAsync("WREQ", Id, "", Arg.Any<CancellationToken>())
+        _api.Items.SetStatusAsync("WREQ", Id, null, "", Arg.Any<CancellationToken>())
             .Returns(Error.Validation("item.invalid", "Not valid.", [new ValidationError("status", "Required.")]));
 
         var response = await _api.Client.PutAsJsonAsync(Url($"/projects/WREQ/items/{Id}/status"), new { });

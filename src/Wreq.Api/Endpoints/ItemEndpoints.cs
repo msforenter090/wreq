@@ -8,16 +8,17 @@ namespace Wreq.Api.Endpoints;
 /// <param name="Fields">Field values by name: strings, or whole numbers for integer fields.</param>
 public sealed record CreateItemRequest(string? Type, string? Path, Dictionary<string, JsonElement>? Fields);
 
-/// <param name="Version">The version the update is based on, as last read. 409 when it is no longer the current one.</param>
+/// <param name="Revision">The item's revision as last read. 409 when the item has changed since.</param>
 /// <param name="Path">Leave out to keep the current path.</param>
 /// <param name="Fields">All fields of the item; fields left out are cleared.</param>
-public sealed record UpdateItemRequest(int? Version, string? Path, Dictionary<string, JsonElement>? Fields);
+public sealed record UpdateItemRequest(int? Revision, string? Path, Dictionary<string, JsonElement>? Fields);
 
 public sealed record ItemResponse(
     Guid Id,
     string Type,
     string Path,
     int Version,
+    int Revision,
     string Status,
     IReadOnlyDictionary<string, object> Fields,
     DateTime CreatedAtUtc,
@@ -30,6 +31,7 @@ public sealed record ItemResponse(
         i.Type,
         i.Path.ToString(),
         i.Version,
+        i.Revision,
         i.Status,
         ToPlainValues(i.Fields),
         i.CreatedAtUtc,
@@ -41,8 +43,9 @@ public sealed record ItemResponse(
         fields.ToDictionary(f => f.Key, f => f.Value.Value, StringComparer.Ordinal);
 }
 
+/// <param name="Revision">The item's revision as last read. 409 when the item has changed since.</param>
 /// <param name="Status">One of the statuses the workflow declares for the item's type.</param>
-public sealed record SetItemStatusRequest(string? Status);
+public sealed record SetItemStatusRequest(int? Revision, string? Status);
 
 /// <summary>One version of an item with its field values.</summary>
 public sealed record ItemVersionResponse(
@@ -106,11 +109,11 @@ internal static class ItemEndpoints
 
         group.MapPut("/{id:guid}", async (string key, Guid id, UpdateItemRequest request, IItemService service, CancellationToken ct) =>
         {
-            var result = await service.UpdateAsync(key, id, new UpdateItem(request.Version, request.Path, ToValues(request.Fields)), ct);
+            var result = await service.UpdateAsync(key, id, new UpdateItem(request.Revision, request.Path, ToValues(request.Fields)), ct);
             return result.IsSuccess ? TypedResults.Ok(ItemResponse.From(result.Value!)) : result.Error!.ToProblem();
         })
-        .WithDescription("Replaces all fields. version is the version the update is based on; if it is not the current one the answer is 409. In the type's initial status the current version is overwritten; in any other status " +
-                         "changed fields become a new version in the initial status. Changing only the path creates no version.")
+        .WithDescription("Replaces all fields. revision is the item's revision as last read; if the item has changed since, the answer is 409. " +
+                         "In the type's initial status the current version is overwritten; in any other status changed fields become a new version in the initial status. Changing only the path creates no version.")
         .Produces<ItemResponse>()
         .ProducesValidationProblem()
         .ProducesProblem(StatusCodes.Status404NotFound)
@@ -118,10 +121,11 @@ internal static class ItemEndpoints
 
         group.MapPut("/{id:guid}/status", async (string key, Guid id, SetItemStatusRequest request, IItemService service, CancellationToken ct) =>
         {
-            var result = await service.SetStatusAsync(key, id, request.Status ?? "", ct);
+            var result = await service.SetStatusAsync(key, id, request.Revision, request.Status ?? "", ct);
             return result.IsSuccess ? TypedResults.Ok(ItemResponse.From(result.Value!)) : result.Error!.ToProblem();
         })
-        .WithDescription("Changes the status of the current version to any status the workflow declares for the item's type.")
+        .WithDescription("Changes the status of the current version to any status the workflow declares for the item's type. " +
+                         "revision is the item's revision as last read; if the item has changed since, the answer is 409.")
         .Produces<ItemResponse>()
         .ProducesValidationProblem()
         .ProducesProblem(StatusCodes.Status404NotFound)

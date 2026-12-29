@@ -139,7 +139,7 @@ public sealed class EndToEndTests : IDisposable
 
         var update = await _client.PutAsJsonAsync(
             new Uri($"/projects/WREQ/items/{pin}", UriKind.Relative),
-            new { version = 1, path = "~/requirements/core", fields = new { title = "Pin v2", kind = "constraint", text = "Changed." } });
+            new { revision = 1, path = "~/requirements/core", fields = new { title = "Pin v2", kind = "constraint", text = "Changed." } });
         Assert.Equal(HttpStatusCode.OK, update.StatusCode);
 
         using var item = JsonDocument.Parse(await _client.GetStringAsync(new Uri($"/projects/WREQ/items/{pin}", UriKind.Relative)));
@@ -232,7 +232,7 @@ public sealed class EndToEndTests : IDisposable
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
     }
 
-    // AC-1, AC-2, AC-4, AC-45..AC-48
+    // AC-1, AC-2, AC-4, AC-45..AC-48, AC-50, AC-51
     [Fact]
     public async Task Editing_an_approved_item_adds_a_version_and_makes_its_link_suspect()
     {
@@ -242,22 +242,23 @@ public sealed class EndToEndTests : IDisposable
         var criterion = await CreateItemAsync(new { type = "AC", fields = new { title = "Pinned", given = "g", when = "w", then = "t" } });
         await _client.PostAsJsonAsync(new Uri("/projects/WREQ/links", UriKind.Relative), new { type = "verifies", from = criterion, to = requirement });
 
-        Assert.Equal((1, "draft"), await PutAsync("", new { version = 1, fields = new { title = "Draft edit", kind = "functional", text = "t" } }));
+        Assert.Equal((1, "draft"), await PutAsync("", new { revision = 1, fields = new { title = "Draft edit", kind = "functional", text = "t" } }));
         Assert.False(await SuspectAsync());
-        Assert.Equal((1, "approved"), await PutAsync("/status", new { status = "approved" }));
+        await AssertStaleAsync("", new { revision = 1, fields = new { title = "Stale", kind = "functional", text = "t" } });
+        Assert.Equal((1, "approved"), await PutAsync("/status", new { revision = 2, status = "approved" }));
         Assert.False(await SuspectAsync());
-        Assert.Equal((2, "draft"), await PutAsync("", new { version = 1, fields = new { title = "Second", kind = "functional", text = "t" } }));
+        Assert.Equal((2, "draft"), await PutAsync("", new { revision = 3, fields = new { title = "Second", kind = "functional", text = "t" } }));
         Assert.True(await SuspectAsync());
 
-        var stale = await _client.PutAsJsonAsync(ItemUri(""), new { version = 1, fields = new { title = "Stale", kind = "functional", text = "t" } });
-        Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
+        await AssertStaleAsync("", new { revision = 3, fields = new { title = "Stale", kind = "functional", text = "t" } });
+        await AssertStaleAsync("/status", new { revision = 3, status = "approved" });
 
         using var versions = JsonDocument.Parse(await _client.GetStringAsync(ItemUri("/versions")));
         Assert.Equal(["approved", "draft"], versions.RootElement.EnumerateArray().Select(v => v.GetProperty("status").GetString()));
         using var old = JsonDocument.Parse(await _client.GetStringAsync(ItemUri("/versions/1")));
         Assert.Equal("Draft edit", old.RootElement.GetProperty("fields").GetProperty("title").GetString());
 
-        var unknown = await _client.PutAsJsonAsync(ItemUri("/status"), new { status = "done" });
+        var unknown = await _client.PutAsJsonAsync(ItemUri("/status"), new { revision = 4, status = "done" });
         Assert.Equal(HttpStatusCode.BadRequest, unknown.StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await _client.GetAsync(ItemUri("/versions/3"))).StatusCode);
 
@@ -269,6 +270,12 @@ public sealed class EndToEndTests : IDisposable
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
             using var item = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
             return (item.RootElement.GetProperty("version").GetInt32(), item.RootElement.GetProperty("status").GetString());
+        }
+
+        async Task AssertStaleAsync(string rest, object body)
+        {
+            var response = await _client.PutAsJsonAsync(ItemUri(rest), body);
+            Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
         }
 
         async Task<bool> SuspectAsync()

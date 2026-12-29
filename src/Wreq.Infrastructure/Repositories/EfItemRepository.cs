@@ -20,6 +20,7 @@ internal sealed class EfItemRepository(WreqDbContext db) : IItemRepository
             Type = item.Type,
             Path = item.Path.Value,
             CurrentVersion = item.Version,
+            Revision = item.Revision,
             CreatedAtUtc = item.CreatedAtUtc,
             CreatedBy = item.CreatedBy,
             UpdatedAtUtc = item.UpdatedAtUtc,
@@ -46,13 +47,11 @@ internal sealed class EfItemRepository(WreqDbContext db) : IItemRepository
     {
         ArgumentNullException.ThrowIfNull(item);
         await using var transaction = await BeginAsync(ct);
-        var current = await FindCurrentAsync(item, item.Version, ct);
-        if (current is null || current.Value.Version.Status != item.Status)
+        if (await FindCurrentAsync(item, ct) is not var (record, version))
         {
             return false;
         }
 
-        var (record, version) = current.Value;
         await db.Entry(version).Collection(v => v.Fields).LoadAsync(ct);
         db.ItemFieldValues.RemoveRange(version.Fields.ToList());
         AddFields(record.Id, item);
@@ -65,7 +64,7 @@ internal sealed class EfItemRepository(WreqDbContext db) : IItemRepository
     {
         ArgumentNullException.ThrowIfNull(item);
         await using var transaction = await BeginAsync(ct);
-        if (await FindCurrentAsync(item, item.Version - 1, ct) is not var (record, _))
+        if (await FindCurrentAsync(item, ct) is not var (record, _))
         {
             return false;
         }
@@ -89,7 +88,7 @@ internal sealed class EfItemRepository(WreqDbContext db) : IItemRepository
     {
         ArgumentNullException.ThrowIfNull(item);
         await using var transaction = await BeginAsync(ct);
-        if (await FindCurrentAsync(item, item.Version, ct) is not var (record, version))
+        if (await FindCurrentAsync(item, ct) is not var (record, version))
         {
             return false;
         }
@@ -169,14 +168,14 @@ internal sealed class EfItemRepository(WreqDbContext db) : IItemRepository
         }
     }
 
-    // The item and its current version, or null unless that is the expected version.
-    private async Task<(ItemRecord Item, ItemVersionRecord Version)?> FindCurrentAsync(StoredItem item, int expectedVersion, CancellationToken ct)
+    // The item and its current version, or null unless the item is still at the revision before the one to store.
+    private async Task<(ItemRecord Item, ItemVersionRecord Version)?> FindCurrentAsync(StoredItem item, CancellationToken ct)
     {
         var record = await db.Items.SingleOrDefaultAsync(
-            i => i.PublicId == item.Id && i.Project.Key == item.ProjectKey && i.CurrentVersion == expectedVersion, ct);
+            i => i.PublicId == item.Id && i.Project.Key == item.ProjectKey && i.Revision == item.Revision - 1, ct);
         return record is null
             ? null
-            : (record, await db.ItemVersions.SingleAsync(v => v.ItemId == record.Id && v.Version == expectedVersion, ct));
+            : (record, await db.ItemVersions.SingleAsync(v => v.ItemId == record.Id && v.Version == record.CurrentVersion, ct));
     }
 
     private void AddFields(int itemId, StoredItem item)
@@ -191,6 +190,7 @@ internal sealed class EfItemRepository(WreqDbContext db) : IItemRepository
 
     private static void Stamp(ItemRecord record, StoredItem item)
     {
+        record.Revision = item.Revision;
         record.Path = item.Path.Value;
         record.UpdatedAtUtc = item.UpdatedAtUtc;
         record.UpdatedBy = item.UpdatedBy;
@@ -224,6 +224,7 @@ internal sealed class EfItemRepository(WreqDbContext db) : IItemRepository
             r.Item.Type,
             ItemPath.FromStored(r.Item.Path),
             r.Item.CurrentVersion,
+            r.Item.Revision,
             r.Status,
             byItem[r.Item.Id].ToDictionary(f => f.Field, ToValue, StringComparer.Ordinal),
             r.Item.CreatedAtUtc,

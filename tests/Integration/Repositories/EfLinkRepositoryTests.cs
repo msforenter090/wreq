@@ -23,7 +23,7 @@ public sealed class EfLinkRepositoryTests : IDisposable
         foreach (var (id, type) in new[] { (_requirement, "requirement"), (_criterion, "acceptanceCriterion"), (_other, "acceptanceCriterion") })
         {
             items.AddAsync(new StoredItem(
-                id, "WREQ", type, ItemPath.Root, 1, "draft", new Dictionary<string, FieldValue> { ["title"] = FieldValue.Text("t") },
+                id, "WREQ", type, ItemPath.Root, 1, 1, "draft", new Dictionary<string, FieldValue> { ["title"] = FieldValue.Text("t") },
                 Now, SystemUser.Name, Now, SystemUser.Name)).GetAwaiter().GetResult();
         }
     }
