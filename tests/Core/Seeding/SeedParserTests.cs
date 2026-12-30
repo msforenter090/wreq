@@ -148,7 +148,7 @@ public class SeedParserTests
 
         var verified = seed.Links.Where(l => l.Type == "verifies").Select(l => l.To).ToHashSet();
         var missing = seed.Items
-            .Where(i => i.Type == "requirement" && i.Path!.StartsWith("~/implemented/", StringComparison.Ordinal) && !verified.Contains(i.Id))
+            .Where(i => i.Type == "requirement" && !i.Path!.Contains("/planned/", StringComparison.Ordinal) && !verified.Contains(i.Id))
             .Select(i => i.Id);
 
         Assert.Empty(missing);
