@@ -89,7 +89,7 @@ internal static class ItemEndpoints
         .ProducesValidationProblem()
         .ProducesProblem(StatusCodes.Status404NotFound);
 
-        // Query: type, kind, path, and field conditions <prefix>:field.<name>=<value> (prefix * for every type).
+        // Query: q (words), type, kind, path, status, and field conditions <prefix>:field.<name>=<value> (prefix * for every type).
         group.MapGet("/", async (string key, HttpRequest request, IItemService service, CancellationToken ct) =>
         {
             var search = ItemSearchParser.Parse(
@@ -102,7 +102,8 @@ internal static class ItemEndpoints
             var result = await service.ListAsync(key, search.Value!, ct);
             return result.IsSuccess ? TypedResults.Ok(result.Value!.Select(ItemResponse.From)) : result.Error!.ToProblem();
         })
-        .WithDescription("Filters: type (name or prefix), kind (item or document), path (includes sub-paths), " +
+        .WithDescription("Filters: q (words that must all occur in the item's text, in any order and case), type (name or prefix), " +
+                         "kind (item or document), path (includes sub-paths), status, " +
                          "and field conditions <prefix>:field.<name>=<value>, e.g. REQ:field.kind=functional or *:field.kind=functional.")
         .Produces<IEnumerable<ItemResponse>>()
         .ProducesValidationProblem()

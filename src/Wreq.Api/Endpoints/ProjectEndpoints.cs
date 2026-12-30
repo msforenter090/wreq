@@ -50,6 +50,15 @@ internal static class ProjectEndpoints
         .Produces<ProjectResponse>()
         .ProducesProblem(StatusCodes.Status404NotFound);
 
+        // Deletes the project with its items, their versions and links, for good. The workflow stays.
+        group.MapDelete("/{key}", async (string key, IProjectService service, CancellationToken ct) =>
+        {
+            var result = await service.DeleteAsync(key, ct);
+            return result.IsSuccess ? TypedResults.NoContent() : result.Error!.ToProblem();
+        })
+        .Produces(StatusCodes.Status204NoContent)
+        .ProducesProblem(StatusCodes.Status404NotFound);
+
         // The workflow version this project is pinned to.
         group.MapGet("/{key}/workflow", async (string key, IProjectService service, CancellationToken ct) =>
         {

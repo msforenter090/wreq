@@ -159,4 +159,26 @@ public sealed class ProjectEndpointTests : IDisposable
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
+
+    [Fact]
+    public async Task Delete_deletes_once_and_returns_204()
+    {
+        _api.Projects.DeleteAsync("WREQ", Arg.Any<CancellationToken>()).Returns(true);
+
+        var response = await _api.Client.DeleteAsync(Url("/projects/WREQ"));
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        await _api.Projects.Received(1).DeleteAsync("WREQ", Arg.Any<CancellationToken>());
+        Assert.Single(_api.Projects.ReceivedCalls());
+    }
+
+    [Fact]
+    public async Task Delete_of_a_missing_project_is_404()
+    {
+        _api.Projects.DeleteAsync("NOPE", Arg.Any<CancellationToken>()).Returns(Error.NotFound("project.notFound", "No."));
+
+        var response = await _api.Client.DeleteAsync(Url("/projects/NOPE"));
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
 }

@@ -7,7 +7,7 @@ POST /projects/WREQ/items
 
 {
   "type": "REQ",
-  "path": "~/implemented/items",
+  "path": "~/functional/items",
   "fields": {
     "title": "Search items",
     "kind": "functional",

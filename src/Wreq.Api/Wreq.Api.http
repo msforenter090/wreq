@@ -29,6 +29,9 @@ Content-Type: application/json
 ### List projects
 GET {{host}}/projects
 
+### Delete a project with everything in it, for good (its workflow stays)
+DELETE {{host}}/projects/OLD
+
 ### The workflow the project is pinned to
 GET {{host}}/projects/WREQ/workflow
 
@@ -76,6 +79,9 @@ GET {{host}}/projects/WREQ/items?path=~/requirements
 
 ###
 GET {{host}}/projects/WREQ/items?kind=document
+
+###
+GET {{host}}/projects/WREQ/items?q=delete project&status=draft
 
 ### Link the criterion to another requirement (fill in the ids)
 POST {{host}}/projects/WREQ/links

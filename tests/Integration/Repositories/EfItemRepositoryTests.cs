@@ -210,6 +210,59 @@ public sealed class EfItemRepositoryTests : IDisposable
     }
 
     // AC-67
+    // AC-89
+    [Fact]
+    public async Task Words_are_found_in_any_text_field_in_any_order_and_case()
+    {
+        var item = Item(fields: new()
+        {
+            ["title"] = FieldValue.Text("Delete a project (100%)"),
+            ["text"] = FieldValue.Markdown("Eine Übersicht of all items"),
+            ["estimate"] = FieldValue.Integer(42),
+        });
+        await Repository().AddAsync(item, []);
+        await Repository().AddAsync(Item(), []);
+
+        async Task<bool> FindsOnlyTheItem(params string[] words) =>
+            (await Repository().ListAsync(Query() with { Words = words })).Select(i => i.Id).SequenceEqual([item.Id]);
+
+        Assert.True(await FindsOnlyTheItem("PROJECT", "delete"));
+        Assert.True(await FindsOnlyTheItem("übersicht", "delete"));
+        Assert.True(await FindsOnlyTheItem("(100%)"));
+        Assert.Empty(await Repository().ListAsync(Query() with { Words = ["delete", "missing"] }));
+        Assert.Empty(await Repository().ListAsync(Query() with { Words = ["d.lete"] }));
+        Assert.Empty(await Repository().ListAsync(Query() with { Words = ["del%e"] }));
+        Assert.Empty(await Repository().ListAsync(Query() with { Words = ["42"] }));
+    }
+
+    // AC-90
+    [Fact]
+    public async Task Words_and_status_are_those_of_the_current_version()
+    {
+        var item = Item() with { Status = "approved", LeftInitialStatus = true };
+        await Repository().AddAsync(item, []);
+        await Repository().AddVersionAsync(Next(item));
+
+        Assert.Empty(await Repository().ListAsync(Query() with { Words = ["Pin"] }));
+        Assert.Single(await Repository().ListAsync(Query() with { Words = ["Changed"] }));
+        Assert.Empty(await Repository().ListAsync(Query() with { Status = "approved" }));
+        Assert.Single(await Repository().ListAsync(Query() with { Status = "draft" }));
+    }
+
+    [Fact]
+    public async Task Only_the_items_with_the_given_ids_are_listed()
+    {
+        var (first, second, other) = (Item(), Item(minute: 1), Item(project: "OTHER"));
+        foreach (var item in new[] { first, second, Item(minute: 2), other })
+        {
+            await Repository().AddAsync(item, []);
+        }
+
+        var found = await Repository().ListAsync(Query() with { Ids = [second.Id, first.Id, other.Id, Guid.NewGuid()] });
+
+        Assert.Equal([first.Id, second.Id], found.Select(i => i.Id));
+    }
+
     [Fact]
     public async Task Search_sees_only_the_current_version()
     {

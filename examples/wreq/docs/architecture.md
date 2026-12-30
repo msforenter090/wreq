@@ -1,7 +1,9 @@
-wreq is one program with a database file. The web UI is a second program that only talks to the API of the first one.
+wreq is one program with a database file. The web UI is a second program that only talks to the API of the first one. AI agents read through an MCP server, which is a part of the API.
 
 ```
-wreq-ui ──HTTP──> Wreq.Api ──> Wreq.Core <── Wreq.Infrastructure ──> SQLite
+wreq-ui ───HTTP──┐
+                 ├──> Wreq.Api ──> Wreq.Core <── Wreq.Infrastructure ──> SQLite
+AI agent ──MCP───┘
 ```
 
 ## Projects
@@ -10,7 +12,7 @@ wreq-ui ──HTTP──> Wreq.Api ──> Wreq.Core <── Wreq.Infrastructure
 |---|---|---|
 | `Wreq.Core` | The rules: services, workflow parser, seeding | Nothing else |
 | `Wreq.Infrastructure` | EF Core, creating the tables, the repositories | Core |
-| `Wreq.Api` | The endpoints, the seed commands | Core, and Infrastructure only to start it |
+| `Wreq.Api` | The endpoints, the MCP server, the seed commands | Core, and Infrastructure only to start it |
 
 Dependencies point inwards. A service in Core asks for a repository through an interface, and Infrastructure implements it.
 
@@ -28,6 +30,8 @@ Expected failures are values, not exceptions:
 var result = await service.UpdateAsync(key, id, change, ct);
 return result.IsSuccess ? TypedResults.Ok(ItemResponse.From(result.Value!)) : result.Error!.ToProblem();
 ```
+
+The tools of the MCP server take the same way: they call the same services, but answer with a short text instead of JSON, and an expected failure says what the agent can do about it.
 
 ## Tables
 
@@ -49,3 +53,5 @@ Every item has a revision that goes up with each change. A change says which rev
 - Workflow versions
 - Versions of an item, once it has left its initial status
 - Links: a removed one is only marked
+
+The one exception is deleting a whole project: that removes its items with all versions, and its links, but no workflow version.

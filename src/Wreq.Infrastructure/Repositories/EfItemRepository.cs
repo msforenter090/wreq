@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using Wreq.Core.Items;
@@ -159,6 +160,25 @@ internal sealed class EfItemRepository(WreqDbContext db) : IItemRepository
             var path = under.Value;
             var below = path + "/";
             items = items.Where(i => i.Path == path || i.Path.StartsWith(below));
+        }
+
+        if (query.Status is { } status)
+        {
+            items = items.Where(i => i.Versions.Any(v => v.Version == i.CurrentVersion && v.Status == status));
+        }
+
+        if (query.Ids is { } ids)
+        {
+            items = items.Where(i => ids.Contains(i.PublicId));
+        }
+
+        foreach (var word in query.Words ?? [])
+        {
+            // A regular expression, because LIKE and lower() in SQLite only know the letters A-Z: they would not find Übersicht for übersicht.
+            var pattern = "(?i)" + Regex.Escape(word);
+            items = items.Where(i => db.ItemFieldValues.Any(f =>
+                f.ItemId == i.Id && f.Version == i.CurrentVersion &&
+                (Regex.IsMatch(f.TextValue!, pattern) || Regex.IsMatch(f.MarkdownValue!, pattern))));
         }
 
         foreach (var condition in query.Conditions)

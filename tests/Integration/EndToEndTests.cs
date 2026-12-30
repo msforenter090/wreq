@@ -3,6 +3,8 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
+using ModelContextProtocol.Client;
+using ModelContextProtocol.Protocol;
 
 namespace Wreq.IntegrationTests;
 
@@ -98,6 +100,61 @@ public sealed class EndToEndTests : IDisposable
         Assert.Equal("item", requirement.GetProperty("kind").GetString());
         Assert.Equal(["draft", "approved"], requirement.GetProperty("statuses").EnumerateArray().Select(x => x.GetString()));
         Assert.Equal("draft", requirement.GetProperty("initialStatus").GetString());
+    }
+
+    /// <summary>The text an MCP tool answers with.</summary>
+    private static async Task<string> CallAsync(McpClient mcp, string tool, params (string Name, object? Value)[] arguments)
+    {
+        var result = await mcp.CallToolAsync(tool, arguments.ToDictionary(a => a.Name, a => a.Value));
+        Assert.NotEqual(true, result.IsError);
+        return Assert.IsType<TextContentBlock>(Assert.Single(result.Content)).Text;
+    }
+
+    // AC-81, AC-82, AC-84, AC-85
+    [Fact]
+    public async Task An_agent_finds_a_requirement_reads_its_criteria_and_sees_what_a_change_put_in_doubt()
+    {
+        await UploadAsync(ExampleWorkflow());
+        await _client.PostAsJsonAsync(new Uri("/projects", UriKind.Relative), new { key = "WREQ", name = "wreq", workflow = new { name = "wreq" } });
+        var requirement = await CreateItemAsync(new
+        {
+            type = "REQ",
+            path = "~/functional/projects",
+            fields = new { title = "Delete a project", kind = "functional", text = "Everything in it goes." },
+        });
+        await CreateItemAsync(new { type = "REQ", fields = new { title = "Create a project", kind = "functional", text = "With a key." } });
+        await CreateItemAsync(new
+        {
+            type = "AC",
+            fields = new { title = "Its items are gone", given = "A project", when = "It is deleted", then = "Its items are gone too" },
+            links = new { verifies = new[] { requirement } },
+        });
+        await using var mcp = await McpClient.CreateAsync(new HttpClientTransport(
+            new HttpClientTransportOptions { Endpoint = new Uri(_client.BaseAddress!, "/mcp") }, _client));
+
+        Assert.Contains("- WREQ: wreq", await CallAsync(mcp, "list_projects"), StringComparison.Ordinal);
+        Assert.Contains("- ~/functional/projects: 1", await CallAsync(mcp, "describe_project", ("project", "WREQ")), StringComparison.Ordinal);
+
+        var found = await CallAsync(mcp, "search_items", ("project", "WREQ"), ("text", "PROJECT delete"), ("type", "requirement"));
+        Assert.StartsWith("1 item found.", found, StringComparison.Ordinal);
+        Assert.Contains($"- Delete a project (requirement, draft, ~/functional/projects) id: {requirement}", found, StringComparison.Ordinal);
+
+        var item = await CallAsync(mcp, "get_item", ("project", "WREQ"), ("id", requirement));
+        Assert.Contains("<text>\nEverything in it goes.\n</text>", item, StringComparison.Ordinal);
+        Assert.Contains("<then>\nIts items are gone too\n</then>", item, StringComparison.Ordinal);
+        Assert.StartsWith("No link is suspect", await CallAsync(mcp, "list_suspect_links", ("project", "WREQ")), StringComparison.Ordinal);
+
+        await _client.PutAsJsonAsync(new Uri($"/projects/WREQ/items/{requirement}/status", UriKind.Relative), new { revision = 1, status = "approved" });
+        var change = await _client.PutAsJsonAsync(
+            new Uri($"/projects/WREQ/items/{requirement}", UriKind.Relative),
+            new { revision = 2, fields = new { title = "Delete a project", kind = "functional", text = "Only an empty one." } });
+        Assert.Equal(HttpStatusCode.OK, change.StatusCode);
+
+        Assert.Contains("last reviewed against version 1, now version 2", await CallAsync(mcp, "list_suspect_links", ("project", "WREQ")), StringComparison.Ordinal);
+        Assert.Contains("Only an empty one.", await CallAsync(mcp, "get_item", ("project", "WREQ"), ("id", requirement)), StringComparison.Ordinal);
+        var old = await CallAsync(mcp, "get_item", ("project", "WREQ"), ("id", requirement), ("version", 1));
+        Assert.Contains("Everything in it goes.", old, StringComparison.Ordinal);
+        Assert.Contains("- status: approved", old, StringComparison.Ordinal);
     }
 
     private async Task<string> CreateItemAsync(object body)
@@ -240,6 +297,27 @@ public sealed class EndToEndTests : IDisposable
         var response = await _client.PostAsJsonAsync(new Uri("/projects", UriKind.Relative), body);
 
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+    }
+
+    // AC-78, AC-80
+    [Fact]
+    public async Task Deleted_project_is_gone_and_its_key_can_be_used_again()
+    {
+        await UploadAsync(ExampleWorkflow());
+        var body = new { key = "WREQ", name = "wreq", workflow = new { name = "wreq" } };
+        await _client.PostAsJsonAsync(new Uri("/projects", UriKind.Relative), body);
+        var requirement = await CreateItemAsync(new { type = "REQ", fields = new { title = "First", kind = "functional", text = "t" } });
+        await CreateItemAsync(new
+        {
+            type = "AC", fields = new { title = "Pinned", given = "g", when = "w", then = "t" }, links = new { verifies = new[] { requirement } },
+        });
+
+        Assert.Equal(HttpStatusCode.NoContent, (await _client.DeleteAsync(new Uri("/projects/WREQ", UriKind.Relative))).StatusCode);
+
+        Assert.Equal(HttpStatusCode.NotFound, (await _client.GetAsync(new Uri("/projects/WREQ/items", UriKind.Relative))).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await _client.DeleteAsync(new Uri("/projects/WREQ", UriKind.Relative))).StatusCode);
+        Assert.Equal(HttpStatusCode.Created, (await _client.PostAsJsonAsync(new Uri("/projects", UriKind.Relative), body)).StatusCode);
+        Assert.Equal("[]", await _client.GetStringAsync(new Uri("/projects/WREQ/items", UriKind.Relative)));
     }
 
     // AC-1..AC-4, AC-45..AC-48, AC-50, AC-51, AC-56..AC-58, AC-71, AC-77

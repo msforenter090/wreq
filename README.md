@@ -21,10 +21,11 @@ Working now:
   acceptance criterion, behavioural test, decision) or Markdown documents (test plan, design document, environments).
   Files are validated with errors that point at the problem, and are versioned: a changed file becomes a new version,
   and existing versions never change. See `examples/wreq/workflow.yaml`
-- **Projects:** each project is pinned to one workflow version when it is created and keeps it
+- **Projects:** each project is pinned to one workflow version when it is created and keeps it. A project can be deleted
+  with everything in it, for good (`DELETE /projects/{key}`); its workflow stays
 - **Discovery:** list the item types of a project, or only its document types (`GET /projects/{key}/item-types?kind=document`)
 - **Items:** create, read and update items; fields are checked against the project's workflow. Each item has a virtual
-  path for organising (`~/requirements/functional`). Search by type, kind, path and field values:
+  path for organising (`~/requirements/functional`). Search by words, type, kind, path, status and field values:
   `GET /projects/{key}/items?REQ:field.kind=functional` (or `*:field.kind=...` across all types)
 - **Item versions:** changing an item that has left its initial status creates a new version, which starts in the
   initial status again; a draft that was never anything else is simply overwritten. Old versions stay readable
@@ -36,6 +37,8 @@ Working now:
   checked, duplicates are refused, and removed links are kept for history
 - **Suspect links:** when an item gets a new version, the links pointing to it are flagged until someone marks them
   reviewed (`GET .../links?suspect=true`, `PUT .../links/{id}/review`)
+- **Access for AI agents:** an MCP server at `/mcp` through which an agent such as Claude Code finds and reads the requirements
+  while it writes code. It only reads; see [below](#use-it-from-an-ai-agent)
 - **Validation:** check a workflow file without storing it (`POST /workflows/validate`)
 - **Seeding:** upload a workflow file and fill a database from a seed file (a project, its items and the links between
   them), with the `seed-workflow` and `seed-data` commands below; a failing seed stores nothing
@@ -43,7 +46,7 @@ Working now:
 Planned:
 - Baselines: a snapshot of all items at a point in time, with a change report between two baselines
 - Review and approval of a baseline by clients
-- Agent access through an MCP server
+- AI agents that also create and change items
 - Later: attachments on items (docx, PDF and other files), ReqIF import and export, Jira sync
 
 ## Getting started
@@ -88,11 +91,44 @@ format is described at the top of `examples/wreq/seed.yaml`. A longer text can b
 
 The same can be done over HTTP; sample requests are in `src/Wreq.Api/Wreq.Api.http`.
 
+## Use it from an AI agent
+
+The API is also an MCP server, at http://localhost:5080/mcp. Through it an agent such as Claude Code finds and reads the
+requirements while it writes code. It cannot change anything.
+
+| Tool | Gives |
+|---|---|
+| `list_projects` | All projects with their key |
+| `describe_project` | The item types with their fields and statuses, the link types, and the paths |
+| `search_items` | Items by words, type, path or status, at most 50 |
+| `get_item` | One item in full, or an older version of it; a requirement comes with its acceptance criteria |
+| `list_suspect_links` | The links a change has put in doubt |
+
+### Connect Claude Code
+
+1. Start the API, and leave it running while the agent works: `dotnet run --project src/Wreq.Api`
+2. Start `claude` in this repository, in a second terminal. It finds the server in `.mcp.json` and asks whether to use it: allow it
+3. Type `/mcp` to check: `wreq` is listed as connected, with 5 tools
+4. Ask, for example, "What does wreq require for deleting a project?"
+
+To have it in every other folder too, run this once:
+
+```sh
+claude mcp add --scope user --transport http wreq http://localhost:5080/mcp
+```
+
+If it does not connect, check that the API is running, then choose `wreq` in `/mcp` and reconnect.
+
+### Connect another program
+
+Any program that supports MCP over HTTP ("Streamable HTTP") needs only the address, http://localhost:5080/mcp. There is no login,
+and it has to run on the same computer.
+
 ## Project layout
 
 - `src/Wreq.Core`: domain logic and services, with no database or HTTP code
 - `src/Wreq.Infrastructure`: EF Core and SQLite data access
-- `src/Wreq.Api`: ASP.NET Core Minimal API endpoints and the seed commands
+- `src/Wreq.Api`: ASP.NET Core Minimal API endpoints, the MCP server and the seed commands
 - `tests/Core`, `tests/Api`, `tests/Integration`: unit, endpoint and integration tests
 - `scripts/reseed.sh`: makes the local database again from the examples
 - `examples/`: a workflow and a seed file each for wreq itself (`wreq/`) and for its web UI (`wreq-ui/`), with a Markdown file
@@ -103,7 +139,8 @@ The same can be done over HTTP; sample requests are in `src/Wreq.Api/Wreq.Api.ht
 This is the backend. Its web UI is a separate project that uses this API: [wreq-ui](https://github.com/msforenter090/wreq-ui),
 with a map, a 3D view and a list of a project's items, and forms to create, edit and link them.
 
-Early development, for local use: there is no authentication yet, so do not expose it to a network.
+Early development, for local use: there is no authentication yet, so do not expose it to a network. The API accepts only requests
+to `localhost` (setting `AllowedHosts`).
 
 ## License
 

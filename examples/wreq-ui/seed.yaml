@@ -4,8 +4,9 @@
 #   dotnet run --project src/Wreq.Api -- seed-data ../../examples/wreq-ui/seed.yaml
 # It can be in the same database as the project from ../wreq/seed.yaml, where the format of this file is described.
 #
-# Paths in this file: ~/implemented/<area> works today, ~/planned/<area> is not built yet. An acceptance criterion has the
-# path of the requirement it verifies. Move an item from planned to implemented when it is built.
+# Paths of requirements in this file: ~/functional/<area> for kind functional, ~/non-functional/<area> for every other kind.
+# What is not built yet is in ~/functional/planned/<area> or ~/non-functional/planned/<area>; take "planned" out of the path
+# when it is built. An acceptance criterion has the path of the requirement it verifies.
 # Keep existing ids and add new ones at the end of the numbering, so that tests can cite them (e.g. // AC-5).
 project:
   key: WREQUI
@@ -16,16 +17,34 @@ items:
   # ---------------------------------------------------------------- Requirements: projects
   - id: REQ-1
     type: requirement
-    path: ~/implemented/projects
+    path: ~/functional/projects
     title: List of projects
     kind: functional
     priority: must
     text: { file: requirements/REQ-1.md }
 
+  - id: REQ-42
+    type: requirement
+    path: ~/functional/projects
+    title: Create a project
+    kind: functional
+    priority: must
+    text: { file: requirements/REQ-42.md }
+    rationale: A new project should not need a command line or a tool for the API.
+
+  - id: REQ-43
+    type: requirement
+    path: ~/functional/projects
+    title: Delete a project
+    kind: functional
+    priority: should
+    text: { file: requirements/REQ-43.md }
+    rationale: Nothing can bring a deleted project back, so one wrong click must not be enough.
+
   # ---------------------------------------------------------------- Requirements: map
   - id: REQ-2
     type: requirement
-    path: ~/implemented/map
+    path: ~/functional/map
     title: Map of a project
     kind: functional
     priority: must
@@ -34,7 +53,7 @@ items:
 
   - id: REQ-3
     type: requirement
-    path: ~/implemented/map
+    path: ~/non-functional/map
     title: Map opened step by step
     kind: usability
     priority: must
@@ -43,7 +62,7 @@ items:
 
   - id: REQ-4
     type: requirement
-    path: ~/implemented/map
+    path: ~/non-functional/map
     title: Derived requirements as a tree
     kind: usability
     priority: must
@@ -52,7 +71,7 @@ items:
 
   - id: REQ-5
     type: requirement
-    path: ~/implemented/map
+    path: ~/non-functional/map
     title: Source in another path is named
     kind: usability
     priority: must
@@ -60,7 +79,7 @@ items:
 
   - id: REQ-6
     type: requirement
-    path: ~/implemented/map
+    path: ~/non-functional/map
     title: Closed parts say what they hide
     kind: usability
     priority: must
@@ -69,7 +88,7 @@ items:
 
   - id: REQ-7
     type: requirement
-    path: ~/implemented/map
+    path: ~/non-functional/map
     title: Zoom on the map
     kind: usability
     priority: should
@@ -78,7 +97,7 @@ items:
   # ---------------------------------------------------------------- Requirements: items
   - id: REQ-8
     type: requirement
-    path: ~/implemented/items
+    path: ~/functional/items
     title: Item list with a path tree
     kind: functional
     priority: must
@@ -86,7 +105,7 @@ items:
 
   - id: REQ-9
     type: requirement
-    path: ~/implemented/items
+    path: ~/functional/items
     title: Search while typing
     kind: functional
     priority: must
@@ -94,7 +113,7 @@ items:
 
   - id: REQ-10
     type: requirement
-    path: ~/implemented/items
+    path: ~/functional/items
     title: Find items nothing links to
     kind: functional
     priority: should
@@ -103,7 +122,7 @@ items:
 
   - id: REQ-11
     type: requirement
-    path: ~/implemented/items
+    path: ~/functional/items
     title: Suspect links stand out
     kind: functional
     priority: must
@@ -112,7 +131,7 @@ items:
   # ---------------------------------------------------------------- Requirements: 3D view
   - id: REQ-12
     type: requirement
-    path: ~/implemented/3d
+    path: ~/functional/3d
     title: Project as a tree in 3D
     kind: functional
     priority: could
@@ -121,7 +140,7 @@ items:
 
   - id: REQ-13
     type: requirement
-    path: ~/implemented/3d
+    path: ~/non-functional/3d
     title: 3D view respects the wish for less motion
     kind: accessibility
     priority: must
@@ -129,7 +148,7 @@ items:
 
   - id: REQ-14
     type: requirement
-    path: ~/implemented/3d
+    path: ~/non-functional/3d
     title: 3D view explains why it cannot start
     kind: usability
     priority: should
@@ -138,7 +157,7 @@ items:
   # ---------------------------------------------------------------- Requirements: details
   - id: REQ-15
     type: requirement
-    path: ~/implemented/details
+    path: ~/functional/details
     title: Details beside every view
     kind: functional
     priority: must
@@ -146,7 +165,7 @@ items:
 
   - id: REQ-16
     type: requirement
-    path: ~/implemented/details
+    path: ~/non-functional/details
     title: Markdown shown safely
     kind: constraint
     priority: must
@@ -155,7 +174,7 @@ items:
 
   - id: REQ-17
     type: requirement
-    path: ~/implemented/details
+    path: ~/functional/details
     title: Status changed in the details
     kind: functional
     priority: must
@@ -163,7 +182,7 @@ items:
 
   - id: REQ-40
     type: requirement
-    path: ~/implemented/details
+    path: ~/functional/details
     title: Read an item in full width
     kind: functional
     priority: must
@@ -173,7 +192,7 @@ items:
   # ---------------------------------------------------------------- Requirements: editing
   - id: REQ-18
     type: requirement
-    path: ~/implemented/editing
+    path: ~/functional/editing
     title: Form made from the workflow
     kind: functional
     priority: must
@@ -182,7 +201,7 @@ items:
 
   - id: REQ-19
     type: requirement
-    path: ~/implemented/editing
+    path: ~/non-functional/editing
     title: Markdown preview
     kind: usability
     priority: should
@@ -190,7 +209,7 @@ items:
 
   - id: REQ-20
     type: requirement
-    path: ~/implemented/editing
+    path: ~/non-functional/editing
     title: Refused values explained at the field
     kind: usability
     priority: must
@@ -199,7 +218,7 @@ items:
 
   - id: REQ-21
     type: requirement
-    path: ~/implemented/editing
+    path: ~/non-functional/editing
     title: Form says what saving causes
     kind: usability
     priority: must
@@ -207,7 +226,7 @@ items:
 
   - id: REQ-22
     type: requirement
-    path: ~/implemented/editing
+    path: ~/functional/editing
     title: Changes made elsewhere are not overwritten silently
     kind: functional
     priority: must
@@ -216,7 +235,7 @@ items:
 
   - id: REQ-23
     type: requirement
-    path: ~/implemented/editing
+    path: ~/non-functional/editing
     title: Typed text is not lost by accident
     kind: usability
     priority: must
@@ -224,7 +243,7 @@ items:
 
   - id: REQ-24
     type: requirement
-    path: ~/implemented/editing
+    path: ~/functional/editing
     title: Create an item from the one it belongs to
     kind: functional
     priority: must
@@ -233,7 +252,7 @@ items:
 
   - id: REQ-25
     type: requirement
-    path: ~/implemented/editing
+    path: ~/functional/editing
     title: Add and remove links
     kind: functional
     priority: must
@@ -241,7 +260,7 @@ items:
 
   - id: REQ-26
     type: requirement
-    path: ~/implemented/editing
+    path: ~/non-functional/editing
     title: Long texts
     kind: constraint
     priority: should
@@ -250,7 +269,7 @@ items:
 
   - id: REQ-41
     type: requirement
-    path: ~/implemented/editing
+    path: ~/non-functional/editing
     title: Write beside a live preview
     kind: usability
     priority: should
@@ -260,7 +279,7 @@ items:
   # ---------------------------------------------------------------- Requirements: platform
   - id: REQ-27
     type: requirement
-    path: ~/implemented/platform
+    path: ~/non-functional/platform
     title: Only the API is used
     kind: constraint
     priority: must
@@ -269,7 +288,7 @@ items:
 
   - id: REQ-28
     type: requirement
-    path: ~/implemented/platform
+    path: ~/non-functional/platform
     title: Any workflow can be shown
     kind: constraint
     priority: must
@@ -277,7 +296,7 @@ items:
 
   - id: REQ-29
     type: requirement
-    path: ~/implemented/platform
+    path: ~/non-functional/platform
     title: Address holds what is shown
     kind: usability
     priority: must
@@ -285,7 +304,7 @@ items:
 
   - id: REQ-30
     type: requirement
-    path: ~/implemented/platform
+    path: ~/non-functional/platform
     title: Light and dark
     kind: usability
     priority: should
@@ -293,7 +312,7 @@ items:
 
   - id: REQ-31
     type: requirement
-    path: ~/implemented/platform
+    path: ~/non-functional/platform
     title: Failures explained, with a way on
     kind: usability
     priority: must
@@ -301,7 +320,7 @@ items:
 
   - id: REQ-32
     type: requirement
-    path: ~/implemented/platform
+    path: ~/non-functional/platform
     title: Works without internet access
     kind: constraint
     priority: should
@@ -309,7 +328,7 @@ items:
 
   - id: REQ-33
     type: requirement
-    path: ~/implemented/platform
+    path: ~/non-functional/platform
     title: Only for this computer
     kind: constraint
     priority: must
@@ -318,7 +337,7 @@ items:
 
   - id: REQ-34
     type: requirement
-    path: ~/implemented/platform
+    path: ~/non-functional/platform
     title: Usable in a narrow window
     kind: usability
     priority: could
@@ -327,7 +346,7 @@ items:
   # ---------------------------------------------------------------- Requirements: review and history
   - id: REQ-35
     type: requirement
-    path: ~/implemented/review
+    path: ~/functional/review
     title: Review suspect links
     kind: functional
     priority: must
@@ -336,7 +355,7 @@ items:
 
   - id: REQ-36
     type: requirement
-    path: ~/implemented/history
+    path: ~/functional/history
     title: Version history
     kind: functional
     priority: must
@@ -346,16 +365,34 @@ items:
   # The later ones have no acceptance criterion yet: those are written when the details are decided.
   - id: REQ-37
     type: requirement
-    path: ~/planned/users
+    path: ~/functional/planned/users
     title: Sign in
     kind: functional
     priority: must
     text: { file: requirements/REQ-37.md }
     rationale: Needs users in the API first. After that the UI can be used from other computers.
 
+  - id: REQ-44
+    type: requirement
+    path: ~/functional/planned/users
+    title: Manage users and their roles
+    kind: functional
+    priority: should
+    text: { file: requirements/REQ-44.md }
+    rationale: Giving a client access should not need a command line.
+
+  - id: REQ-45
+    type: requirement
+    path: ~/functional/planned/users
+    title: Only allowed actions are offered
+    kind: functional
+    priority: should
+    text: { file: requirements/REQ-45.md }
+    rationale: A button that always ends in an error is worse than no button. The API still checks every action.
+
   - id: REQ-38
     type: requirement
-    path: ~/planned/baselines
+    path: ~/functional/planned/baselines
     title: Baselines
     kind: functional
     priority: should
@@ -364,7 +401,7 @@ items:
 
   - id: REQ-39
     type: requirement
-    path: ~/planned/baselines
+    path: ~/functional/planned/baselines
     title: Clients approve a baseline
     kind: functional
     priority: should
@@ -376,7 +413,7 @@ items:
     type: screen
     path: ~/screens
     title: Project list
-    purpose: Choose the project to work on.
+    purpose: Choose the project to work on, create one, or delete one.
     address: /
     implementation: src/Wreq.Web/Components/Pages/Projects.razor
 
@@ -453,7 +490,7 @@ items:
   # ---------------------------------------------------------------- Acceptance criteria: projects
   - id: AC-1
     type: acceptanceCriterion
-    path: ~/implemented/projects
+    path: ~/functional/projects
     title: Project opens on its map
     given: A project WREQ that is pinned to version 1 of the workflow wreq
     when: The user opens the start page and clicks the project
@@ -461,16 +498,56 @@ items:
 
   - id: AC-2
     type: acceptanceCriterion
-    path: ~/implemented/projects
+    path: ~/functional/projects
     title: No projects yet
     given: An API without any project
     when: The user opens the start page
-    then: The page says that there are no projects, and how to create one
+    then: The page says that there are no projects, and offers to create one
+
+  - id: AC-58
+    type: acceptanceCriterion
+    path: ~/functional/projects
+    title: New project opens
+    given: An API with version 1 and 2 of the workflow wreq
+    when: The user creates a project with the name Shop and the key SHOP
+    then: The project is pinned to version 2, and its empty map is shown
+
+  - id: AC-59
+    type: acceptanceCriterion
+    path: ~/functional/projects
+    title: Refused key explained
+    given: The form for a new project, with a name typed
+    when: The user enters a key that is taken, or one in lowercase letters, and creates the project
+    then: The message of the API is shown at the key, and the typed name and key are still there
+
+  - id: AC-60
+    type: acceptanceCriterion
+    path: ~/functional/projects
+    title: No workflow to choose
+    given: An API without any workflow
+    when: The user opens the form for a new project
+    then: The page says how to load a workflow, and no project can be created
+
+  - id: AC-61
+    type: acceptanceCriterion
+    path: ~/functional/projects
+    title: Project deleted after typing its key
+    given: The projects WREQ and SHOP
+    when: The user chooses to delete SHOP, types SHOP and confirms
+    then: Only WREQ is in the list
+
+  - id: AC-62
+    type: acceptanceCriterion
+    path: ~/functional/projects
+    title: Project not deleted without its key
+    given: The projects WREQ and SHOP
+    when: The user chooses to delete SHOP and types WREQ
+    then: The button to delete cannot be used
 
   # ---------------------------------------------------------------- Acceptance criteria: map
   - id: AC-3
     type: acceptanceCriterion
-    path: ~/implemented/map
+    path: ~/functional/map
     title: Item types on top of the map
     given: A workflow in which acceptance criteria link to requirements, and documents link to nothing
     when: The user opens the map
@@ -478,7 +555,7 @@ items:
 
   - id: AC-4
     type: acceptanceCriterion
-    path: ~/implemented/map
+    path: ~/non-functional/map
     title: Item opened on the map
     given: A closed path that has a requirement with two acceptance criteria
     when: The user opens the path and then the requirement
@@ -486,7 +563,7 @@ items:
 
   - id: AC-5
     type: acceptanceCriterion
-    path: ~/implemented/map
+    path: ~/non-functional/map
     title: Selected item is visible on the map
     given: The address of an acceptance criterion
     when: The user opens it on the map
@@ -494,7 +571,7 @@ items:
 
   - id: AC-6
     type: acceptanceCriterion
-    path: ~/implemented/map
+    path: ~/non-functional/map
     title: Derived requirement indented
     given: A requirement that derives from another one in the same path
     when: The user opens the path
@@ -502,7 +579,7 @@ items:
 
   - id: AC-7
     type: acceptanceCriterion
-    path: ~/implemented/map
+    path: ~/non-functional/map
     title: Branch closed
     given: A requirement with two requirements indented under it
     when: The user closes its branch
@@ -510,7 +587,7 @@ items:
 
   - id: AC-8
     type: acceptanceCriterion
-    path: ~/implemented/map
+    path: ~/non-functional/map
     title: Label leads to the source
     given: A requirement that derives from one in another path that is closed
     when: The user clicks the label above it
@@ -518,7 +595,7 @@ items:
 
   - id: AC-9
     type: acceptanceCriterion
-    path: ~/implemented/map
+    path: ~/non-functional/map
     title: Suspect link in a closed path
     given: A closed path with a requirement whose acceptance criterion has a suspect link
     when: The user looks at the path
@@ -526,7 +603,7 @@ items:
 
   - id: AC-10
     type: acceptanceCriterion
-    path: ~/implemented/map
+    path: ~/non-functional/map
     title: Limits of the zoom
     given: The map at 100 percent
     when: The user zooms out three times
@@ -535,15 +612,15 @@ items:
   # ---------------------------------------------------------------- Acceptance criteria: items
   - id: AC-11
     type: acceptanceCriterion
-    path: ~/implemented/items
+    path: ~/functional/items
     title: List limited to a path
-    given: Items in `~/implemented/map`, `~/implemented/items` and `~/planned/links`
-    when: The user selects `~/implemented` in the path tree
+    given: Items in `~/functional/map`, `~/functional/items` and `~/non-functional/map`
+    when: The user selects `~/functional` in the path tree
     then: The items of the first two paths are listed
 
   - id: AC-12
     type: acceptanceCriterion
-    path: ~/implemented/items
+    path: ~/functional/items
     title: Search ignores upper and lower case
     given: A requirement with the word "kind" in its text
     when: The user types `KIND` in the search box
@@ -551,7 +628,7 @@ items:
 
   - id: AC-13
     type: acceptanceCriterion
-    path: ~/implemented/items
+    path: ~/functional/items
     title: Search opens the map
     given: A closed map with an acceptance criterion that has the searched word
     when: The user searches for the word
@@ -559,7 +636,7 @@ items:
 
   - id: AC-14
     type: acceptanceCriterion
-    path: ~/implemented/items
+    path: ~/functional/items
     title: Requirements without a criterion listed
     given: One requirement that an acceptance criterion verifies, and one that nothing links to
     when: The user limits the list to items nothing links to yet
@@ -567,7 +644,7 @@ items:
 
   - id: AC-15
     type: acceptanceCriterion
-    path: ~/implemented/items
+    path: ~/functional/items
     title: Suspect link explained in the details
     given: A link that was reviewed at version 1 of a requirement that is now at version 2
     when: The user selects either of the two items
@@ -576,7 +653,7 @@ items:
   # ---------------------------------------------------------------- Acceptance criteria: 3D view
   - id: AC-16
     type: acceptanceCriterion
-    path: ~/implemented/3d
+    path: ~/functional/3d
     title: Item selected in 3D
     given: The 3D view of a project
     when: The user clicks the dot of an item
@@ -584,7 +661,7 @@ items:
 
   - id: AC-17
     type: acceptanceCriterion
-    path: ~/implemented/3d
+    path: ~/functional/3d
     title: Selection kept between the views
     given: An item selected in the 3D view
     when: The user switches to the map or the list
@@ -592,7 +669,7 @@ items:
 
   - id: AC-18
     type: acceptanceCriterion
-    path: ~/implemented/3d
+    path: ~/non-functional/3d
     title: Computer set to less motion
     given: A computer that is set to show less motion
     when: The user opens the 3D view
@@ -600,7 +677,7 @@ items:
 
   - id: AC-19
     type: acceptanceCriterion
-    path: ~/implemented/3d
+    path: ~/non-functional/3d
     title: Turning stopped
     given: A tree that is turning
     when: The user stops it, switches to the map and comes back
@@ -608,7 +685,7 @@ items:
 
   - id: AC-20
     type: acceptanceCriterion
-    path: ~/implemented/3d
+    path: ~/non-functional/3d
     title: Browser without WebGL
     given: A browser without WebGL
     when: The user opens the 3D view
@@ -617,7 +694,7 @@ items:
   # ---------------------------------------------------------------- Acceptance criteria: details
   - id: AC-21
     type: acceptanceCriterion
-    path: ~/implemented/details
+    path: ~/functional/details
     title: Link followed in both directions
     given: An acceptance criterion that verifies a requirement
     when: The user clicks the criterion in the details of the requirement, and then the requirement in the details of the criterion
@@ -625,7 +702,7 @@ items:
 
   - id: AC-22
     type: acceptanceCriterion
-    path: ~/implemented/details
+    path: ~/non-functional/details
     title: HTML in a text does not run
     given: An item whose text contains a `script` element, an image and a `javascript:` link
     when: The user selects the item
@@ -633,7 +710,7 @@ items:
 
   - id: AC-23
     type: acceptanceCriterion
-    path: ~/implemented/details
+    path: ~/functional/details
     title: Status saved at once
     given: A requirement with status draft
     when: The user chooses approved in its details
@@ -641,7 +718,7 @@ items:
 
   - id: AC-24
     type: acceptanceCriterion
-    path: ~/implemented/details
+    path: ~/functional/details
     title: Status changed elsewhere
     given: A requirement that was changed elsewhere after the page was loaded
     when: The user changes its status
@@ -649,7 +726,7 @@ items:
 
   - id: AC-52
     type: acceptanceCriterion
-    path: ~/implemented/details
+    path: ~/functional/details
     title: Document read in full width
     given: A selected document
     when: The user chooses to read it, and closes it again
@@ -657,7 +734,7 @@ items:
 
   - id: AC-53
     type: acceptanceCriterion
-    path: ~/implemented/details
+    path: ~/functional/details
     title: Jump to a part of a document
     given: An open document with the headings Tables and Colors
     when: The user clicks Colors in the table of contents
@@ -666,7 +743,7 @@ items:
   # ---------------------------------------------------------------- Acceptance criteria: editing
   - id: AC-25
     type: acceptanceCriterion
-    path: ~/implemented/editing
+    path: ~/functional/editing
     title: Form fits the item type
     given: An item type with a required string, a Markdown, an enum and a whole number field with minimum 0
     when: The user creates an item of this type
@@ -674,7 +751,7 @@ items:
 
   - id: AC-26
     type: acceptanceCriterion
-    path: ~/implemented/editing
+    path: ~/functional/editing
     title: New item starts with the filters
     given: A list that is limited to a path and to acceptance criteria
     when: The user creates a new item
@@ -682,7 +759,7 @@ items:
 
   - id: AC-27
     type: acceptanceCriterion
-    path: ~/implemented/editing
+    path: ~/non-functional/editing
     title: Preview of a Markdown field
     given: A form with `**important**` typed in a Markdown field
     when: The user opens the preview of the field, and closes it again
@@ -690,7 +767,7 @@ items:
 
   - id: AC-28
     type: acceptanceCriterion
-    path: ~/implemented/editing
+    path: ~/non-functional/editing
     title: Wrong number explained
     given: A form with the word five typed in a whole number field
     when: The user saves
@@ -698,7 +775,7 @@ items:
 
   - id: AC-29
     type: acceptanceCriterion
-    path: ~/implemented/editing
+    path: ~/non-functional/editing
     title: Edit of an approved item announced
     given: An approved requirement at version 2 with one link to it that is not suspect
     when: The user edits it
@@ -706,7 +783,7 @@ items:
 
   - id: AC-30
     type: acceptanceCriterion
-    path: ~/implemented/editing
+    path: ~/functional/editing
     title: Same field changed twice
     given: A form with a new title, while the title and the text of the item were changed elsewhere
     when: The user saves
@@ -714,7 +791,7 @@ items:
 
   - id: AC-31
     type: acceptanceCriterion
-    path: ~/implemented/editing
+    path: ~/functional/editing
     title: Own text saved over a change elsewhere
     given: A form that shows the typed and the stored title
     when: The user chooses to save their own
@@ -722,7 +799,7 @@ items:
 
   - id: AC-32
     type: acceptanceCriterion
-    path: ~/implemented/editing
+    path: ~/non-functional/editing
     title: Question before text is dropped
     given: A form with changes that are not saved
     when: The user selects another item and then chooses to keep editing
@@ -730,7 +807,7 @@ items:
 
   - id: AC-33
     type: acceptanceCriterion
-    path: ~/implemented/editing
+    path: ~/non-functional/editing
     title: View switched while editing
     given: A form with changes that are not saved
     when: The user switches from the list to the map
@@ -738,7 +815,7 @@ items:
 
   - id: AC-34
     type: acceptanceCriterion
-    path: ~/implemented/editing
+    path: ~/functional/editing
     title: Criterion added to a requirement
     given: A selected requirement
     when: The user adds an acceptance criterion from its details and saves it
@@ -746,7 +823,7 @@ items:
 
   - id: AC-35
     type: acceptanceCriterion
-    path: ~/implemented/editing
+    path: ~/functional/editing
     title: Existing items linked
     given: Two requirements that are not linked
     when: The user chooses to derive one from the other, searches for the other and clicks it
@@ -754,7 +831,7 @@ items:
 
   - id: AC-36
     type: acceptanceCriterion
-    path: ~/implemented/editing
+    path: ~/functional/editing
     title: Last required link stays
     given: An acceptance criterion with one link to a requirement, in a workflow that requires it
     when: The user removes the link and confirms
@@ -762,7 +839,7 @@ items:
 
   - id: AC-37
     type: acceptanceCriterion
-    path: ~/implemented/editing
+    path: ~/non-functional/editing
     title: Long document saved
     given: A form for a document with a text of 900 KB
     when: The user saves it
@@ -770,7 +847,7 @@ items:
 
   - id: AC-54
     type: acceptanceCriterion
-    path: ~/implemented/editing
+    path: ~/non-functional/editing
     title: Preview follows the typing
     given: A document that is being edited in the wide form
     when: The user types `## Costs`
@@ -778,7 +855,7 @@ items:
 
   - id: AC-55
     type: acceptanceCriterion
-    path: ~/implemented/editing
+    path: ~/non-functional/editing
     title: Form made wide and narrow again
     given: A requirement that is being edited beside the map, with a new title typed
     when: The user makes the form wide, and then narrow again
@@ -787,7 +864,7 @@ items:
   # ---------------------------------------------------------------- Acceptance criteria: platform
   - id: AC-38
     type: acceptanceCriterion
-    path: ~/implemented/platform
+    path: ~/non-functional/platform
     title: Requests go to the configured API
     given: A UI that is configured with the address of an API
     when: The user reads and changes items
@@ -795,7 +872,7 @@ items:
 
   - id: AC-39
     type: acceptanceCriterion
-    path: ~/implemented/platform
+    path: ~/non-functional/platform
     title: Project on an unknown workflow
     given: A workflow with other item types, fields and link types than those of wreq itself
     when: The user opens a project on it
@@ -803,7 +880,7 @@ items:
 
   - id: AC-40
     type: acceptanceCriterion
-    path: ~/implemented/platform
+    path: ~/non-functional/platform
     title: Address opened again
     given: The list, limited to a path and a type, with a search and a selected item
     when: The user opens its address in another tab
@@ -811,7 +888,7 @@ items:
 
   - id: AC-41
     type: acceptanceCriterion
-    path: ~/implemented/platform
+    path: ~/non-functional/platform
     title: Theme remembered
     given: A computer that is set to light, and a user who has switched the UI to dark
     when: The user reloads the page
@@ -819,7 +896,7 @@ items:
 
   - id: AC-42
     type: acceptanceCriterion
-    path: ~/implemented/platform
+    path: ~/non-functional/platform
     title: API not running
     given: An API that is not running
     when: The user opens the start page, starts the API and tries again
@@ -827,7 +904,7 @@ items:
 
   - id: AC-43
     type: acceptanceCriterion
-    path: ~/implemented/platform
+    path: ~/non-functional/platform
     title: Server of the UI restarted
     given: An open page
     when: The server of the UI stops and is started again
@@ -835,7 +912,7 @@ items:
 
   - id: AC-44
     type: acceptanceCriterion
-    path: ~/implemented/platform
+    path: ~/non-functional/platform
     title: 3D view without internet
     given: A computer without internet access
     when: The user opens the 3D view
@@ -843,7 +920,7 @@ items:
 
   - id: AC-45
     type: acceptanceCriterion
-    path: ~/implemented/platform
+    path: ~/non-functional/platform
     title: Other host name refused
     given: A running UI
     when: A request asks for the start page with another host name than `localhost` or `127.0.0.1`
@@ -851,7 +928,7 @@ items:
 
   - id: AC-46
     type: acceptanceCriterion
-    path: ~/implemented/platform
+    path: ~/non-functional/platform
     title: Details below the view
     given: A window that is 390 pixels wide
     when: The user selects an item
@@ -860,7 +937,7 @@ items:
   # ---------------------------------------------------------------- Acceptance criteria: review and history
   - id: AC-47
     type: acceptanceCriterion
-    path: ~/implemented/review
+    path: ~/functional/review
     title: Suspect links listed
     given: A project with three suspect links
     when: The user opens the review
@@ -868,7 +945,7 @@ items:
 
   - id: AC-48
     type: acceptanceCriterion
-    path: ~/implemented/review
+    path: ~/functional/review
     title: Change since the last review shown
     given: A link that was reviewed at version 1 of a requirement whose text is different in version 2
     when: The user opens the link in the review
@@ -876,7 +953,7 @@ items:
 
   - id: AC-49
     type: acceptanceCriterion
-    path: ~/implemented/review
+    path: ~/functional/review
     title: Link confirmed as valid
     given: A suspect link to a requirement whose current version is approved
     when: The user confirms that the link is still valid
@@ -884,7 +961,7 @@ items:
 
   - id: AC-50
     type: acceptanceCriterion
-    path: ~/implemented/review
+    path: ~/functional/review
     title: Link to a draft cannot be confirmed yet
     given: A suspect link to a requirement whose current version is a draft
     when: The user opens the link in the review
@@ -892,7 +969,7 @@ items:
 
   - id: AC-51
     type: acceptanceCriterion
-    path: ~/implemented/history
+    path: ~/functional/history
     title: Two versions compared
     given: A requirement with three versions
     when: The user opens its history and chooses versions 1 and 3
@@ -900,7 +977,7 @@ items:
 
   - id: AC-56
     type: acceptanceCriterion
-    path: ~/implemented/review
+    path: ~/functional/review
     title: Change made during the review
     given: A suspect link in the review, whose target gets another version while it is on the screen
     when: The user confirms that the link is still valid
@@ -908,7 +985,7 @@ items:
 
   - id: AC-57
     type: acceptanceCriterion
-    path: ~/implemented/history
+    path: ~/functional/history
     title: Old version read in full
     given: A requirement with three versions
     when: The user opens its history and chooses to read version 2 in full
@@ -955,6 +1032,8 @@ items:
 links:
   # Which screens to look at again when a requirement changes. Requirements that concern every page have no screen.
   - { type: implements, from: SCR-1, to: REQ-1 }
+  - { type: implements, from: SCR-1, to: REQ-42 }
+  - { type: implements, from: SCR-1, to: REQ-43 }
   - { type: implements, from: SCR-2, to: REQ-2 }
   - { type: implements, from: SCR-2, to: REQ-3 }
   - { type: implements, from: SCR-2, to: REQ-4 }
@@ -1039,6 +1118,15 @@ links:
   - { type: verifies, from: AC-55, to: REQ-41 }
   - { type: verifies, from: AC-56, to: REQ-35 }
   - { type: verifies, from: AC-57, to: REQ-36 }
+  - { type: verifies, from: AC-58, to: REQ-42 }
+  - { type: verifies, from: AC-59, to: REQ-42 }
+  - { type: verifies, from: AC-60, to: REQ-42 }
+  - { type: verifies, from: AC-61, to: REQ-43 }
+  - { type: verifies, from: AC-62, to: REQ-43 }
+  - { type: derivesFrom, from: REQ-42, to: REQ-1 }
+  - { type: derivesFrom, from: REQ-43, to: REQ-1 }
+  - { type: derivesFrom, from: REQ-44, to: REQ-37 }
+  - { type: derivesFrom, from: REQ-45, to: REQ-37 }
   - { type: derivesFrom, from: REQ-3, to: REQ-2 }
   - { type: derivesFrom, from: REQ-4, to: REQ-2 }
   - { type: derivesFrom, from: REQ-5, to: REQ-4 }

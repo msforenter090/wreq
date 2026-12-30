@@ -12,4 +12,8 @@ public interface IProjectRepository
 
     /// <returns>False when the key is already taken. The referenced workflow version must exist.</returns>
     Task<bool> TryAddAsync(StoredProject project, CancellationToken ct = default);
+
+    /// <summary>Deletes the project with its items, their versions and links, removed links included: everything or nothing.</summary>
+    /// <returns>False when the project does not exist.</returns>
+    Task<bool> DeleteAsync(string key, CancellationToken ct = default);
 }
