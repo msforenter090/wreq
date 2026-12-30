@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Wreq.Core.Links;
+using Wreq.Core.Users;
 using Wreq.Infrastructure.Persistence;
 
 namespace Wreq.Infrastructure.Repositories;
@@ -23,7 +24,7 @@ internal sealed class EfLinkRepository(WreqDbContext db) : ILinkRepository
             ToItemId = to,
             ReviewedToVersion = link.ReviewedToVersion,
             CreatedAtUtc = link.CreatedAtUtc,
-            CreatedBy = link.CreatedBy,
+            CreatedById = await db.UserIdAsync(link.CreatedBy, ct),
         };
         db.Links.Add(record);
         try
@@ -59,7 +60,7 @@ internal sealed class EfLinkRepository(WreqDbContext db) : ILinkRepository
     }
 
     public async Task<bool> SetReviewedAsync(
-        string projectKey, Guid id, int version, string initialStatus, DateTime reviewedAtUtc, string reviewedBy, CancellationToken ct = default)
+        string projectKey, Guid id, int version, string initialStatus, DateTime reviewedAtUtc, UserReference reviewedBy, CancellationToken ct = default)
     {
         // The write lock is taken when the transaction starts, so the target cannot change between the check and the write.
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
@@ -72,14 +73,14 @@ internal sealed class EfLinkRepository(WreqDbContext db) : ILinkRepository
 
         record.ReviewedToVersion = version;
         record.ReviewedAtUtc = reviewedAtUtc;
-        record.ReviewedBy = reviewedBy;
+        record.ReviewedById = await db.UserIdAsync(reviewedBy, ct);
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
         return true;
     }
 
     public async Task<LinkRemoval> RemoveAsync(
-        string projectKey, Guid id, bool keepOne, DateTime removedAtUtc, string removedBy, CancellationToken ct = default)
+        string projectKey, Guid id, bool keepOne, DateTime removedAtUtc, UserReference removedBy, CancellationToken ct = default)
     {
         // SQLite takes the write lock when the transaction starts, so two removals cannot both leave "the other one".
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
@@ -95,7 +96,7 @@ internal sealed class EfLinkRepository(WreqDbContext db) : ILinkRepository
         }
 
         record.RemovedAtUtc = removedAtUtc;
-        record.RemovedBy = removedBy;
+        record.RemovedById = await db.UserIdAsync(removedBy, ct);
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
         return LinkRemoval.Removed;
@@ -121,7 +122,7 @@ internal sealed class EfLinkRepository(WreqDbContext db) : ILinkRepository
             new LinkEnd(l.ToItem.PublicId, l.ToItem.Type, l.ToItem.CurrentVersion),
             l.ReviewedToVersion,
             l.CreatedAtUtc,
-            l.CreatedBy,
+            new UserReference(l.CreatedBy.PublicId, l.CreatedBy.Name),
             l.ReviewedAtUtc,
-            l.ReviewedBy));
+            l.ReviewedBy == null ? null : new UserReference(l.ReviewedBy.PublicId, l.ReviewedBy.Name)));
 }

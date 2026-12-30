@@ -2,6 +2,7 @@ using Wreq.Core.Common;
 using Wreq.Core.Items;
 using Wreq.Core.Links;
 using Wreq.Core.Projects;
+using Wreq.Core.Users;
 using Wreq.Core.Workflows;
 using Wreq.Infrastructure.Repositories;
 
@@ -24,7 +25,7 @@ public sealed class EfLinkRepositoryTests : IDisposable
         {
             items.AddAsync(new StoredItem(
                 id, "WREQ", type, ItemPath.Root, 1, 1, "draft", new Dictionary<string, FieldValue> { ["title"] = FieldValue.Text("t") },
-                Now, SystemUser.Name, Now, SystemUser.Name), []).GetAwaiter().GetResult();
+                Now, SeedUser.Reference, Now, SeedUser.Reference), []).GetAwaiter().GetResult();
         }
     }
 
@@ -33,7 +34,7 @@ public sealed class EfLinkRepositoryTests : IDisposable
     private EfLinkRepository Repository() => new(_database.CreateContext());
 
     private NewLink Link(Guid? from = null, string type = "verifies", int minute = 0) =>
-        new(Guid.NewGuid(), "WREQ", type, from ?? _criterion, _requirement, 1, Now.AddMinutes(minute), SystemUser.Name);
+        new(Guid.NewGuid(), "WREQ", type, from ?? _criterion, _requirement, 1, Now.AddMinutes(minute), SeedUser.Reference);
 
     [Fact]
     public async Task Added_link_reads_back_with_both_ends()
@@ -45,7 +46,7 @@ public sealed class EfLinkRepositoryTests : IDisposable
         var stored = await Repository().GetAsync("WREQ", link.Id);
         Assert.Equal(
             new StoredLink(link.Id, "WREQ", "verifies", new LinkEnd(_criterion, "acceptanceCriterion", 1),
-                new LinkEnd(_requirement, "requirement", 1), 1, link.CreatedAtUtc, SystemUser.Name),
+                new LinkEnd(_requirement, "requirement", 1), 1, link.CreatedAtUtc, SeedUser.Reference),
             stored);
         Assert.Null(await Repository().GetAsync("OTHER", link.Id));
     }
@@ -59,7 +60,7 @@ public sealed class EfLinkRepositoryTests : IDisposable
         Assert.True(await Repository().TryAddAsync(Link(type: "tests")));
 
         var first = (await Repository().ListAsync("WREQ", null, "verifies")).Single();
-        Assert.Equal(LinkRemoval.Removed, await Repository().RemoveAsync("WREQ", first.Id, false, Now.AddHours(1), SystemUser.Name));
+        Assert.Equal(LinkRemoval.Removed, await Repository().RemoveAsync("WREQ", first.Id, false, Now.AddHours(1), SeedUser.Reference));
         Assert.True(await Repository().TryAddAsync(Link()));
     }
 
@@ -69,12 +70,12 @@ public sealed class EfLinkRepositoryTests : IDisposable
         var link = Link();
         await Repository().TryAddAsync(link);
 
-        Assert.Equal(LinkRemoval.Removed, await Repository().RemoveAsync("WREQ", link.Id, false, Now.AddHours(1), SystemUser.Name));
+        Assert.Equal(LinkRemoval.Removed, await Repository().RemoveAsync("WREQ", link.Id, false, Now.AddHours(1), SeedUser.Reference));
 
         Assert.Null(await Repository().GetAsync("WREQ", link.Id));
         Assert.Empty(await Repository().ListAsync("WREQ", null, null));
-        Assert.Equal(LinkRemoval.NotFound, await Repository().RemoveAsync("WREQ", link.Id, false, Now.AddHours(2), SystemUser.Name));
-        Assert.Equal(1L, _database.Scalar("SELECT COUNT(*) FROM Links WHERE RemovedAtUtc IS NOT NULL AND RemovedBy IS NOT NULL"));
+        Assert.Equal(LinkRemoval.NotFound, await Repository().RemoveAsync("WREQ", link.Id, false, Now.AddHours(2), SeedUser.Reference));
+        Assert.Equal(1L, _database.Scalar("SELECT COUNT(*) FROM Links WHERE RemovedAtUtc IS NOT NULL AND RemovedById IS NOT NULL"));
     }
 
     // AC-69
@@ -103,13 +104,13 @@ public sealed class EfLinkRepositoryTests : IDisposable
             await Repository().TryAddAsync(l);
         }
 
-        Assert.Equal(LinkRemoval.LastOne, await Repository().RemoveAsync("WREQ", link.Id, true, Now, SystemUser.Name));
+        Assert.Equal(LinkRemoval.LastOne, await Repository().RemoveAsync("WREQ", link.Id, true, Now, SeedUser.Reference));
 
         Assert.NotNull(await Repository().GetAsync("WREQ", link.Id));
     }
 
     private void Target(int version, string status) => _database.Execute($"""
-        INSERT OR REPLACE INTO ItemVersions (ItemId, Version, Status, LeftInitialStatus, CreatedAtUtc, CreatedBy) VALUES (1, {version}, '{status}', 1, 0, 'a');
+        INSERT OR REPLACE INTO ItemVersions (ItemId, Version, Status, LeftInitialStatus, CreatedAtUtc, CreatedById) VALUES (1, {version}, '{status}', 1, 0, 1);
         UPDATE Items SET CurrentVersion = {version} WHERE Id = 1;
         """);
 
@@ -121,10 +122,10 @@ public sealed class EfLinkRepositoryTests : IDisposable
         Target(2, "approved");
         Assert.Null((await Repository().GetAsync("WREQ", link.Id))!.ReviewedAtUtc);
 
-        Assert.True(await Repository().SetReviewedAsync("WREQ", link.Id, 2, "draft", Now.AddHours(1), SystemUser.Name));
+        Assert.True(await Repository().SetReviewedAsync("WREQ", link.Id, 2, "draft", Now.AddHours(1), SeedUser.Reference));
 
         var stored = await Repository().GetAsync("WREQ", link.Id);
-        Assert.Equal((2, Now.AddHours(1), SystemUser.Name), (stored!.ReviewedToVersion, stored.ReviewedAtUtc!.Value, stored.ReviewedBy));
+        Assert.Equal((2, Now.AddHours(1), SeedUser.Reference), (stored!.ReviewedToVersion, stored.ReviewedAtUtc!.Value, stored.ReviewedBy));
     }
 
     [Theory]
@@ -138,10 +139,10 @@ public sealed class EfLinkRepositoryTests : IDisposable
         Target(version, status);
         if (removed)
         {
-            await Repository().RemoveAsync("WREQ", link.Id, false, Now, SystemUser.Name);
+            await Repository().RemoveAsync("WREQ", link.Id, false, Now, SeedUser.Reference);
         }
 
-        Assert.False(await Repository().SetReviewedAsync("WREQ", link.Id, 2, "draft", Now, SystemUser.Name));
+        Assert.False(await Repository().SetReviewedAsync("WREQ", link.Id, 2, "draft", Now, SeedUser.Reference));
 
         Assert.Equal(1L, _database.Scalar("SELECT COUNT(*) FROM Links WHERE ReviewedToVersion = 1 AND ReviewedAtUtc IS NULL"));
     }

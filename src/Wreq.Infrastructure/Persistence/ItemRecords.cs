@@ -24,11 +24,15 @@ public sealed class ItemRecord
 
     public DateTime CreatedAtUtc { get; set; }
 
-    public required string CreatedBy { get; set; }
+    public int CreatedById { get; set; }
+
+    public UserRecord CreatedBy { get; set; } = null!;
 
     public DateTime UpdatedAtUtc { get; set; }
 
-    public required string UpdatedBy { get; set; }
+    public int UpdatedById { get; set; }
+
+    public UserRecord UpdatedBy { get; set; } = null!;
 
     public List<ItemVersionRecord> Versions { get; set; } = [];
 }
@@ -47,7 +51,9 @@ public sealed class ItemVersionRecord
 
     public DateTime CreatedAtUtc { get; set; }
 
-    public required string CreatedBy { get; set; }
+    public int CreatedById { get; set; }
+
+    public UserRecord CreatedBy { get; set; } = null!;
 
     public List<ItemFieldValueRecord> Fields { get; set; } = [];
 }
@@ -96,13 +102,19 @@ public sealed class LinkRecord
     /// <summary>The last review; null when the link was never marked reviewed.</summary>
     public DateTime? ReviewedAtUtc { get; set; }
 
-    public string? ReviewedBy { get; set; }
+    public int? ReviewedById { get; set; }
+
+    public UserRecord? ReviewedBy { get; set; }
 
     public DateTime CreatedAtUtc { get; set; }
 
-    public required string CreatedBy { get; set; }
+    public int CreatedById { get; set; }
+
+    public UserRecord CreatedBy { get; set; } = null!;
 
     public DateTime? RemovedAtUtc { get; set; }
 
-    public string? RemovedBy { get; set; }
+    public int? RemovedById { get; set; }
+
+    public UserRecord? RemovedBy { get; set; }
 }

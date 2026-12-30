@@ -362,7 +362,7 @@ items:
     kind: functional
     priority: must
     text: { file: requirements/REQ-33.md }
-    rationale: Until users exist, a fixed name is recorded.
+    rationale: Months later the question is who changed this, and when.
 
   - id: REQ-50
     type: requirement
@@ -371,7 +371,7 @@ items:
     kind: constraint
     priority: must
     text: { file: requirements/REQ-50.md }
-    rationale: There is no login yet, and everything in wreq could be read, changed and deleted.
+    rationale: There is no HTTPS yet, so on a network passwords and tokens could be read on their way.
 
   # ---------------------------------------------------------------- Requirements: agents
   - id: REQ-44
@@ -382,6 +382,34 @@ items:
     priority: should
     text: { file: requirements/REQ-44.md }
     rationale: The requirements stay the reference while code is written. Reading comes first, because it cannot damage anything.
+
+  - id: REQ-51
+    type: requirement
+    path: ~/functional/agents
+    title: Tokens for AI agents
+    kind: functional
+    priority: should
+    text: { file: requirements/REQ-51.md }
+    rationale: An agent should not know the password of its user, and can do less damage when it can only read.
+
+  # ---------------------------------------------------------------- Requirements: users
+  - id: REQ-42
+    type: requirement
+    path: ~/functional/users
+    title: Users
+    kind: functional
+    priority: must
+    text: { file: requirements/REQ-42.md }
+    rationale: Requirements are agreements between people, so it matters who changed them. Roles and approvals build on it.
+
+  - id: REQ-52
+    type: requirement
+    path: ~/non-functional/users
+    title: Passwords and tokens are protected
+    kind: non-functional
+    priority: must
+    text: { file: requirements/REQ-52.md }
+    rationale: People use the same password in several places, so a stolen one does damage outside wreq too.
 
   # ---------------------------------------------------------------- Requirements: planned
   # Most have no acceptance criterion yet: those are written when the details are decided.
@@ -419,15 +447,6 @@ items:
     priority: must
     text: { file: requirements/REQ-41.md }
     rationale: Clients approve a fixed state of the requirements, and later changes to it must be visible.
-
-  - id: REQ-42
-    type: requirement
-    path: ~/functional/planned/users
-    title: Users
-    kind: functional
-    priority: must
-    text: { file: requirements/REQ-42.md }
-    rationale: Until then a fixed name is recorded for every change, and the API can only be used on one computer.
 
   - id: REQ-47
     type: requirement
@@ -1209,6 +1228,103 @@ items:
     when: An agent asks which tools there are
     then: Every tool is marked as one that only reads
 
+  - id: AC-97
+    type: acceptanceCriterion
+    path: ~/functional/agents
+    title: Token of an agent only reads
+    given: A token for an agent
+    when: An agent reads the projects with it, and then tries to delete one
+    then: The projects are returned, and deleting is answered 403 and changes nothing
+
+  - id: AC-98
+    type: acceptanceCriterion
+    path: ~/functional/agents
+    title: Withdrawn token stops at once
+    given: A token for an agent that is in use
+    when: The user withdraws it
+    then: The next request with it is answered 401
+
+  - id: AC-99
+    type: acceptanceCriterion
+    path: ~/functional/agents
+    title: Token of an agent ends
+    given: A token for an agent that was created for 90 days and is used every day
+    when: 90 days have passed
+    then: Requests with it are answered 401
+
+  # ---------------------------------------------------------------- Acceptance criteria: users
+  - id: AC-91
+    type: acceptanceCriterion
+    path: ~/functional/users
+    title: Nothing without signing in
+    given: A running API with a project
+    when: A client asks for any address of the API without a valid token
+    then: The API responds 401, also for the workflows, the MCP server and addresses that do not exist
+
+  - id: AC-92
+    type: acceptanceCriterion
+    path: ~/functional/users
+    title: Changes name the user
+    given: A user named Ana who has signed in
+    when: Ana creates a requirement
+    then: The requirement says that Ana created it, with her id and name but not her email address
+
+  - id: AC-93
+    type: acceptanceCriterion
+    path: ~/functional/users
+    title: Inactive user is out at once
+    given: A user who is signed in and has a token for an agent
+    when: The user is made inactive
+    then: Requests with the sign-in and with the token are answered 401, and the user cannot sign in
+
+  - id: AC-94
+    type: acceptanceCriterion
+    path: ~/functional/users
+    title: New password ends the sign-ins
+    given: A user who is signed in on two computers
+    when: The user gets a new password
+    then: Both sign-ins have ended, and only the new password works
+
+  - id: AC-95
+    type: acceptanceCriterion
+    path: ~/functional/users
+    title: Unused sign-in ends
+    given: A sign-in that was last used 14 days ago
+    when: A request is made with it
+    then: The API responds 401, while one that was used a day ago still works
+
+  - id: AC-96
+    type: acceptanceCriterion
+    path: ~/functional/users
+    title: Users survive making the database again
+    given: A database with a user, and a changed data model for items
+    when: The database is made again from the examples
+    then: The user can sign in with the same password
+
+  - id: AC-100
+    type: acceptanceCriterion
+    path: ~/non-functional/users
+    title: Same answer for every refused sign-in
+    given: A user with a password, and an inactive user
+    when: Someone signs in with a wrong password, with an unknown email address, or as the inactive user
+    then: The three answers are the same
+
+  - id: AC-101
+    type: acceptanceCriterion
+    path: ~/non-functional/users
+    title: Guessing passwords is slowed down
+    given: An email address with 5 wrong passwords in the last minute
+    when: A sixth password is tried
+    then: The API responds 429, even if the password is right, and accepts it a minute later
+
+  - id: AC-102
+    type: acceptanceCriterion
+    path: ~/non-functional/users
+    title: Database without secrets
+    given: A user with a password, a sign-in and a token for an agent
+    when: Someone searches the database file for the password and for both tokens
+    then: None of them is found
+
   # ---------------------------------------------------------------- Acceptance criteria: planned
   - id: AC-49
     type: acceptanceCriterion
@@ -1309,6 +1425,18 @@ links:
   - { type: verifies, from: AC-88, to: REQ-50 }
   - { type: verifies, from: AC-89, to: REQ-22 }
   - { type: verifies, from: AC-90, to: REQ-22 }
+  - { type: verifies, from: AC-91, to: REQ-42 }
+  - { type: verifies, from: AC-92, to: REQ-42 }
+  - { type: verifies, from: AC-93, to: REQ-42 }
+  - { type: verifies, from: AC-94, to: REQ-42 }
+  - { type: verifies, from: AC-95, to: REQ-42 }
+  - { type: verifies, from: AC-96, to: REQ-42 }
+  - { type: verifies, from: AC-97, to: REQ-51 }
+  - { type: verifies, from: AC-98, to: REQ-51 }
+  - { type: verifies, from: AC-99, to: REQ-51 }
+  - { type: verifies, from: AC-100, to: REQ-52 }
+  - { type: verifies, from: AC-101, to: REQ-52 }
+  - { type: verifies, from: AC-102, to: REQ-52 }
   - { type: derivesFrom, from: REQ-2, to: REQ-1 }
   - { type: derivesFrom, from: REQ-3, to: REQ-1 }
   - { type: derivesFrom, from: REQ-7, to: REQ-6 }
@@ -1339,3 +1467,5 @@ links:
   - { type: derivesFrom, from: REQ-47, to: REQ-42 }
   - { type: derivesFrom, from: REQ-48, to: REQ-47 }
   - { type: derivesFrom, from: REQ-49, to: REQ-44 }
+  - { type: derivesFrom, from: REQ-51, to: REQ-42 }
+  - { type: derivesFrom, from: REQ-52, to: REQ-42 }

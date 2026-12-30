@@ -2,6 +2,7 @@ using Wreq.Core.Common;
 using Wreq.Core.Items;
 using Wreq.Core.Links;
 using Wreq.Core.Projects;
+using Wreq.Core.Users;
 using Wreq.Core.Workflows;
 using Wreq.Infrastructure.Repositories;
 
@@ -83,16 +84,16 @@ public sealed class EfProjectRepositoryTests : IDisposable
         var links = new EfLinkRepository(_database.CreateContext());
         foreach (var type in new[] { "verifies", "tests" })
         {
-            await links.TryAddAsync(new NewLink(Guid.NewGuid(), key, type, from.Id, to.Id, 1, Now, SystemUser.Name));
+            await links.TryAddAsync(new NewLink(Guid.NewGuid(), key, type, from.Id, to.Id, 1, Now, SeedUser.Reference));
         }
 
         var removed = (await links.ListAsync(key, null, "tests")).Single();
-        Assert.Equal(LinkRemoval.Removed, await links.RemoveAsync(key, removed.Id, false, Now, SystemUser.Name));
+        Assert.Equal(LinkRemoval.Removed, await links.RemoveAsync(key, removed.Id, false, Now, SeedUser.Reference));
     }
 
     private static StoredItem Item(string project) => new(
         Guid.NewGuid(), project, "requirement", ItemPath.Root, 1, 1, "draft", new Dictionary<string, FieldValue> { ["title"] = FieldValue.Text("t") },
-        Now, SystemUser.Name, Now, SystemUser.Name);
+        Now, SeedUser.Reference, Now, SeedUser.Reference);
 
     private IEnumerable<long> RowCounts() =>
         new[] { "Projects", "Items", "ItemVersions", "ItemFieldValues", "Links", "Workflows" }.Select(t => (long)_database.Scalar($"SELECT COUNT(*) FROM {t}")!);

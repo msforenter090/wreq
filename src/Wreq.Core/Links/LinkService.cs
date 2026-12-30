@@ -1,6 +1,7 @@
 using Wreq.Core.Common;
 using Wreq.Core.Items;
 using Wreq.Core.Projects;
+using Wreq.Core.Users;
 using Wreq.Core.Workflows;
 
 namespace Wreq.Core.Links;
@@ -10,6 +11,7 @@ public sealed class LinkService(
     IItemRepository items,
     IProjectRepository projects,
     IWorkflowRepository workflows,
+    ICurrentUser user,
     TimeProvider clock) : ILinkService
 {
     public async Task<Result<Link>> CreateAsync(string projectKey, CreateLink request, CancellationToken ct = default)
@@ -44,7 +46,7 @@ public sealed class LinkService(
 
         var link = new NewLink(
             Guid.NewGuid(), pinned.Value!.Project.Key, linkType!.Name, from!.Id, to!.Id, to.Version,
-            clock.UtcNowMilliseconds(), SystemUser.Name);
+            clock.UtcNowMilliseconds(), user.User);
         if (!await links.TryAddAsync(link, ct))
         {
             return Error.Conflict("link.exists", $"A '{link.Type}' link from {from.Id} to {to.Id} already exists.");
@@ -124,7 +126,7 @@ public sealed class LinkService(
         }
 
         var now = clock.UtcNowMilliseconds();
-        if (!await links.SetReviewedAsync(projectKey, id, reviewed, initialStatus, now, SystemUser.Name, ct))
+        if (!await links.SetReviewedAsync(projectKey, id, reviewed, initialStatus, now, user.User, ct))
         {
             return Error.Conflict("link.concurrentUpdate", $"Link {id} or its target was changed by another request. Read them again and retry.");
         }
@@ -135,7 +137,7 @@ public sealed class LinkService(
                 To = link.To with { CurrentVersion = reviewed },
                 ReviewedToVersion = reviewed,
                 ReviewedAtUtc = now,
-                ReviewedBy = SystemUser.Name,
+                ReviewedBy = user.User,
             },
             workflow);
     }
@@ -155,7 +157,7 @@ public sealed class LinkService(
         }
 
         var linkType = pinned.Value!.Workflow.FindLinkType(link.Type);
-        return await links.RemoveAsync(projectKey, id, linkType?.Required ?? false, clock.UtcNowMilliseconds(), SystemUser.Name, ct) switch
+        return await links.RemoveAsync(projectKey, id, linkType?.Required ?? false, clock.UtcNowMilliseconds(), user.User, ct) switch
         {
             LinkRemoval.Removed => true,
             LinkRemoval.LastOne => Error.Conflict("link.required",

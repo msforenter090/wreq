@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Wreq.Core.Items;
+using Wreq.Core.Users;
 
 namespace Wreq.Api.Endpoints;
 
@@ -27,9 +28,9 @@ public sealed record ItemResponse(
     string Status,
     IReadOnlyDictionary<string, object> Fields,
     DateTime CreatedAtUtc,
-    string CreatedBy,
+    UserReference CreatedBy,
     DateTime UpdatedAtUtc,
-    string UpdatedBy)
+    UserReference UpdatedBy)
 {
     internal static ItemResponse From(StoredItem i) => new(
         i.Id,
@@ -58,7 +59,7 @@ public sealed record ItemVersionResponse(
     string Status,
     IReadOnlyDictionary<string, object> Fields,
     DateTime CreatedAtUtc,
-    string CreatedBy)
+    UserReference CreatedBy)
 {
     internal static ItemVersionResponse From(ItemVersionDetails v) =>
         new(v.Version, v.Status, ItemResponse.ToPlainValues(v.Fields), v.CreatedAtUtc, v.CreatedBy);

@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using Wreq.Core.Items;
 using Wreq.Core.Links;
+using Wreq.Core.Users;
 using Wreq.Infrastructure.Persistence;
 
 namespace Wreq.Infrastructure.Repositories;
@@ -15,6 +16,7 @@ internal sealed class EfItemRepository(WreqDbContext db) : IItemRepository
         ArgumentNullException.ThrowIfNull(links);
         var projectId = await db.Projects.Where(p => p.Key == item.ProjectKey).Select(p => (int?)p.Id).SingleOrDefaultAsync(ct)
             ?? throw new InvalidOperationException($"Project '{item.ProjectKey}' does not exist.");
+        var users = await db.UserIdsAsync([item.CreatedBy, item.UpdatedBy, .. links.Select(l => l.CreatedBy)], ct);
 
         var record = new ItemRecord
         {
@@ -25,9 +27,9 @@ internal sealed class EfItemRepository(WreqDbContext db) : IItemRepository
             CurrentVersion = item.Version,
             Revision = item.Revision,
             CreatedAtUtc = item.CreatedAtUtc,
-            CreatedBy = item.CreatedBy,
+            CreatedById = users[item.CreatedBy.Id],
             UpdatedAtUtc = item.UpdatedAtUtc,
-            UpdatedBy = item.UpdatedBy,
+            UpdatedById = users[item.UpdatedBy.Id],
             Versions =
             [
                 new ItemVersionRecord
@@ -36,7 +38,7 @@ internal sealed class EfItemRepository(WreqDbContext db) : IItemRepository
                     Status = item.Status,
                     LeftInitialStatus = item.LeftInitialStatus,
                     CreatedAtUtc = item.CreatedAtUtc,
-                    CreatedBy = item.CreatedBy,
+                    CreatedById = users[item.CreatedBy.Id],
                     Fields = ToRecords(item),
                 },
             ],
@@ -57,7 +59,7 @@ internal sealed class EfItemRepository(WreqDbContext db) : IItemRepository
                 ToItemId = ids[l.To],
                 ReviewedToVersion = l.ReviewedToVersion,
                 CreatedAtUtc = l.CreatedAtUtc,
-                CreatedBy = l.CreatedBy,
+                CreatedById = users[l.CreatedBy.Id],
             }));
         }
 
@@ -84,7 +86,7 @@ internal sealed class EfItemRepository(WreqDbContext db) : IItemRepository
         await db.Entry(version).Collection(v => v.Fields).LoadAsync(ct);
         db.ItemFieldValues.RemoveRange(version.Fields.ToList());
         AddFields(record.Id, item);
-        Stamp(record, item);
+        await StampAsync(record, item, ct);
         await SaveAsync(transaction, ct);
         return true;
     }
@@ -98,6 +100,8 @@ internal sealed class EfItemRepository(WreqDbContext db) : IItemRepository
             return false;
         }
 
+        await StampAsync(record, item, ct);
+        record.CurrentVersion = item.Version;
         db.ItemVersions.Add(new ItemVersionRecord
         {
             ItemId = record.Id,
@@ -105,11 +109,9 @@ internal sealed class EfItemRepository(WreqDbContext db) : IItemRepository
             Status = item.Status,
             LeftInitialStatus = item.LeftInitialStatus,
             CreatedAtUtc = item.UpdatedAtUtc,
-            CreatedBy = item.UpdatedBy,
+            CreatedById = record.UpdatedById,
         });
         AddFields(record.Id, item);
-        record.CurrentVersion = item.Version;
-        Stamp(record, item);
         await SaveAsync(transaction, ct);
         return true;
     }
@@ -125,7 +127,7 @@ internal sealed class EfItemRepository(WreqDbContext db) : IItemRepository
 
         version.Status = item.Status;
         version.LeftInitialStatus = item.LeftInitialStatus;
-        Stamp(record, item);
+        await StampAsync(record, item, ct);
         await SaveAsync(transaction, ct);
         return true;
     }
@@ -133,12 +135,13 @@ internal sealed class EfItemRepository(WreqDbContext db) : IItemRepository
     public async Task<IReadOnlyList<ItemVersionSummary>> ListVersionsAsync(string projectKey, Guid id, CancellationToken ct = default) =>
         await Versions(projectKey, id)
             .OrderBy(v => v.Version)
-            .Select(v => new ItemVersionSummary(v.Version, v.Status, v.CreatedAtUtc, v.CreatedBy))
+            .Select(v => new ItemVersionSummary(v.Version, v.Status, v.CreatedAtUtc, new UserReference(v.CreatedBy.PublicId, v.CreatedBy.Name)))
             .ToListAsync(ct);
 
     public async Task<ItemVersionDetails?> GetVersionAsync(string projectKey, Guid id, int version, CancellationToken ct = default)
     {
-        var record = await Versions(projectKey, id).Include(v => v.Fields).SingleOrDefaultAsync(v => v.Version == version, ct);
+        var record = await Versions(projectKey, id).Include(v => v.Fields).Include(v => v.CreatedBy)
+            .SingleOrDefaultAsync(v => v.Version == version, ct);
         return record is null
             ? null
             : new ItemVersionDetails(
@@ -146,7 +149,7 @@ internal sealed class EfItemRepository(WreqDbContext db) : IItemRepository
                 record.Status,
                 record.Fields.ToDictionary(f => f.Field, ToValue, StringComparer.Ordinal),
                 record.CreatedAtUtc,
-                record.CreatedBy);
+                new UserReference(record.CreatedBy.PublicId, record.CreatedBy.Name));
     }
 
     public async Task<IReadOnlyList<StoredItem>> ListAsync(ItemQuery query, CancellationToken ct = default)
@@ -238,12 +241,12 @@ internal sealed class EfItemRepository(WreqDbContext db) : IItemRepository
         }
     }
 
-    private static void Stamp(ItemRecord record, StoredItem item)
+    private async Task StampAsync(ItemRecord record, StoredItem item, CancellationToken ct)
     {
         record.Revision = item.Revision;
         record.Path = item.Path.Value;
         record.UpdatedAtUtc = item.UpdatedAtUtc;
-        record.UpdatedBy = item.UpdatedBy;
+        record.UpdatedById = await db.UserIdAsync(item.UpdatedBy, ct);
     }
 
     // Reads the items with the status and field values of their current version: three queries, however many items.
@@ -254,6 +257,8 @@ internal sealed class EfItemRepository(WreqDbContext db) : IItemRepository
             {
                 Item = i,
                 ProjectKey = i.Project.Key,
+                CreatedBy = new UserReference(i.CreatedBy.PublicId, i.CreatedBy.Name),
+                UpdatedBy = new UserReference(i.UpdatedBy.PublicId, i.UpdatedBy.Name),
                 Current = i.Versions.Where(v => v.Version == i.CurrentVersion).Select(v => new { v.Status, v.LeftInitialStatus }).First(),
             })
             .ToListAsync(ct);
@@ -278,9 +283,9 @@ internal sealed class EfItemRepository(WreqDbContext db) : IItemRepository
             r.Current.Status,
             byItem[r.Item.Id].ToDictionary(f => f.Field, ToValue, StringComparer.Ordinal),
             r.Item.CreatedAtUtc,
-            r.Item.CreatedBy,
+            r.CreatedBy,
             r.Item.UpdatedAtUtc,
-            r.Item.UpdatedBy,
+            r.UpdatedBy,
             r.Current.LeftInitialStatus))];
     }
 

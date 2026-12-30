@@ -1,102 +1,164 @@
 # Requests for a REST client (VS Code REST Client, JetBrains HTTP client).
 # Start the API first: dotnet run --project src/Wreq.Api
+# Every request but the first needs a token: sign in, then copy "token" from the answer to the line below. Do not commit it.
 @host = http://localhost:5080
+@token = <token>
+
+### Sign in (add yourself first: dotnet run --project src/Wreq.Api -- add-user <email> "<name>")
+POST {{host}}/sign-in
+Content-Type: application/json
+
+{ "email": "<email>", "password": "<password>" }
 
 ### Upload the example workflow (201 the first time, 200 when unchanged)
 POST {{host}}/workflows
+Authorization: Bearer {{token}}
 Content-Type: application/yaml
 
 < ../../examples/wreq/workflow.yaml
 
 ### Check a workflow file without storing it (200 with the definition, or 400 with errors by path)
 POST {{host}}/workflows/validate
+Authorization: Bearer {{token}}
 Content-Type: application/yaml
 
 < ../../examples/wreq/workflow.yaml
 
 ### List all workflow versions
 GET {{host}}/workflows
+Authorization: Bearer {{token}}
 
 ### One workflow version, with its parsed definition
 GET {{host}}/workflows/wreq/1
+Authorization: Bearer {{token}}
 
 ### Create the wreq project, pinned to the latest "wreq" workflow
 POST {{host}}/projects
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 { "key": "WREQ", "name": "wreq", "workflow": { "name": "wreq" } }
 
 ### List projects
 GET {{host}}/projects
+Authorization: Bearer {{token}}
 
 ### Delete a project with everything in it, for good (its workflow stays)
 DELETE {{host}}/projects/OLD
+Authorization: Bearer {{token}}
 
 ### The workflow the project is pinned to
 GET {{host}}/projects/WREQ/workflow
+Authorization: Bearer {{token}}
 
 ### The item types of the project (all, then only the documents)
 GET {{host}}/projects/WREQ/item-types
+Authorization: Bearer {{token}}
 
 ###
 GET {{host}}/projects/WREQ/item-types?kind=document
+Authorization: Bearer {{token}}
 
 ### Create a requirement (type by prefix or name); copy the id from the response
 POST {{host}}/projects/WREQ/items
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 { "type": "REQ", "path": "~/requirements/functional", "fields": { "title": "Pin a project", "kind": "functional", "priority": "must", "estimate": 3, "text": "A project is pinned to one workflow version." } }
 
 ### Create an acceptance criterion that verifies the requirement (fill in the id)
 POST {{host}}/projects/WREQ/items
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 { "type": "AC", "path": "~/requirements/functional", "fields": { "title": "Pinned version", "given": "a project", "when": "the workflow changes", "then": "the project keeps its version" }, "links": { "verifies": ["<requirement id>"] } }
 
 ### Update an item: revision is the one you read (409 if the item changed since), fields replace all fields
 PUT {{host}}/projects/WREQ/items/<item id>
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 { "revision": 1, "fields": { "title": "Pin a project", "kind": "functional", "text": "Changed text." } }
 
 ### Change the status of an item (fill in the id)
 PUT {{host}}/projects/WREQ/items/<item id>/status
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 { "revision": 2, "status": "approved" }
 
 ### The versions of an item, then one version with its fields
 GET {{host}}/projects/WREQ/items/<item id>/versions
+Authorization: Bearer {{token}}
 
 ###
 GET {{host}}/projects/WREQ/items/<item id>/versions/1
+Authorization: Bearer {{token}}
 
 ### Search: functional requirements
 GET {{host}}/projects/WREQ/items?REQ:field.kind=functional
+Authorization: Bearer {{token}}
 
 ### Search: everything under a path, then only the documents
 GET {{host}}/projects/WREQ/items?path=~/requirements
+Authorization: Bearer {{token}}
 
 ###
 GET {{host}}/projects/WREQ/items?kind=document
+Authorization: Bearer {{token}}
 
 ###
 GET {{host}}/projects/WREQ/items?q=delete project&status=draft
+Authorization: Bearer {{token}}
 
 ### Link the criterion to another requirement (fill in the ids)
 POST {{host}}/projects/WREQ/links
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 { "type": "verifies", "from": "<acceptance criterion id>", "to": "<requirement id>" }
 
 ### Links of one item
 GET {{host}}/projects/WREQ/links?item=<requirement id>
+Authorization: Bearer {{token}}
 
 ### Links to review: their target changed since they were last checked
 GET {{host}}/projects/WREQ/links?suspect=true
+Authorization: Bearer {{token}}
 
 ### Mark a link reviewed: version is the version of its target you checked
 PUT {{host}}/projects/WREQ/links/<link id>/review
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 { "version": 2 }
+
+### Who is signed in
+GET {{host}}/account
+Authorization: Bearer {{token}}
+
+### Make a token for an AI agent, shown only in this answer
+POST {{host}}/account/tokens
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "name": "Claude Code on my laptop", "days": 90 }
+
+### The tokens for AI agents, then withdraw one (fill in the id)
+GET {{host}}/account/tokens
+Authorization: Bearer {{token}}
+
+###
+DELETE {{host}}/account/tokens/<token id>
+Authorization: Bearer {{token}}
+
+### Change the password. All sign-ins end, also this one
+PUT {{host}}/account/password
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "currentPassword": "<password>", "newPassword": "<at least 12 characters>" }
+
+### Sign out
+POST {{host}}/sign-out
+Authorization: Bearer {{token}}

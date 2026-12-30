@@ -1,3 +1,4 @@
+using Wreq.Core.Users;
 using Wreq.Core.Workflows;
 
 namespace Wreq.Core.Items;
@@ -36,13 +37,13 @@ public sealed record StoredItem(
     string Status,
     IReadOnlyDictionary<string, FieldValue> Fields,
     DateTime CreatedAtUtc,
-    string CreatedBy,
+    UserReference CreatedBy,
     DateTime UpdatedAtUtc,
-    string UpdatedBy,
+    UserReference UpdatedBy,
     bool LeftInitialStatus = false);
 
 /// <summary>One version of an item, without its field values.</summary>
-public sealed record ItemVersionSummary(int Version, string Status, DateTime CreatedAtUtc, string CreatedBy);
+public sealed record ItemVersionSummary(int Version, string Status, DateTime CreatedAtUtc, UserReference CreatedBy);
 
 /// <summary>One version of an item with its field values.</summary>
 public sealed record ItemVersionDetails(
@@ -50,7 +51,7 @@ public sealed record ItemVersionDetails(
     string Status,
     IReadOnlyDictionary<string, FieldValue> Fields,
     DateTime CreatedAtUtc,
-    string CreatedBy);
+    UserReference CreatedBy);
 
 /// <param name="Type">The item type's name (<c>requirement</c>) or prefix (<c>REQ</c>).</param>
 /// <param name="Path">Leave out to put the item at the project root, <c>~</c>.</param>

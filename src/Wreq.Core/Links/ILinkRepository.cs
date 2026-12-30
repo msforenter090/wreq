@@ -1,3 +1,5 @@
+using Wreq.Core.Users;
+
 namespace Wreq.Core.Links;
 
 /// <summary>Data provider for links between items. Removed links are kept (with a removal stamp) but never returned.</summary>
@@ -19,10 +21,10 @@ public interface ILinkRepository
     /// <paramref name="initialStatus"/>.
     /// </returns>
     Task<bool> SetReviewedAsync(
-        string projectKey, Guid id, int version, string initialStatus, DateTime reviewedAtUtc, string reviewedBy, CancellationToken ct = default);
+        string projectKey, Guid id, int version, string initialStatus, DateTime reviewedAtUtc, UserReference reviewedBy, CancellationToken ct = default);
 
     /// <summary>Marks the link removed; it is kept for history.</summary>
     /// <param name="keepOne">Refuse to remove the last active link of its type from its item.</param>
     Task<LinkRemoval> RemoveAsync(
-        string projectKey, Guid id, bool keepOne, DateTime removedAtUtc, string removedBy, CancellationToken ct = default);
+        string projectKey, Guid id, bool keepOne, DateTime removedAtUtc, UserReference removedBy, CancellationToken ct = default);
 }

@@ -2,7 +2,8 @@
 # Makes the local database again from the examples, for example after a change of the data model.
 #
 # The new database is made next to the old one and only takes its place when everything worked. The old one is kept as a
-# backup, with the time in its name. Anything that was only entered through the API or the web UI is not in the new one.
+# backup, with the time in its name. Users, their sign-ins and tokens are copied from the old one. Anything else that was
+# only entered through the API or the web UI is not in the new one.
 set -euo pipefail
 
 repository="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -53,6 +54,11 @@ for example in wreq wreq-ui; do
   done
 done
 
+users='There is no user yet. Add yourself: dotnet run --project src/Wreq.Api -- add-user <email> "<name>"'
+if [[ -e $database ]]; then
+  users="$(ConnectionStrings__Wreq="Data Source=$new" dotnet run --no-build --no-launch-profile --project "$api" -- copy-users "$database")"
+fi
+
 trap - ERR
 if [[ -e $database ]]; then
   move "$database" "$backup"
@@ -60,3 +66,4 @@ if [[ -e $database ]]; then
 fi
 move "$new" "$database"
 echo "New database: $database"
+echo "$users"

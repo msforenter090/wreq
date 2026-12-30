@@ -43,7 +43,13 @@ public static class SeedCommands
 
         if (args is not [Workflow or Data, _])
         {
-            await error.WriteLineAsync($"Usage: {Workflow} <workflow file> | {Data} <seed file>");
+            await error.WriteLineAsync($"""
+                Usage: {Workflow} <workflow file>
+                       {Data} <seed file>
+                       {UserCommands.Add} <email> <name>
+                       {UserCommands.SetPassword} | {UserCommands.Deactivate} | {UserCommands.Activate} <email>
+                       {UserCommands.Copy} <older database>
+                """);
             return 2;
         }
 
@@ -119,7 +125,7 @@ public static class SeedCommands
         await output.WriteLineAsync($"Database: {(dataSource.Contains(":memory:", StringComparison.Ordinal) ? dataSource : Path.GetFullPath(dataSource))}");
     }
 
-    private static async Task WriteAsync(TextWriter writer, Error error)
+    internal static async Task WriteAsync(TextWriter writer, Error error)
     {
         await writer.WriteLineAsync($"{error.Code}: {error.Message}");
         foreach (var detail in error.Details ?? [])

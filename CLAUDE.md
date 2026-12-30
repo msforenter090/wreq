@@ -17,7 +17,9 @@ of the responses, so a changed response must be followed there. See `README.md` 
   `search_items` with a few words, then `get_item` with the id it gives. `describe_project` shows the types, statuses and paths to
   filter by; `list_suspect_links` what a change has put in doubt. The tools only read
 - The server is part of the API (http://localhost:5080/mcp) and set up in `.mcp.json`. If its tools are missing, ask the user to start
-  the API (`dotnet run --project src/Wreq.Api`) and to reconnect `wreq` in `/mcp`. Changed items are seen
+  the API (`dotnet run --project src/Wreq.Api`) and to reconnect `wreq` in `/mcp`. It needs a token in the environment variable
+  `WREQ_TOKEN`, which the user creates on the page **Account** of the web UI; never ask for the token itself, or print it. Reconnecting does
+  not help after a change of the token, only starting `claude` again; `claude mcp list` says why it does not connect. Changed items are seen
   at once, but after a change of the code the API has to be started again
 - Without it, read `examples/wreq/seed.yaml` and `examples/wreq/requirements/`. These files are also where requirements are changed:
   what is only in the database is gone after the next `scripts/reseed.sh`
@@ -26,16 +28,17 @@ of the responses, so a changed response must be followed there. See `README.md` 
 - Done: workflow files (parse, validate, versioned storage, validate-only endpoint), projects pinned to a workflow version
   (create, read, delete), the item types of a project (`GET /projects/{key}/item-types`), items (create, read, update, search,
   versions, status changes) and links
-  (create, read, list, remove), an MCP server with tools that only read, and the seed commands (`seed-workflow`, `seed-data`) that
-  fill a database from files
+  (create, read, list, remove), users who sign in with email and password, read-only tokens for AI agents, an MCP server with tools that
+  only read, the seed commands (`seed-workflow`, `seed-data`) that fill a database from files, and commands for users
+- Users for now: no roles, so every user can do everything; they are added and made inactive with commands, never deleted
 - Items for now: any status can follow any other, status changes are not kept as history, no deleting
   (only a whole project can be deleted).
-- Next: deleting items, authentication and users, baselines,
-  review and approval. Plans in `docs/plans/`
+- Next: roles, deleting items, baselines, review and approval. Plans in `docs/plans/`
 - Put off by decision: MCP tools that write. `examples/wreq/requirements/REQ-49.md` says what has to be solved first
 - Out of scope for now: status transitions and per-role permissions in workflow files, process rules, upgrading a
   project to a newer workflow version, public deployment,
-  clients logging in themselves (clients are modelled as users with the reviewer role)
+  clients signing in themselves (they come with roles, as users with the reviewer role), resetting a password by email, invitations,
+  sign-in with Google or GitHub
 - Deferred, to be discussed before any design work: attachments on items, and file types other than Markdown
   (docx, PDF, images)
 
@@ -52,13 +55,14 @@ of the responses, so a changed response must be followed there. See `README.md` 
 - Other platforms: the SDK from https://dotnet.microsoft.com/download includes the pack
 
 ## Layout
-- `src/Wreq.Core`: domain logic with no database or HTTP code. Per feature folder (`Workflows/`, `Projects/`, `Items/`, `Links/`, `Seeding/`):
+- `src/Wreq.Core`: domain logic with no database or HTTP code. Per feature folder (`Workflows/`, `Projects/`, `Items/`, `Links/`, `Users/`, `Seeding/`):
   the service interface and implementation (`IWorkflowService`/`WorkflowService`), the data provider interface
   (`IWorkflowRepository`), and the models (`StoredWorkflow`, `WorkflowSummary`, ...). Also `Result<T>`, errors, workflow parsing
 - `src/Wreq.Infrastructure`: EF Core `WreqDbContext`, `DatabaseSetup` (creates the tables), and the data providers (`EfWorkflowRepository`, `EfProjectRepository`).
   Data providers are `internal`; `Wreq.IntegrationTests` sees them through `InternalsVisibleTo`
 - `src/Wreq.Api`: Minimal API endpoints in `Endpoints/`, which depend only on the service interfaces; `Wreq.Api.http` has sample requests.
-  `Commands/SeedCommands.cs` has the `seed-workflow` and `seed-data` commands. `Mcp/` is the MCP server at `/mcp`: `McpSetup` (registration
+  `Security/` reads the token of a request and decides who may use an endpoint (`SecuritySetup`), and has the password hasher.
+  `Commands/` has the commands: `SeedCommands` and `UserCommands`. `Mcp/` is the MCP server at `/mcp`: `McpSetup` (registration
   and the instructions for agents), `WreqTools` (the tools, which only call services), `McpText` (writes their answers)
 - `examples/`: a folder per project, each with a `workflow.yaml` and a `seed.yaml`; tests load all four. The text of each
   requirement is in `requirements/<id>.md`, that of each document in `docs/`; the seed names the file (`text: { file: ... }`). `wreq/` has the workflow
@@ -91,8 +95,11 @@ of the responses, so a changed response must be followed there. See `README.md` 
     with its items and links, through the Core services in one transaction. Fills a new project, or an existing empty
     one on the same workflow. Format: header of `examples/wreq/seed.yaml`. `SeedParser` checks that a file it names stays in
     the folder of the seed file; the command reads it
+- Users: `add-user <email> "<name>"`, `set-password <email>`, `deactivate-user <email>`, `activate-user <email>`, in the same way
+  (`dotnet run --project src/Wreq.Api -- add-user ...`). They ask for the password; it is never an argument
 - Make the database again from both examples, after a change of the data model: `scripts/reseed.sh`. It keeps the old file as
-  a backup, and refuses while the API is running
+  a backup, and refuses while the API is running. Users and their tokens are copied from the old file with `copy-users`, but only
+  if their own tables have not changed
 - Add a project to the solution with `dotnet sln add --include-references false <path>`; without the flag the .NET 11 CLI
   tries to add referenced projects again and fails
 
@@ -110,7 +117,7 @@ of the responses, so a changed response must be followed there. See `README.md` 
 ## Configuration
 - `ConnectionStrings:Wreq` (default `Data Source=wreq.db` in `appsettings.json`). The path is relative to the folder the API is
   started from; override with the environment variable `ConnectionStrings__Wreq`
-- `AllowedHosts` accepts only localhost, because there is no login yet; without it a website could reach the API through the browser
+- `AllowedHosts` accepts only localhost, because there is no HTTPS yet; without it a website could reach the API through the browser
   (its name can be made to point to this computer)
 - `Database:CreateOnStartup` (default `true`); the endpoint tests set it to `false` because they use no database
 
@@ -136,7 +143,14 @@ of the responses, so a changed response must be followed there. See `README.md` 
 - Deleting a project deletes its items, versions, field values and links for good, removed links included, in one transaction;
   its workflow stays. It is the only thing that deletes item versions. A new table that belongs to a project must be added
   to `EfProjectRepository.DeleteAsync`; the foreign keys (`Restrict`) refuse the delete until then
-- Until users exist, `CreatedBy` / `UpdatedBy` / `RemovedBy` are `SystemUser.Name`
+- `CreatedBy`, `UpdatedBy`, `ReviewedBy` and `RemovedBy` point to a user, taken from `ICurrentUser`. Responses give id and name, never
+  the email address. Seeding records `SeedUser` ("Seed files"), with which nobody can sign in
+- Every request needs a token, also one to an unknown address (fallback policy in `SecuritySetup`); only an endpoint with
+  `AllowAnonymous()` does not. An agent's token may use GET, and other methods only where the endpoint has `OnlyReadsAttribute`;
+  `NotForAgentsAttribute` closes an endpoint for it completely. `AccessTests` goes through all endpoints, so a new one is covered
+- Passwords and tokens are stored only as hashes, never logged, and never part of an error. A refused sign-in never says why, and takes
+  as long for an unknown address as for a known one (`AccountService.SignInAsync`)
+- Making a user inactive deletes all their tokens in the same transaction, setting a password only their sign-ins: agents go on working
 - A project is pinned to one workflow version at creation. Uploading a changed workflow file creates version N+1;
   uploading an unchanged file creates nothing
 - Services return `Result<T>` for expected failures (validation, not found, conflict) and throw only for bugs;

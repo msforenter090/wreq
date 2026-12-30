@@ -4,7 +4,9 @@ using Microsoft.EntityFrameworkCore;
 using Wreq.Api.Commands;
 using Wreq.Api.Endpoints;
 using Wreq.Api.Mcp;
+using Wreq.Api.Security;
 using Wreq.Core;
+using Wreq.Core.Users;
 using Wreq.Infrastructure;
 using Wreq.Infrastructure.Persistence;
 
@@ -15,16 +17,21 @@ var connectionString = builder.Configuration.GetConnectionString("Wreq")
 builder.Services.AddWreqCore();
 builder.Services.AddWreqInfrastructure(connectionString);
 builder.Services.AddProblemDetails();
-builder.Services.AddOpenApi();
+builder.Services.AddWreqOpenApi();
 builder.Services.AddWreqMcp();
+builder.Services.AddSingleton<IPasswordHasher, IdentityPasswordHasher>();
+builder.Services.AddWreqSecurity();
 builder.Services.ConfigureHttpJsonOptions(o =>
     o.SerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase)));
 
-var seeding = SeedCommands.IsCommand(args);
-if (seeding)
+var command = SeedCommands.IsCommand(args);
+if (command)
 {
-    // The seed commands print their own summary; EF's log of every SQL command would bury it.
+    // The commands print their own summary; EF's log of every SQL command would bury it.
     builder.Logging.AddFilter("Microsoft.EntityFrameworkCore", LogLevel.Warning);
+
+    // There is no request that says who is signed in.
+    builder.Services.AddSingleton<ICurrentUser>(new FixedCurrentUser(SeedUser.Reference));
 }
 
 var app = builder.Build();
@@ -43,13 +50,19 @@ if (app.Configuration.GetValue("Database:CreateOnStartup", defaultValue: true))
             """);
         return 1;
     }
+
+    if (!command && !await scope.ServiceProvider.GetRequiredService<IUserService>().AnyAsync())
+    {
+        NoUserYet(app.Logger, UserCommands.AddFirst);
+    }
 }
 
-// `seed-workflow <file>` / `seed-data <file>`: fill the database and exit, without starting the web server.
+// `seed-workflow <file>`, `add-user <email> <name>` and the others: change the database and exit, without starting the web server.
 // An unknown command prints the usage and exits.
-if (seeding)
+if (command)
 {
-    return await SeedCommands.RunAsync(app.Services, args, Console.Out, Console.Error);
+    return await UserCommands.RunAsync(app.Services, args, ConsolePassword.Read, Console.Out, Console.Error)
+        ?? await SeedCommands.RunAsync(app.Services, args, Console.Out, Console.Error);
 }
 
 app.UseExceptionHandler();
@@ -57,7 +70,7 @@ app.UseStatusCodePages();
 
 if (app.Environment.IsDevelopment())
 {
-    app.MapOpenApi(); // GET /openapi/v1.json
+    app.MapOpenApi().AllowAnonymous(); // GET /openapi/v1.json
 
     // Swagger UI at /swagger, reading the document generated above.
     app.UseSwaggerUI(o =>
@@ -67,6 +80,11 @@ if (app.Environment.IsDevelopment())
     });
 }
 
+// Everything after this needs a token, see SecuritySetup. Swagger UI is before it: its page has no data, and asks for the token itself.
+app.UseAuthentication();
+app.UseAuthorization();
+
+app.MapAccountEndpoints();
 app.MapWorkflowEndpoints();
 app.MapProjectEndpoints();
 app.MapItemEndpoints();
@@ -77,4 +95,8 @@ app.Run();
 return 0;
 
 /// <summary>Exposed so API tests can use WebApplicationFactory&lt;Program&gt;.</summary>
-public partial class Program;
+public partial class Program
+{
+    [LoggerMessage(LogLevel.Warning, "{Message}")]
+    private static partial void NoUserYet(ILogger logger, string message);
+}

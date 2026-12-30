@@ -333,7 +333,7 @@ items:
     kind: constraint
     priority: must
     text: { file: requirements/REQ-33.md }
-    rationale: There is no login yet, so anyone who can reach the UI could change everything.
+    rationale: There is no HTTPS yet, so on a network passwords could be read on their way.
 
   - id: REQ-34
     type: requirement
@@ -361,17 +361,27 @@ items:
     priority: must
     text: { file: requirements/REQ-36.md }
 
-  # ---------------------------------------------------------------- Requirements: planned
-  # The later ones have no acceptance criterion yet: those are written when the details are decided.
+  # ---------------------------------------------------------------- Requirements: users
   - id: REQ-37
     type: requirement
-    path: ~/functional/planned/users
+    path: ~/functional/users
     title: Sign in
     kind: functional
     priority: must
     text: { file: requirements/REQ-37.md }
-    rationale: Needs users in the API first. After that the UI can be used from other computers.
+    rationale: Every change is recorded with the user who made it, so the UI has to know who that is.
 
+  - id: REQ-46
+    type: requirement
+    path: ~/functional/users
+    title: The user's own account
+    kind: functional
+    priority: must
+    text: { file: requirements/REQ-46.md }
+    rationale: Changing a password and connecting an agent should not need whoever runs wreq.
+
+  # ---------------------------------------------------------------- Requirements: planned
+  # The later ones have no acceptance criterion yet: those are written when the details are decided.
   - id: REQ-44
     type: requirement
     path: ~/functional/planned/users
@@ -479,6 +489,29 @@ items:
     purpose: Compare two versions of an item, or read an old one.
     address: /projects/{key}/history?item={id}&from={version}&to={version}
     implementation: src/Wreq.Web/Components/Shared/ItemHistory.razor
+
+  - id: SCR-10
+    type: screen
+    path: ~/screens
+    title: Sign-in page
+    purpose: Sign in. Everything else leads here first.
+    address: /sign-in
+    implementation: src/Wreq.Web/Components/Pages/SignInPage.razor
+
+  - id: SCR-11
+    type: screen
+    path: ~/screens
+    title: Sign in again
+    purpose: Go on after the sign-in has ended, without losing what is on the page. It is a box over any other screen.
+    implementation: src/Wreq.Web/Components/Shared/SignInAgain.razor
+
+  - id: SCR-12
+    type: screen
+    path: ~/screens
+    title: Account
+    purpose: See who is signed in, change the password, and give AI agents access.
+    address: /account
+    implementation: src/Wreq.Web/Components/Pages/AccountPage.razor
 
   # ---------------------------------------------------------------- Documents
   - id: DD-1
@@ -991,6 +1024,79 @@ items:
     when: The user opens its history and chooses to read version 2 in full
     then: All fields of version 2 are shown with their formatting, and the address leads to them
 
+  # ---------------------------------------------------------------- Acceptance criteria: users
+  - id: AC-63
+    type: acceptanceCriterion
+    path: ~/functional/users
+    title: The page that was asked for opens
+    given: A user who is not signed in, and a link to an item
+    when: The user opens the link and signs in
+    then: The item is shown
+
+  - id: AC-64
+    type: acceptanceCriterion
+    path: ~/functional/users
+    title: Refused sign-in explained
+    given: The sign-in page
+    when: The user signs in with a wrong password
+    then: The page says that the email address or the password is not right, keeps the email address, and forgets the password
+
+  - id: AC-65
+    type: acceptanceCriterion
+    path: ~/functional/users
+    title: Typed text survives the end of the sign-in
+    given: A form with text that is not saved yet, and a sign-in that has ended
+    when: The user saves, and types the password into the box that opens
+    then: The text was still there behind the box, and is now saved without a second click
+
+  - id: AC-66
+    type: acceptanceCriterion
+    path: ~/functional/users
+    title: Signing out ends the sign-in everywhere
+    given: A user who is signed in
+    when: The user signs out
+    then: The next page leads to the sign-in, and the API refuses the token of this sign-in
+
+  - id: AC-67
+    type: acceptanceCriterion
+    path: ~/functional/users
+    title: The browser cannot read the sign-in
+    given: A user who has just signed in
+    when: A script in the page reads all cookies, and someone searches the page for the token
+    then: Neither finds it
+
+  - id: AC-68
+    type: acceptanceCriterion
+    path: ~/functional/users
+    title: Signing in does not lead to another site
+    given: A link to the sign-in page that names the page of another site as the next one
+    when: The user follows it and signs in
+    then: The list of projects opens
+
+  - id: AC-69
+    type: acceptanceCriterion
+    path: ~/functional/users
+    title: Password changed
+    given: A user who is signed in on two computers
+    when: The user changes the password on the account page of one of them
+    then: This page goes on without asking, and the other computer has to sign in again
+
+  - id: AC-70
+    type: acceptanceCriterion
+    path: ~/functional/users
+    title: New token shown once
+    given: The account page
+    when: The user creates a token, copies it, and closes the message
+    then: The list has the name of the token, and the token itself is nowhere on the page, also after loading it again
+
+  - id: AC-71
+    type: acceptanceCriterion
+    path: ~/functional/users
+    title: Withdrawing a token asks first
+    given: A token for an agent
+    when: The user chooses to withdraw it
+    then: It is withdrawn only after one more click, and is then gone from the list
+
   # ---------------------------------------------------------------- Decisions
   # These were made before this file was written, so set them to accepted after loading it: a seed has no statuses.
   - id: ADR-1
@@ -1060,6 +1166,9 @@ links:
   - { type: implements, from: SCR-7, to: REQ-40 }
   - { type: implements, from: SCR-8, to: REQ-35 }
   - { type: implements, from: SCR-9, to: REQ-36 }
+  - { type: implements, from: SCR-10, to: REQ-37 }
+  - { type: implements, from: SCR-11, to: REQ-37 }
+  - { type: implements, from: SCR-12, to: REQ-46 }
   - { type: verifies, from: AC-1, to: REQ-1 }
   - { type: verifies, from: AC-2, to: REQ-1 }
   - { type: verifies, from: AC-3, to: REQ-2 }
@@ -1123,10 +1232,20 @@ links:
   - { type: verifies, from: AC-60, to: REQ-42 }
   - { type: verifies, from: AC-61, to: REQ-43 }
   - { type: verifies, from: AC-62, to: REQ-43 }
+  - { type: verifies, from: AC-63, to: REQ-37 }
+  - { type: verifies, from: AC-64, to: REQ-37 }
+  - { type: verifies, from: AC-65, to: REQ-37 }
+  - { type: verifies, from: AC-66, to: REQ-37 }
+  - { type: verifies, from: AC-67, to: REQ-37 }
+  - { type: verifies, from: AC-68, to: REQ-37 }
+  - { type: verifies, from: AC-69, to: REQ-46 }
+  - { type: verifies, from: AC-70, to: REQ-46 }
+  - { type: verifies, from: AC-71, to: REQ-46 }
   - { type: derivesFrom, from: REQ-42, to: REQ-1 }
   - { type: derivesFrom, from: REQ-43, to: REQ-1 }
   - { type: derivesFrom, from: REQ-44, to: REQ-37 }
   - { type: derivesFrom, from: REQ-45, to: REQ-37 }
+  - { type: derivesFrom, from: REQ-46, to: REQ-37 }
   - { type: derivesFrom, from: REQ-3, to: REQ-2 }
   - { type: derivesFrom, from: REQ-4, to: REQ-2 }
   - { type: derivesFrom, from: REQ-5, to: REQ-4 }

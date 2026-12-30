@@ -3,8 +3,10 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
+using Wreq.Core.Users;
 
 namespace Wreq.IntegrationTests;
 
@@ -20,6 +22,32 @@ public sealed class EndToEndTests : IDisposable
         _factory = new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
             b.UseSetting("ConnectionStrings:Wreq", $"Data Source={_databasePath};Pooling=False"));
         _client = _factory.CreateClient();
+        _client.DefaultRequestHeaders.Authorization = new("Bearer", SignInAsNewUser("ana@example.com", "Ana"));
+    }
+
+    private const string Password = "correct horse battery";
+
+    /// <summary>Adds a user as the command does, and signs in over HTTP.</summary>
+    private string SignInAsNewUser(string email, string name)
+    {
+        using var scope = _factory.Services.CreateScope();
+        Assert.True(scope.ServiceProvider.GetRequiredService<IUserService>().AddAsync(new NewUser(email, name, Password)).GetAwaiter().GetResult().IsSuccess);
+        return SignInAsync(email).GetAwaiter().GetResult();
+    }
+
+    private async Task<string> SignInAsync(string email)
+    {
+        var response = await _client.PostAsJsonAsync(new Uri("/sign-in", UriKind.Relative), new { email, password = Password });
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        return body.RootElement.GetProperty("token").GetString()!;
+    }
+
+    private HttpClient ClientWith(string token)
+    {
+        var client = _factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new("Bearer", token);
+        return client;
     }
 
     public void Dispose()
@@ -241,6 +269,103 @@ public sealed class EndToEndTests : IDisposable
         Assert.Equal(HttpStatusCode.Conflict, (await _client.DeleteAsync(created.Headers.Location)).StatusCode);
         using var left = JsonDocument.Parse(await _client.GetStringAsync(links));
         Assert.Equal(second, left.RootElement.EnumerateArray().Single().GetProperty("to").GetProperty("id").GetString());
+    }
+
+    // AC-92
+    [Fact]
+    public async Task Every_change_is_recorded_with_the_user_who_made_it()
+    {
+        await UploadAsync(ExampleWorkflow());
+        await _client.PostAsJsonAsync(new Uri("/projects", UriKind.Relative), new { key = "WREQ", name = "wreq", workflow = new { name = "wreq" } });
+        var requirement = await CreateItemAsync(new { type = "REQ", fields = new { title = "First", kind = "functional", text = "t" } });
+        await CreateItemAsync(new
+        {
+            type = "AC", fields = new { title = "Pinned", given = "g", when = "w", then = "t" }, links = new { verifies = new[] { requirement } },
+        });
+        var item = new Uri($"/projects/WREQ/items/{requirement}", UriKind.Relative);
+        using var ben = ClientWith(SignInAsNewUser("ben@example.com", "Ben"));
+
+        await ben.PutAsJsonAsync(new Uri($"{item}/status", UriKind.Relative), new { revision = 1, status = "approved" });
+        Assert.Equal(("Ana", "Ben"), Names(await _client.GetStringAsync(item), "createdBy", "updatedBy"));
+        await ben.PutAsJsonAsync(item, new { revision = 2, fields = new { title = "Second", kind = "functional", text = "t" } });
+        await ben.PutAsJsonAsync(new Uri($"{item}/status", UriKind.Relative), new { revision = 3, status = "approved" });
+
+        using var versions = JsonDocument.Parse(await _client.GetStringAsync(new Uri($"{item}/versions", UriKind.Relative)));
+        Assert.Equal(["Ana", "Ben"], versions.RootElement.EnumerateArray().Select(v => v.GetProperty("createdBy").GetProperty("name").GetString()));
+        using var links = JsonDocument.Parse(await _client.GetStringAsync(new Uri("/projects/WREQ/links", UriKind.Relative)));
+        var link = links.RootElement[0].GetProperty("id").GetString();
+        var review = await ben.PutAsJsonAsync(new Uri($"/projects/WREQ/links/{link}/review", UriKind.Relative), new { version = 2 });
+        Assert.Equal(("Ana", "Ben"), Names(await review.Content.ReadAsStringAsync(), "createdBy", "reviewedBy"));
+        foreach (var path in new[] { $"{item}", $"{item}/versions/2", "/projects/WREQ/links" })
+        {
+            Assert.DoesNotContain("example.com", await _client.GetStringAsync(new Uri(path, UriKind.Relative)), StringComparison.Ordinal);
+        }
+
+        static (string?, string?) Names(string json, string first, string second)
+        {
+            using var body = JsonDocument.Parse(json);
+            return (body.RootElement.GetProperty(first).GetProperty("name").GetString(), body.RootElement.GetProperty(second).GetProperty("name").GetString());
+        }
+    }
+
+    // AC-93, AC-94, AC-97, AC-98
+    [Fact]
+    public async Task Sign_ins_and_tokens_stop_working_when_they_should()
+    {
+        var (projects, tokens) = (new Uri("/projects", UriKind.Relative), new Uri("/account/tokens", UriKind.Relative));
+        using var second = ClientWith(await SignInAsync("ana@example.com"));
+        async Task<(HttpClient Client, string Id)> CreateTokenAsync()
+        {
+            using var body = JsonDocument.Parse(await (await _client.PostAsJsonAsync(tokens, new { name = "Agent" })).Content.ReadAsStringAsync());
+            return (ClientWith(body.RootElement.GetProperty("token").GetString()!), body.RootElement.GetProperty("id").GetString()!);
+        }
+
+        async Task<HttpStatusCode> ReadAsync(HttpClient client) => (await client.GetAsync(projects)).StatusCode;
+        var (withdrawn, id) = await CreateTokenAsync();
+        var (agent, _) = await CreateTokenAsync();
+
+        // An agent reads, but changes nothing. Its token works until it is withdrawn.
+        Assert.Equal(HttpStatusCode.OK, await ReadAsync(withdrawn));
+        Assert.Equal(HttpStatusCode.Forbidden, (await withdrawn.PostAsJsonAsync(projects, new { key = "X", name = "x" })).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await _client.DeleteAsync(new Uri($"/account/tokens/{id}", UriKind.Relative))).StatusCode);
+        Assert.Equal((HttpStatusCode.Unauthorized, HttpStatusCode.OK), (await ReadAsync(withdrawn), await ReadAsync(agent)));
+
+        // Signing out ends one sign-in, a new password all of them, but not the tokens of agents.
+        using (var third = ClientWith(await SignInAsync("ana@example.com")))
+        {
+            await third.PostAsync(new Uri("/sign-out", UriKind.Relative), null);
+            Assert.Equal((HttpStatusCode.Unauthorized, HttpStatusCode.OK), (await ReadAsync(third), await ReadAsync(second)));
+        }
+
+        var change = await _client.PutAsJsonAsync(
+            new Uri("/account/password", UriKind.Relative), new { currentPassword = Password, newPassword = "another password" });
+        Assert.Equal(HttpStatusCode.NoContent, change.StatusCode);
+        Assert.Equal((HttpStatusCode.Unauthorized, HttpStatusCode.Unauthorized, HttpStatusCode.OK), (await ReadAsync(_client), await ReadAsync(second), await ReadAsync(agent)));
+
+        // An inactive user has nothing left.
+        using var scope = _factory.Services.CreateScope();
+        await scope.ServiceProvider.GetRequiredService<IUserService>().SetActiveAsync("ana@example.com", false);
+        Assert.Equal(HttpStatusCode.Unauthorized, await ReadAsync(agent));
+        withdrawn.Dispose();
+        agent.Dispose();
+    }
+
+    // AC-102
+    [Fact]
+    public async Task Neither_passwords_nor_tokens_are_in_the_database()
+    {
+        var token = await SignInAsync("ana@example.com");
+
+        var files = Directory.GetFiles(Path.GetTempPath(), Path.GetFileName(_databasePath) + "*");
+        Assert.NotEmpty(files);
+        foreach (var file in files)
+        {
+            var content = Encoding.Latin1.GetString(await File.ReadAllBytesAsync(file));
+            Assert.DoesNotContain(Password, content, StringComparison.Ordinal);
+            Assert.DoesNotContain(token, content, StringComparison.Ordinal);
+        }
+
+        Assert.Contains(TokenSecret.Hash(token), string.Concat(files.Select(f => Encoding.Latin1.GetString(File.ReadAllBytes(f)))), StringComparison.Ordinal);
     }
 
     [Fact]

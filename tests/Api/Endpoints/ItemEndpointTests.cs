@@ -20,7 +20,7 @@ public sealed class ItemEndpointTests : IDisposable
     private static StoredItem Item() => new(
         Id, "WREQ", "requirement", ItemPath.Parse("~/requirements").Value!, 1, 7, "draft",
         new Dictionary<string, FieldValue> { ["title"] = FieldValue.Text("Pin"), ["estimate"] = FieldValue.Integer(3) },
-        Now, SystemUser.Name, Now, SystemUser.Name);
+        Now, Ana, Now, Ana);
 
     [Fact]
     public async Task Post_maps_the_body_to_create_once_and_returns_201_with_location()
@@ -56,7 +56,7 @@ public sealed class ItemEndpointTests : IDisposable
         Assert.Equal(7, root.GetProperty("revision").GetInt32());
         Assert.Equal("Pin", root.GetProperty("fields").GetProperty("title").GetString());
         Assert.Equal(3, root.GetProperty("fields").GetProperty("estimate").GetInt64());
-        Assert.Equal(SystemUser.Name, root.GetProperty("createdBy").GetString());
+        Assert.Equal((Ana.Id, Ana.Name), (root.GetProperty("createdBy").GetProperty("id").GetGuid(), root.GetProperty("createdBy").GetProperty("name").GetString()));
         await _api.Items.Received(1).GetAsync("WREQ", Id, Arg.Any<CancellationToken>());
     }
 
@@ -184,7 +184,7 @@ public sealed class ItemEndpointTests : IDisposable
     public async Task Get_versions_lists_them_without_fields()
     {
         _api.Items.ListVersionsAsync("WREQ", Id, Arg.Any<CancellationToken>())
-            .Returns(new List<ItemVersionSummary> { new(1, "approved", Now, SystemUser.Name), new(2, "draft", Now, SystemUser.Name) });
+            .Returns(new List<ItemVersionSummary> { new(1, "approved", Now, Ana), new(2, "draft", Now, Ana) });
 
         using var body = JsonDocument.Parse(await _api.Client.GetStringAsync(Url($"/projects/WREQ/items/{Id}/versions")));
 
@@ -197,7 +197,7 @@ public sealed class ItemEndpointTests : IDisposable
     public async Task Get_version_returns_its_plain_field_values()
     {
         _api.Items.GetVersionAsync("WREQ", Id, 1, Arg.Any<CancellationToken>())
-            .Returns(new ItemVersionDetails(1, "approved", Item().Fields, Now, SystemUser.Name));
+            .Returns(new ItemVersionDetails(1, "approved", Item().Fields, Now, Ana));
 
         using var body = JsonDocument.Parse(await _api.Client.GetStringAsync(Url($"/projects/WREQ/items/{Id}/versions/1")));
 

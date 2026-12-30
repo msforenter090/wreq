@@ -25,7 +25,7 @@ public class ItemServiceTests
         _items.ListVersionsAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns([]);
     }
 
-    private ItemService CreateService() => new(_items, _projects, _workflows, _clock);
+    private ItemService CreateService() => new(_items, _projects, _workflows, TestUser.Current, _clock);
 
     private static Dictionary<string, object?> RequirementFields() => new()
     {
@@ -37,7 +37,7 @@ public class ItemServiceTests
     private static StoredItem Existing() => new(
         ItemId, TestProject.Key, "requirement", ItemPath.Parse("~/requirements").Value!, 1, 5, "draft",
         new Dictionary<string, FieldValue> { ["title"] = FieldValue.Text("Old") },
-        FixedClock.Default.UtcDateTime.AddDays(-1), SystemUser.Name, FixedClock.Default.UtcDateTime.AddDays(-1), SystemUser.Name);
+        FixedClock.Default.UtcDateTime.AddDays(-1), TestUser.Reference, FixedClock.Default.UtcDateTime.AddDays(-1), TestUser.Reference);
 
     // Approved at version 2, with the same field values RequirementFields() gives.
     private static StoredItem Approved() => Existing() with
@@ -69,8 +69,8 @@ public class ItemServiceTests
         var item = result.Value!;
         Assert.Equal(("requirement", "/requirements", 1, "draft"), (item.Type, item.Path.Value, item.Version, item.Status));
         Assert.Equal(FieldValue.Markdown("A project is pinned."), item.Fields["text"]);
-        Assert.Equal((_clock.Now.UtcDateTime, SystemUser.Name), (item.CreatedAtUtc, item.CreatedBy));
-        Assert.Equal((_clock.Now.UtcDateTime, SystemUser.Name), (item.UpdatedAtUtc, item.UpdatedBy));
+        Assert.Equal((_clock.Now.UtcDateTime, TestUser.Reference), (item.CreatedAtUtc, item.CreatedBy));
+        Assert.Equal((_clock.Now.UtcDateTime, TestUser.Reference), (item.UpdatedAtUtc, item.UpdatedBy));
         Assert.Equal(1, item.Revision);
         Assert.NotEqual(Guid.Empty, item.Id);
         await _items.Received(1).AddAsync(item, Arg.Is<IReadOnlyList<NewLink>>(l => l.Count == 0), Arg.Any<CancellationToken>());
@@ -487,7 +487,7 @@ public class ItemServiceTests
     [Fact]
     public async Task List_versions_asks_the_repository_once()
     {
-        ItemVersionSummary[] versions = [new(1, "approved", FixedClock.Default.UtcDateTime, SystemUser.Name)];
+        ItemVersionSummary[] versions = [new(1, "approved", FixedClock.Default.UtcDateTime, TestUser.Reference)];
         _items.ListVersionsAsync(TestProject.Key, ItemId, Arg.Any<CancellationToken>()).Returns(versions);
 
         var result = await CreateService().ListVersionsAsync(TestProject.Key, ItemId);
@@ -508,7 +508,7 @@ public class ItemServiceTests
     [Fact]
     public async Task Get_version_asks_the_repository_once()
     {
-        var version = new ItemVersionDetails(1, "approved", Approved().Fields, FixedClock.Default.UtcDateTime, SystemUser.Name);
+        var version = new ItemVersionDetails(1, "approved", Approved().Fields, FixedClock.Default.UtcDateTime, TestUser.Reference);
         _items.GetVersionAsync(TestProject.Key, ItemId, 1, Arg.Any<CancellationToken>()).Returns(version);
 
         var result = await CreateService().GetVersionAsync(TestProject.Key, ItemId, 1);
@@ -606,8 +606,8 @@ public class ItemServiceTests
         await _items.Received(1).AddAsync(
             item,
             Arg.Is<IReadOnlyList<NewLink>>(l => l.Count == 2 && l[0].Id != l[1].Id &&
-                l[0] == new NewLink(l[0].Id, TestProject.Key, "verifies", item.Id, TargetA, 3, _clock.Now.UtcDateTime, SystemUser.Name) &&
-                l[1] == new NewLink(l[1].Id, TestProject.Key, "verifies", item.Id, TargetB, 1, _clock.Now.UtcDateTime, SystemUser.Name)),
+                l[0] == new NewLink(l[0].Id, TestProject.Key, "verifies", item.Id, TargetA, 3, _clock.Now.UtcDateTime, TestUser.Reference) &&
+                l[1] == new NewLink(l[1].Id, TestProject.Key, "verifies", item.Id, TargetB, 1, _clock.Now.UtcDateTime, TestUser.Reference)),
             Arg.Any<CancellationToken>());
         Assert.Equal(2, _items.ReceivedCalls().Count());
     }

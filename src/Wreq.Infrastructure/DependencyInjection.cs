@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Wreq.Core.Items;
 using Wreq.Core.Links;
 using Wreq.Core.Projects;
+using Wreq.Core.Users;
 using Wreq.Core.Workflows;
 using Wreq.Infrastructure.Persistence;
 using Wreq.Infrastructure.Repositories;
@@ -19,6 +20,8 @@ public static class DependencyInjection
         services.AddScoped<IProjectRepository, EfProjectRepository>();
         services.AddScoped<IItemRepository, EfItemRepository>();
         services.AddScoped<ILinkRepository, EfLinkRepository>();
+        services.AddScoped<IUserRepository, EfUserRepository>();
+        services.AddScoped<ITokenRepository, EfTokenRepository>();
         return services;
     }
 }
