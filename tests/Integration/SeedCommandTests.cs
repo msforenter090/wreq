@@ -4,6 +4,7 @@ using Wreq.Core;
 using Wreq.Core.Items;
 using Wreq.Core.Projects;
 using Wreq.Core.Seeding;
+using Wreq.Core.Users;
 using Wreq.Core.Workflows;
 using Wreq.Infrastructure;
 using Wreq.Infrastructure.Persistence;
@@ -26,6 +27,7 @@ public sealed class SeedCommandTests : IDisposable
         _services = new ServiceCollection()
             .AddWreqCore()
             .AddWreqInfrastructure($"Data Source={Path.Combine(_folder, "wreq.db")};Pooling=False")
+            .AddSingleton<ICurrentUser>(new FixedCurrentUser(SeedUser.Reference))
             .BuildServiceProvider();
         using var scope = _services.CreateScope();
         DatabaseSetup.CreateOrCheck(scope.ServiceProvider.GetRequiredService<WreqDbContext>());
@@ -114,6 +116,9 @@ public sealed class SeedCommandTests : IDisposable
         Assert.Equal(0, exit);
         Assert.Equal((1, 1, Example.Items.Count, Example.Links.Count), Count());
         Assert.Contains($"Seeded project WREQ (created), pinned to workflow wreq version 1: {Example.Items.Count} items, {Example.Links.Count} links.", _output.ToString(), StringComparison.Ordinal);
+        using var scope = _services.CreateScope();
+        var items = (await scope.ServiceProvider.GetRequiredService<IItemService>().ListAsync("WREQ", ItemSearch.All)).Value!;
+        Assert.All(items, i => Assert.Equal((SeedUser.Reference, SeedUser.Reference), (i.CreatedBy, i.UpdatedBy)));
     }
 
     // AC-75

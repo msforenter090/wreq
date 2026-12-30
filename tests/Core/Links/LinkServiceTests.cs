@@ -4,6 +4,7 @@ using Wreq.Core.Items;
 using Wreq.Core.Links;
 using Wreq.Core.Projects;
 using Wreq.Core.Tests.Items;
+using Wreq.Core.Users;
 using Wreq.Core.Workflows;
 
 namespace Wreq.Core.Tests.Links;
@@ -28,15 +29,15 @@ public class LinkServiceTests
         _links.TryAddAsync(Arg.Any<NewLink>(), Arg.Any<CancellationToken>()).Returns(true);
     }
 
-    private LinkService CreateService() => new(_links, _items, _projects, _workflows, _clock);
+    private LinkService CreateService() => new(_links, _items, _projects, _workflows, TestUser.Current, _clock);
 
     private static StoredItem Item(Guid id, string type) => new(
         id, TestProject.Key, type, ItemPath.Root, 1, 1, "draft", new Dictionary<string, FieldValue>(),
-        FixedClock.Default.UtcDateTime, SystemUser.Name, FixedClock.Default.UtcDateTime, SystemUser.Name);
+        FixedClock.Default.UtcDateTime, TestUser.Reference, FixedClock.Default.UtcDateTime, TestUser.Reference);
 
     private static StoredLink Stored(string type = "verifies", int targetVersion = 1, int reviewed = 1) => new(
         LinkId, TestProject.Key, type, new LinkEnd(Criterion, "acceptanceCriterion", 1), new LinkEnd(Requirement, "requirement", targetVersion),
-        reviewed, FixedClock.Default.UtcDateTime, SystemUser.Name);
+        reviewed, FixedClock.Default.UtcDateTime, TestUser.Reference);
 
     [Fact]
     public async Task Create_looks_up_both_items_once_and_adds_the_link_once()
@@ -49,7 +50,7 @@ public class LinkServiceTests
         await _items.Received(1).GetAsync(TestProject.Key, Criterion, Arg.Any<CancellationToken>());
         await _items.Received(1).GetAsync(TestProject.Key, Requirement, Arg.Any<CancellationToken>());
         await _links.Received(1).TryAddAsync(
-            new NewLink(link.Id, TestProject.Key, "verifies", Criterion, Requirement, 1, _clock.Now.UtcDateTime, SystemUser.Name),
+            new NewLink(link.Id, TestProject.Key, "verifies", Criterion, Requirement, 1, _clock.Now.UtcDateTime, TestUser.Reference),
             Arg.Any<CancellationToken>());
         Assert.Single(_links.ReceivedCalls());
     }
@@ -160,7 +161,7 @@ public class LinkServiceTests
 
         Assert.True(result.IsSuccess);
         await _links.Received(1).RemoveAsync(
-            TestProject.Key, LinkId, keepOne, _clock.Now.UtcDateTime, SystemUser.Name, Arg.Any<CancellationToken>());
+            TestProject.Key, LinkId, keepOne, _clock.Now.UtcDateTime, TestUser.Reference, Arg.Any<CancellationToken>());
         Assert.Equal(2, _links.ReceivedCalls().Count());
     }
 
@@ -197,7 +198,7 @@ public class LinkServiceTests
     }
 
     private void Removal(LinkRemoval outcome) => _links.RemoveAsync(
-        TestProject.Key, LinkId, Arg.Any<bool>(), Arg.Any<DateTime>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(outcome);
+        TestProject.Key, LinkId, Arg.Any<bool>(), Arg.Any<DateTime>(), Arg.Any<UserReference>(), Arg.Any<CancellationToken>()).Returns(outcome);
 
     // AC-58
     [Theory]
@@ -221,7 +222,7 @@ public class LinkServiceTests
         _items.GetAsync(TestProject.Key, Requirement, Arg.Any<CancellationToken>())
             .Returns(Item(Requirement, "requirement") with { Version = targetVersion, Status = targetStatus });
         _links.SetReviewedAsync(
-            TestProject.Key, LinkId, Arg.Any<int>(), Arg.Any<string>(), Arg.Any<DateTime>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(true);
+            TestProject.Key, LinkId, Arg.Any<int>(), Arg.Any<string>(), Arg.Any<DateTime>(), Arg.Any<UserReference>(), Arg.Any<CancellationToken>()).Returns(true);
     }
 
     // AC-3
@@ -234,9 +235,9 @@ public class LinkServiceTests
 
         var link = result.Value!;
         Assert.Equal((false, 2, 2), (link.Suspect, link.ReviewedVersion, link.To.Version));
-        Assert.Equal((_clock.Now.UtcDateTime, SystemUser.Name), (link.ReviewedAtUtc!.Value, link.ReviewedBy));
+        Assert.Equal((_clock.Now.UtcDateTime, TestUser.Reference), (link.ReviewedAtUtc!.Value, link.ReviewedBy));
         await _links.Received(1).SetReviewedAsync(
-            TestProject.Key, LinkId, 2, "draft", _clock.Now.UtcDateTime, SystemUser.Name, Arg.Any<CancellationToken>());
+            TestProject.Key, LinkId, 2, "draft", _clock.Now.UtcDateTime, TestUser.Reference, Arg.Any<CancellationToken>());
         Assert.Equal(2, _links.ReceivedCalls().Count());
         Assert.Single(_items.ReceivedCalls());
     }
@@ -261,7 +262,7 @@ public class LinkServiceTests
     {
         Suspect();
         _links.SetReviewedAsync(
-            TestProject.Key, LinkId, 2, "draft", Arg.Any<DateTime>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(false);
+            TestProject.Key, LinkId, 2, "draft", Arg.Any<DateTime>(), Arg.Any<UserReference>(), Arg.Any<CancellationToken>()).Returns(false);
 
         var result = await CreateService().ReviewAsync(TestProject.Key, LinkId, 2);
 

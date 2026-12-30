@@ -3,6 +3,7 @@ using Wreq.Core.Common;
 using Wreq.Core.Items;
 using Wreq.Core.Links;
 using Wreq.Core.Projects;
+using Wreq.Core.Users;
 using Wreq.Core.Workflows;
 using Wreq.Infrastructure.Repositories;
 
@@ -39,7 +40,7 @@ public sealed class EfItemRepositoryTests : IDisposable
             ["estimate"] = FieldValue.Integer(3),
             ["text"] = FieldValue.Markdown("A project is pinned."),
         },
-        Now.AddMinutes(minute), SystemUser.Name, Now.AddMinutes(minute), SystemUser.Name);
+        Now.AddMinutes(minute), SeedUser.Reference, Now.AddMinutes(minute), SeedUser.Reference);
 
     private static ItemQuery Query(string[]? types = null, string? under = null, params FieldCondition[] conditions) =>
         new("WREQ", types ?? ["requirement", "acceptanceCriterion"], under is null ? null : ItemPath.Parse(under).Value!, conditions);
@@ -205,7 +206,7 @@ public sealed class EfItemRepositoryTests : IDisposable
         Assert.Equal((1, "approved", item.CreatedAtUtc), (old!.Version, old.Status, old.CreatedAtUtc));
         Assert.Equal(item.Fields.OrderBy(f => f.Key), old.Fields.OrderBy(f => f.Key));
         Assert.Equal(
-            [new ItemVersionSummary(1, "approved", item.CreatedAtUtc, SystemUser.Name), new ItemVersionSummary(2, "draft", next.UpdatedAtUtc, SystemUser.Name)],
+            [new ItemVersionSummary(1, "approved", item.CreatedAtUtc, SeedUser.Reference), new ItemVersionSummary(2, "draft", next.UpdatedAtUtc, SeedUser.Reference)],
             await Repository().ListVersionsAsync("WREQ", item.Id));
     }
 
@@ -348,7 +349,7 @@ public sealed class EfItemRepositoryTests : IDisposable
     }
 
     private static NewLink LinkTo(StoredItem from, Guid to, string type = "verifies") =>
-        new(Guid.NewGuid(), "WREQ", type, from.Id, to, 1, Now, SystemUser.Name);
+        new(Guid.NewGuid(), "WREQ", type, from.Id, to, 1, Now, SeedUser.Reference);
 
     [Fact]
     public async Task Item_is_stored_with_its_links()
@@ -361,7 +362,7 @@ public sealed class EfItemRepositoryTests : IDisposable
         await Repository().AddAsync(item, [link]);
 
         Assert.Equal(
-            new StoredLink(link.Id, "WREQ", "verifies", new LinkEnd(item.Id, "acceptanceCriterion", 1), new LinkEnd(target.Id, "requirement", 1), 1, Now, SystemUser.Name),
+            new StoredLink(link.Id, "WREQ", "verifies", new LinkEnd(item.Id, "acceptanceCriterion", 1), new LinkEnd(target.Id, "requirement", 1), 1, Now, SeedUser.Reference),
             await new EfLinkRepository(_database.CreateContext()).GetAsync("WREQ", link.Id));
     }
 

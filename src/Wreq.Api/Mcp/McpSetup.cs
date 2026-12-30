@@ -1,4 +1,5 @@
 using ModelContextProtocol.Protocol;
+using Wreq.Api.Security;
 
 namespace Wreq.Api.Mcp;
 
@@ -27,5 +28,7 @@ internal static class McpSetup
             .WithHttpTransport() // Stateless, the default: every call stands on its own, so restarting the API breaks no session.
             .WithTools<WreqTools>();
 
-    public static void MapWreqMcp(this IEndpointRouteBuilder app) => app.MapMcp(Route).ExcludeFromDescription();
+    // Every call is a POST. Tools that change something must not come under OnlyReads: it lets the token of an agent through.
+    public static void MapWreqMcp(this IEndpointRouteBuilder app) =>
+        app.MapMcp(Route).WithMetadata(new OnlyReadsAttribute()).ExcludeFromDescription();
 }

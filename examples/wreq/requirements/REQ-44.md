@@ -9,7 +9,7 @@ An AI coding agent can find and read the requirements of a project through an MC
 | `list_suspect_links` | Links in doubt after a change, with the version last reviewed and the current one |
 
 - The MCP server is part of the API, at the address `/mcp`.
-- It can only be reached from the same computer, as long as there are no users.
+- An agent needs the token of a user, as every other program does.
 - Drafts are included. The status is always shown, so an agent can tell a draft from an approved text.
 
 Changing items is a requirement of its own, for later.

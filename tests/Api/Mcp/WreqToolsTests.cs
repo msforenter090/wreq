@@ -62,11 +62,11 @@ public sealed class WreqToolsTests : IAsyncLifetime
     private static StoredItem Item(string type, string title, params (string Name, FieldValue Value)[] fields) => new(
         Guid.NewGuid(), "WREQ", type, ItemPath.Parse("~/functional").Value!, 1, 1, "draft",
         fields.Append(("title", FieldValue.Text(title))).ToDictionary(f => f.Item1, f => f.Item2),
-        Now, SystemUser.Name, Now, SystemUser.Name);
+        Now, Ana, Now, Ana);
 
     private static Link LinkOf(string type, StoredItem from, StoredItem to, int reviewed = 1) => new(
         Guid.NewGuid(), type, new LinkedItem(from.Id, from.Type, from.Version), new LinkedItem(to.Id, to.Type, to.Version),
-        reviewed < to.Version, reviewed, Now, SystemUser.Name);
+        reviewed < to.Version, reviewed, Now, Ana);
 
     private void ReturnItems(params StoredItem[] items) =>
         _api.Items.ListAsync("WREQ", Arg.Any<ItemSearch>(), Arg.Any<CancellationToken>()).Returns(items);
@@ -279,7 +279,7 @@ public sealed class WreqToolsTests : IAsyncLifetime
     {
         _api.Items.GetAsync("WREQ", Requirement.Id, Arg.Any<CancellationToken>()).Returns(Requirement with { Version = 2 });
         _api.Items.GetVersionAsync("WREQ", Requirement.Id, 1, Arg.Any<CancellationToken>()).Returns(new ItemVersionDetails(
-            1, "approved", new Dictionary<string, FieldValue> { ["title"] = FieldValue.Text("Old title") }, Now, SystemUser.Name));
+            1, "approved", new Dictionary<string, FieldValue> { ["title"] = FieldValue.Text("Old title") }, Now, Ana));
 
         var text = await CallAsync("get_item", arguments: [("project", "WREQ"), ("id", Requirement.Id), ("version", 1)]);
 
@@ -324,7 +324,7 @@ public sealed class WreqToolsTests : IAsyncLifetime
             await CallAsync("get_item", arguments: [project, ("id", Requirement.Id)]), await CallAsync("list_suspect_links", arguments: project),
         ];
 
-        Assert.All(answers, a => Assert.DoesNotContain(SystemUser.Name, a, StringComparison.Ordinal));
+        Assert.All(answers, a => Assert.DoesNotContain(Ana.Name, a, StringComparison.Ordinal));
     }
 
     [Fact]

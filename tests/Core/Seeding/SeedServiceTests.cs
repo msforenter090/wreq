@@ -42,7 +42,7 @@ public class SeedServiceTests
         _items.CreateAsync(TestProject.Key, Arg.Is<CreateItem>(i => i.Type == "AC"), Arg.Any<CancellationToken>())
             .Returns(Item(Criterion, "acceptanceCriterion"));
         _links.CreateAsync(TestProject.Key, Arg.Any<CreateLink>(), Arg.Any<CancellationToken>())
-            .Returns(new Link(Guid.NewGuid(), "verifies", new(Criterion, "acceptanceCriterion", 1), new(Requirement, "requirement", 1), false, 1, Now, SystemUser.Name));
+            .Returns(new Link(Guid.NewGuid(), "verifies", new(Criterion, "acceptanceCriterion", 1), new(Requirement, "requirement", 1), false, 1, Now, TestUser.Reference));
     }
 
     private SeedService CreateService() => new(_projects, _items, _links);
@@ -50,7 +50,7 @@ public class SeedServiceTests
     private static ProjectSummary Project(string workflow, int version) => new(TestProject.Key, "wreq", workflow, version, Now);
 
     private static StoredItem Item(Guid id, string type) => new(
-        id, TestProject.Key, type, ItemPath.Root, 1, 1, "draft", new Dictionary<string, FieldValue>(), Now, SystemUser.Name, Now, SystemUser.Name);
+        id, TestProject.Key, type, ItemPath.Root, 1, 1, "draft", new Dictionary<string, FieldValue>(), Now, TestUser.Reference, Now, TestUser.Reference);
 
     private void ProjectExists(string workflow = "items", int version = 1, int items = 0)
     {

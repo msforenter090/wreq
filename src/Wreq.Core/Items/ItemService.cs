@@ -2,6 +2,7 @@ using System.Globalization;
 using Wreq.Core.Common;
 using Wreq.Core.Links;
 using Wreq.Core.Projects;
+using Wreq.Core.Users;
 using Wreq.Core.Workflows;
 
 namespace Wreq.Core.Items;
@@ -10,6 +11,7 @@ public sealed class ItemService(
     IItemRepository items,
     IProjectRepository projects,
     IWorkflowRepository workflows,
+    ICurrentUser user,
     TimeProvider clock) : IItemService
 {
     public async Task<Result<StoredItem>> CreateAsync(string projectKey, CreateItem request, CancellationToken ct = default)
@@ -42,9 +44,9 @@ public sealed class ItemService(
         var now = clock.UtcNowMilliseconds();
         var item = new StoredItem(
             Guid.NewGuid(), pinned.Value!.Project.Key, type!.Name, path!, 1, 1, type.InitialStatus, fields!,
-            now, SystemUser.Name, now, SystemUser.Name);
+            now, user.User, now, user.User);
         var links = targets.Select(t => new NewLink(
-            Guid.NewGuid(), item.ProjectKey, t.LinkType, item.Id, t.Target.Id, t.Target.CurrentVersion, now, SystemUser.Name)).ToList();
+            Guid.NewGuid(), item.ProjectKey, t.LinkType, item.Id, t.Target.Id, t.Target.CurrentVersion, now, user.User)).ToList();
         await items.AddAsync(item, links, ct);
         return item;
     }
@@ -92,7 +94,7 @@ public sealed class ItemService(
             Path = path!,
             Fields = fields,
             UpdatedAtUtc = clock.UtcNowMilliseconds(),
-            UpdatedBy = SystemUser.Name,
+            UpdatedBy = user.User,
         };
 
         // The path is not versioned, and a version that never left its initial status is still being written: both are overwritten.
@@ -144,7 +146,7 @@ public sealed class ItemService(
             Status = status,
             LeftInitialStatus = true, // the old or the new status is another one than the initial, as they differ
             UpdatedAtUtc = clock.UtcNowMilliseconds(),
-            UpdatedBy = SystemUser.Name,
+            UpdatedBy = user.User,
         };
         return await items.SetStatusAsync(updated, ct) ? updated : ConcurrentUpdate(id);
     }

@@ -1,3 +1,5 @@
+using Wreq.Core.Users;
+
 namespace Wreq.Core.Links;
 
 /// <summary>One end of a stored link: the item's public id, its type and its current version.</summary>
@@ -14,9 +16,9 @@ public sealed record StoredLink(
     LinkEnd To,
     int ReviewedToVersion,
     DateTime CreatedAtUtc,
-    string CreatedBy,
+    UserReference CreatedBy,
     DateTime? ReviewedAtUtc = null,
-    string? ReviewedBy = null);
+    UserReference? ReviewedBy = null);
 
 /// <summary>A link to store. The items are given by their public ids and must be in the project.</summary>
 public sealed record NewLink(
@@ -27,7 +29,7 @@ public sealed record NewLink(
     Guid To,
     int ReviewedToVersion,
     DateTime CreatedAtUtc,
-    string CreatedBy);
+    UserReference CreatedBy);
 
 /// <summary>What came of removing a link.</summary>
 public enum LinkRemoval
@@ -61,6 +63,6 @@ public sealed record Link(
     bool Suspect,
     int ReviewedVersion,
     DateTime CreatedAtUtc,
-    string CreatedBy,
+    UserReference CreatedBy,
     DateTime? ReviewedAtUtc = null,
-    string? ReviewedBy = null);
+    UserReference? ReviewedBy = null);

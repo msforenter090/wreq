@@ -1,3 +1,4 @@
+using Wreq.Api.Security;
 using Wreq.Core.Workflows;
 
 namespace Wreq.Api.Endpoints;
@@ -65,6 +66,7 @@ internal static class WorkflowEndpoints
                 ? TypedResults.Ok(new WorkflowValidationResponse(true, result.Value!.Name, result.Value))
                 : result.Error!.ToProblem();
         })
+        .WithMetadata(new OnlyReadsAttribute())
         .Accepts<string>("application/yaml", "text/yaml", "text/plain")
         .Produces<WorkflowValidationResponse>()
         .ProducesValidationProblem()

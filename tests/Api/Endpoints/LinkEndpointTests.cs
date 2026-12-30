@@ -19,7 +19,7 @@ public sealed class LinkEndpointTests : IDisposable
     public void Dispose() => _api.Dispose();
 
     private static Link Link() => new(
-        Id, "verifies", new LinkedItem(From, "acceptanceCriterion", 1), new LinkedItem(To, "requirement", 3), false, 3, Now, SystemUser.Name);
+        Id, "verifies", new LinkedItem(From, "acceptanceCriterion", 1), new LinkedItem(To, "requirement", 3), false, 3, Now, Ana);
 
     [Fact]
     public async Task Post_maps_the_body_to_create_once_and_returns_201_with_location()
@@ -114,7 +114,7 @@ public sealed class LinkEndpointTests : IDisposable
     [Fact]
     public async Task Review_passes_the_version_once_and_returns_the_link()
     {
-        _api.Links.ReviewAsync("WREQ", Id, 3, Arg.Any<CancellationToken>()).Returns(Link() with { ReviewedAtUtc = Now, ReviewedBy = SystemUser.Name });
+        _api.Links.ReviewAsync("WREQ", Id, 3, Arg.Any<CancellationToken>()).Returns(Link() with { ReviewedAtUtc = Now, ReviewedBy = Ana });
 
         var response = await _api.Client.PutAsJsonAsync(Url($"/projects/WREQ/links/{Id}/review"), new { version = 3 });
 
@@ -122,7 +122,7 @@ public sealed class LinkEndpointTests : IDisposable
         using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         Assert.Equal(3, body.RootElement.GetProperty("reviewedVersion").GetInt32());
         Assert.Equal(3, body.RootElement.GetProperty("to").GetProperty("version").GetInt32());
-        Assert.Equal(SystemUser.Name, body.RootElement.GetProperty("reviewedBy").GetString());
+        Assert.Equal(Ana.Name, body.RootElement.GetProperty("reviewedBy").GetProperty("name").GetString());
         await _api.Links.Received(1).ReviewAsync("WREQ", Id, 3, Arg.Any<CancellationToken>());
         Assert.Single(_api.Links.ReceivedCalls());
     }

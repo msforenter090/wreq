@@ -1,4 +1,4 @@
-Every item records when and by whom it was created and last updated. Times are in UTC with millisecond precision.
+Every item records when and by whom it was created and last updated. Times are in UTC with millisecond precision. The API gives the id and the name of the user, never the email address.
 
 | Record | Of an item | Of a version | Of a link |
 |---|---|---|---|

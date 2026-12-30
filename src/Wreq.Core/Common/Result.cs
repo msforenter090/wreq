@@ -5,6 +5,8 @@ public enum ErrorKind
     Validation,
     NotFound,
     Conflict,
+    Unauthorized,
+    TooManyRequests,
 }
 
 public sealed record Error(ErrorKind Kind, string Code, string Message, IReadOnlyList<ValidationError>? Details = null)
@@ -12,6 +14,11 @@ public sealed record Error(ErrorKind Kind, string Code, string Message, IReadOnl
     public static Error NotFound(string code, string message) => new(ErrorKind.NotFound, code, message);
 
     public static Error Conflict(string code, string message) => new(ErrorKind.Conflict, code, message);
+
+    /// <summary>Signing in did not work.</summary>
+    public static Error Unauthorized(string code, string message) => new(ErrorKind.Unauthorized, code, message);
+
+    public static Error TooManyRequests(string code, string message) => new(ErrorKind.TooManyRequests, code, message);
 
     public static Error Validation(string code, string message, IReadOnlyList<ValidationError>? details = null) =>
         new(ErrorKind.Validation, code, message, details);
