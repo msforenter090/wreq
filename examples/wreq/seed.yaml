@@ -364,6 +364,25 @@ items:
     text: { file: requirements/REQ-33.md }
     rationale: Until users exist, a fixed name is recorded.
 
+  - id: REQ-50
+    type: requirement
+    path: ~/non-functional/platform
+    title: Only requests from the same computer
+    kind: constraint
+    priority: must
+    text: { file: requirements/REQ-50.md }
+    rationale: There is no login yet, and everything in wreq could be read, changed and deleted.
+
+  # ---------------------------------------------------------------- Requirements: agents
+  - id: REQ-44
+    type: requirement
+    path: ~/functional/agents
+    title: AI agents read the requirements
+    kind: functional
+    priority: should
+    text: { file: requirements/REQ-44.md }
+    rationale: The requirements stay the reference while code is written. Reading comes first, because it cannot damage anything.
+
   # ---------------------------------------------------------------- Requirements: planned
   # Most have no acceptance criterion yet: those are written when the details are decided.
   - id: REQ-4
@@ -436,15 +455,6 @@ items:
     priority: must
     text: { file: requirements/REQ-43.md }
     rationale: Whether an approval needs a formal signature is still to be decided.
-
-  - id: REQ-44
-    type: requirement
-    path: ~/functional/planned/agents
-    title: AI agents read the requirements
-    kind: functional
-    priority: should
-    text: { file: requirements/REQ-44.md }
-    rationale: The requirements stay the reference while code is written. Reading comes first, because it cannot damage anything.
 
   - id: REQ-49
     type: requirement
@@ -867,6 +877,22 @@ items:
     when: A client searches for the title of version 1
     then: The requirement is not returned
 
+  - id: AC-89
+    type: acceptanceCriterion
+    path: ~/functional/items
+    title: Search by words
+    given: A requirement with the title Delete a project, whose text contains Übersicht
+    when: A client searches with `q=übersicht DELETE`
+    then: The requirement is returned, and items that have only one of the two words are not
+
+  - id: AC-90
+    type: acceptanceCriterion
+    path: ~/functional/items
+    title: Search by status
+    given: An approved requirement and a requirement in draft
+    when: A client searches with `status=approved`
+    then: Only the approved requirement is returned
+
   # ---------------------------------------------------------------- Acceptance criteria: links
   - id: AC-32
     type: acceptanceCriterion
@@ -1118,6 +1144,71 @@ items:
     when: The application starts
     then: It stops and says how to make the database again, and the database is unchanged
 
+  - id: AC-88
+    type: acceptanceCriterion
+    path: ~/non-functional/platform
+    title: Request through a foreign host name refused
+    given: A website whose name points to the computer that wreq runs on
+    when: A browser sends a request to the API under the name of that website
+    then: The API responds 400 and does nothing
+
+  # ---------------------------------------------------------------- Acceptance criteria: agents
+  - id: AC-81
+    type: acceptanceCriterion
+    path: ~/functional/agents
+    title: Agent finds a requirement by words
+    given: A requirement with the title Delete a project
+    when: An agent calls the tool search_items with the text `PROJECT delete`
+    then: The answer has one line for the requirement, with its title, type, status, path and id
+
+  - id: AC-82
+    type: acceptanceCriterion
+    path: ~/functional/agents
+    title: Requirement read with its acceptance criteria
+    given: A requirement that an acceptance criterion verifies, and that derives from another requirement
+    when: An agent reads the requirement with the tool get_item
+    then: The answer has all fields of the requirement and of the criterion, and names the other requirement with its id
+
+  - id: AC-83
+    type: acceptanceCriterion
+    path: ~/functional/agents
+    title: Long search result cut
+    given: 51 items that match a search
+    when: An agent searches for them
+    then: The answer lists 50 of them, and says that there are 51 and how to narrow the search
+
+  - id: AC-84
+    type: acceptanceCriterion
+    path: ~/functional/agents
+    title: Agent sees what a change put in doubt
+    given: An acceptance criterion that verifies an approved requirement
+    when: The requirement is changed, and an agent calls the tool list_suspect_links
+    then: The answer names the criterion, the requirement, and the versions last reviewed and current
+
+  - id: AC-85
+    type: acceptanceCriterion
+    path: ~/functional/agents
+    title: Agent reads an older version
+    given: An item with two versions
+    when: An agent reads version 1 of it
+    then: The answer has the fields and the status of version 1, and says that version 2 is the current one
+
+  - id: AC-86
+    type: acceptanceCriterion
+    path: ~/functional/agents
+    title: Refused call explains itself
+    given: A project
+    when: An agent asks for an item with the id `REQ-42`
+    then: The answer says that ids are UUIDs, and that search_items finds the item
+
+  - id: AC-87
+    type: acceptanceCriterion
+    path: ~/functional/agents
+    title: Agents can only read
+    given: The MCP server
+    when: An agent asks which tools there are
+    then: Every tool is marked as one that only reads
+
   # ---------------------------------------------------------------- Acceptance criteria: planned
   - id: AC-49
     type: acceptanceCriterion
@@ -1208,6 +1299,16 @@ links:
   - { type: verifies, from: AC-78, to: REQ-46 }
   - { type: verifies, from: AC-79, to: REQ-46 }
   - { type: verifies, from: AC-80, to: REQ-46 }
+  - { type: verifies, from: AC-81, to: REQ-44 }
+  - { type: verifies, from: AC-82, to: REQ-44 }
+  - { type: verifies, from: AC-83, to: REQ-44 }
+  - { type: verifies, from: AC-84, to: REQ-44 }
+  - { type: verifies, from: AC-85, to: REQ-44 }
+  - { type: verifies, from: AC-86, to: REQ-44 }
+  - { type: verifies, from: AC-87, to: REQ-44 }
+  - { type: verifies, from: AC-88, to: REQ-50 }
+  - { type: verifies, from: AC-89, to: REQ-22 }
+  - { type: verifies, from: AC-90, to: REQ-22 }
   - { type: derivesFrom, from: REQ-2, to: REQ-1 }
   - { type: derivesFrom, from: REQ-3, to: REQ-1 }
   - { type: derivesFrom, from: REQ-7, to: REQ-6 }

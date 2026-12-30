@@ -5,7 +5,7 @@ using Wreq.Core.Workflows;
 namespace Wreq.Core.Items;
 
 /// <summary>
-/// Reads an item search from query parameters: <c>type</c>, <c>kind</c>, <c>path</c>, and field conditions
+/// Reads an item search from query parameters: <c>q</c> (words), <c>type</c>, <c>kind</c>, <c>path</c>, <c>status</c>, and field conditions
 /// <c>&lt;prefix&gt;:field.&lt;name&gt;=&lt;value&gt;</c>, where the prefix is an item type's prefix or <c>*</c> for every type.
 /// Checks only the syntax; whether types and fields exist is checked against the workflow by the service.
 /// </summary>
@@ -19,6 +19,8 @@ public static partial class ItemSearchParser
         string? type = null;
         ItemKind? kind = null;
         ItemPath? path = null;
+        string? text = null;
+        string? status = null;
         var fields = new List<FieldFilter>();
 
         foreach (var (key, values) in query)
@@ -32,8 +34,14 @@ public static partial class ItemSearchParser
             var value = values[0]!;
             switch (key)
             {
+                case "q":
+                    text = value;
+                    break;
                 case "type":
                     type = value;
+                    break;
+                case "status":
+                    status = value;
                     break;
                 case "kind":
                     kind = value switch
@@ -64,7 +72,7 @@ public static partial class ItemSearchParser
                     var match = FieldKeyPattern().Match(key);
                     if (!match.Success)
                     {
-                        errors.Add(new(key, "Unknown query parameter; use type, kind, path or <prefix>:field.<name>, e.g. REQ:field.kind."));
+                        errors.Add(new(key, "Unknown query parameter; use q, type, kind, path, status or <prefix>:field.<name>, e.g. REQ:field.kind."));
                     }
                     else if (fields.Count > 0 && fields[0].Prefix != match.Groups["prefix"].Value)
                     {
@@ -81,7 +89,7 @@ public static partial class ItemSearchParser
 
         return errors.Count > 0
             ? Error.Validation("items.invalidQuery", "The search is not valid.", errors)
-            : new ItemSearch(type, kind, path, fields);
+            : new ItemSearch(type, kind, path, fields, text, status);
     }
 
     [GeneratedRegex(@"^(?<prefix>\*|[A-Z]{1,10}):field\.(?<field>[a-z][a-zA-Z0-9]*)$")]

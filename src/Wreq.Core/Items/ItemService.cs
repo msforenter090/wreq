@@ -191,6 +191,26 @@ public sealed class ItemService(
             types = types.Where(t => t.Kind == kind);
         }
 
+        if (search.Status is { } status)
+        {
+            if (!pinned.Value.Workflow.ItemTypes.Any(t => t.Statuses.Contains(status)))
+            {
+                errors.Add(new("status", $"No item type has the status '{status}'."));
+            }
+
+            types = types.Where(t => t.Statuses.Contains(status));
+        }
+
+        var words = search.Text?.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        if (words is [])
+        {
+            errors.Add(new("q", "Give at least one word."));
+        }
+        else if (search.Text?.Length > ItemSearch.MaxTextLength)
+        {
+            errors.Add(new("q", $"Must be at most {ItemSearch.MaxTextLength} characters."));
+        }
+
         var conditions = new List<FieldCondition>();
         var prefix = search.Fields.Count > 0 ? search.Fields[0].Prefix : FieldFilter.AnyType;
         if (prefix != FieldFilter.AnyType)
@@ -225,7 +245,8 @@ public sealed class ItemService(
             return Result<IReadOnlyList<StoredItem>>.Success([]); // The conditions exclude every type: nothing to look up.
         }
 
-        var found = await items.ListAsync(new ItemQuery(pinned.Value.Project.Key, names, search.Path, conditions), ct);
+        var found = await items.ListAsync(
+            new ItemQuery(pinned.Value.Project.Key, names, search.Path, conditions, words, search.Status, search.Ids), ct);
         return Result<IReadOnlyList<StoredItem>>.Success(found);
     }
 

@@ -78,8 +78,20 @@ public sealed record FieldFilter(string Prefix, string Field, string Value)
 /// <summary>A search as the user wrote it. All conditions must hold.</summary>
 /// <param name="Type">The item type's name or prefix.</param>
 /// <param name="Path">Items at this path or below it.</param>
-public sealed record ItemSearch(string? Type, ItemKind? Kind, ItemPath? Path, IReadOnlyList<FieldFilter> Fields)
+/// <param name="Text">Words that must all occur in the item's text or Markdown fields, in any order and in upper or lower case.</param>
+/// <param name="Status">The status of the item's current version.</param>
+/// <param name="Ids">Only these items; those that are not in the project are left out.</param>
+public sealed record ItemSearch(
+    string? Type,
+    ItemKind? Kind,
+    ItemPath? Path,
+    IReadOnlyList<FieldFilter> Fields,
+    string? Text = null,
+    string? Status = null,
+    IReadOnlyCollection<Guid>? Ids = null)
 {
+    public const int MaxTextLength = 200;
+
     public static readonly ItemSearch All = new(null, null, null, []);
 }
 
@@ -88,4 +100,12 @@ public sealed record FieldCondition(string Field, string Text, long? Integer);
 
 /// <summary>A search resolved against the workflow, for the data provider.</summary>
 /// <param name="Types">Only items of these types (by name).</param>
-public sealed record ItemQuery(string ProjectKey, IReadOnlyList<string> Types, ItemPath? Under, IReadOnlyList<FieldCondition> Conditions);
+/// <param name="Words">Each must occur in one of the item's text or Markdown fields, in upper or lower case.</param>
+public sealed record ItemQuery(
+    string ProjectKey,
+    IReadOnlyList<string> Types,
+    ItemPath? Under,
+    IReadOnlyList<FieldCondition> Conditions,
+    IReadOnlyList<string>? Words = null,
+    string? Status = null,
+    IReadOnlyCollection<Guid>? Ids = null);

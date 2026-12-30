@@ -262,6 +262,50 @@ public class ItemServiceTests
     }
 
     [Fact]
+    public async Task List_passes_the_words_of_the_text_and_the_ids()
+    {
+        Guid[] ids = [Guid.NewGuid()];
+
+        await CreateService().ListAsync(TestProject.Key, ItemSearch.All with { Text = " delete  a\tproject ", Ids = ids });
+
+        await _items.Received(1).ListAsync(
+            Arg.Is<ItemQuery>(q => q.Words!.SequenceEqual(new[] { "delete", "a", "project" }) && q.Ids == ids && q.Types.Count == 4),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task List_with_a_status_searches_only_types_that_have_it()
+    {
+        await CreateService().ListAsync(TestProject.Key, ItemSearch.All with { Status = "proposed" });
+
+        await _items.Received(1).ListAsync(
+            Arg.Is<ItemQuery>(q => q.Status == "proposed" && q.Types.SequenceEqual(new[] { "acceptanceCriterion" })),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task List_with_an_unknown_status_and_no_words_reports_both_and_does_not_query_items()
+    {
+        var result = await CreateService().ListAsync(TestProject.Key, ItemSearch.All with { Status = "done", Text = "  " });
+
+        Assert.Equal(["status", "q"], result.Error!.Details!.Select(d => d.Path));
+        Assert.Empty(_items.ReceivedCalls());
+    }
+
+    [Theory]
+    [InlineData(ItemSearch.MaxTextLength, true)]
+    [InlineData(ItemSearch.MaxTextLength + 1, false)]
+    public async Task List_limits_the_length_of_the_text(int length, bool allowed)
+    {
+        _items.ListAsync(Arg.Any<ItemQuery>(), Arg.Any<CancellationToken>()).Returns([]);
+
+        var result = await CreateService().ListAsync(TestProject.Key, ItemSearch.All with { Text = new string('x', length) });
+
+        Assert.Equal(allowed, result.IsSuccess);
+        await _items.Received(allowed ? 1 : 0).ListAsync(Arg.Any<ItemQuery>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task List_with_an_unknown_type_does_not_query_items()
     {
         var result = await CreateService().ListAsync(TestProject.Key, ItemSearch.All with { Type = "XX" });

@@ -22,7 +22,7 @@ Requirements in Markdown files work until
 - Every version of every item
 - Links between items, and marking those that a change puts in doubt
 - Baselines that clients review and approve
-- An API for everything, used by the web UI and later by agents
+- An API for everything, used by the web UI, and an MCP server through which AI agents read the requirements
 
 ## Out of scope
 

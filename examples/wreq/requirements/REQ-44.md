@@ -4,7 +4,7 @@ An AI coding agent can find and read the requirements of a project through an MC
 |---|---|
 | `list_projects` | All projects with their key and workflow |
 | `describe_project` | The item types with their fields, the link types, and the paths with their number of items |
-| `search_items` | Items by text, type, path or status: only title, status and id, and at most 50 |
+| `search_items` | Items by words, type, path or status: one line each, with title, type, status, path and id, and at most 50 |
 | `get_item` | One item in full, or an older version of it, with its links and acceptance criteria |
 | `list_suspect_links` | Links in doubt after a change, with the version last reviewed and the current one |
 

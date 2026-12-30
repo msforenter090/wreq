@@ -110,12 +110,13 @@ public sealed class ItemEndpointTests : IDisposable
     {
         _api.Items.ListAsync("WREQ", Arg.Any<ItemSearch>(), Arg.Any<CancellationToken>()).Returns(new List<StoredItem> { Item() });
 
-        var response = await _api.Client.GetAsync(Url("/projects/WREQ/items?type=REQ&kind=item&path=~/requirements&REQ:field.kind=functional"));
+        var response = await _api.Client.GetAsync(Url("/projects/WREQ/items?type=REQ&kind=item&path=~/requirements&REQ:field.kind=functional&q=pin%20project&status=draft"));
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         await _api.Items.Received(1).ListAsync(
             "WREQ",
             Arg.Is<ItemSearch>(s => s.Type == "REQ" && s.Kind == ItemKind.Item && s.Path!.Value == "/requirements" &&
+                s.Text == "pin project" && s.Status == "draft" &&
                 s.Fields.Single() == new FieldFilter("REQ", "kind", "functional")),
             Arg.Any<CancellationToken>());
     }

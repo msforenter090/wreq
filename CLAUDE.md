@@ -8,19 +8,31 @@ of the responses, so a changed response must be followed there. See `README.md` 
 - Keep functional and non-functional requirements and their acceptance criteria in a database, with full version history
 - Trace how items are linked, and flag everything downstream of a change for review (suspect links)
 - Freeze the requirements in baselines that clients review and approve, with change reports between baselines
-- Let AI coding agents read the requirements (later through an MCP server), so they stay the reference while code is written
+- Let AI coding agents read the requirements through an MCP server, so they stay the reference while code is written
 - Dogfooding: the requirements of wreq (`examples/wreq/seed.yaml`) and of its web UI (`examples/wreq-ui/seed.yaml`) live in a
   local wreq instance, loaded with the seed commands
+
+## Look up the requirements first
+- Before you change behaviour, find the requirement and its acceptance criteria with the tools of the `wreq` MCP server, project `WREQ`:
+  `search_items` with a few words, then `get_item` with the id it gives. `describe_project` shows the types, statuses and paths to
+  filter by; `list_suspect_links` what a change has put in doubt. The tools only read
+- The server is part of the API (http://localhost:5080/mcp) and set up in `.mcp.json`. If its tools are missing, ask the user to start
+  the API (`dotnet run --project src/Wreq.Api`) and to reconnect `wreq` in `/mcp`. Changed items are seen
+  at once, but after a change of the code the API has to be started again
+- Without it, read `examples/wreq/seed.yaml` and `examples/wreq/requirements/`. These files are also where requirements are changed:
+  what is only in the database is gone after the next `scripts/reseed.sh`
 
 ## Scope today
 - Done: workflow files (parse, validate, versioned storage, validate-only endpoint), projects pinned to a workflow version
   (create, read, delete), the item types of a project (`GET /projects/{key}/item-types`), items (create, read, update, search,
   versions, status changes) and links
-  (create, read, list, remove), and the seed commands (`seed-workflow`, `seed-data`) that fill a database from files
+  (create, read, list, remove), an MCP server with tools that only read, and the seed commands (`seed-workflow`, `seed-data`) that
+  fill a database from files
 - Items for now: any status can follow any other, status changes are not kept as history, no deleting
   (only a whole project can be deleted).
 - Next: deleting items, authentication and users, baselines,
-  review and approval, agent access (MCP). Plans in `docs/plans/`
+  review and approval. Plans in `docs/plans/`
+- Put off by decision: MCP tools that write. `examples/wreq/requirements/REQ-49.md` says what has to be solved first
 - Out of scope for now: status transitions and per-role permissions in workflow files, process rules, upgrading a
   project to a newer workflow version, public deployment,
   clients logging in themselves (clients are modelled as users with the reviewer role)
@@ -28,7 +40,7 @@ of the responses, so a changed response must be followed there. See `README.md` 
   (docx, PDF, images)
 
 ## Stack
-- .NET 11, ASP.NET Core Minimal APIs, EF Core with SQLite, YamlDotNet; tests use xUnit and NSubstitute
+- .NET 11, ASP.NET Core Minimal APIs, EF Core with SQLite, YamlDotNet, the official MCP SDK (`ModelContextProtocol.AspNetCore`); tests use xUnit and NSubstitute
 - Settings shared by all projects live in `Directory.Build.props` (nullable, warnings as errors, analyzers)
 
 ## Prerequisites
@@ -46,7 +58,8 @@ of the responses, so a changed response must be followed there. See `README.md` 
 - `src/Wreq.Infrastructure`: EF Core `WreqDbContext`, `DatabaseSetup` (creates the tables), and the data providers (`EfWorkflowRepository`, `EfProjectRepository`).
   Data providers are `internal`; `Wreq.IntegrationTests` sees them through `InternalsVisibleTo`
 - `src/Wreq.Api`: Minimal API endpoints in `Endpoints/`, which depend only on the service interfaces; `Wreq.Api.http` has sample requests.
-  `Commands/SeedCommands.cs` has the `seed-workflow` and `seed-data` commands
+  `Commands/SeedCommands.cs` has the `seed-workflow` and `seed-data` commands. `Mcp/` is the MCP server at `/mcp`: `McpSetup` (registration
+  and the instructions for agents), `WreqTools` (the tools, which only call services), `McpText` (writes their answers)
 - `examples/`: a folder per project, each with a `workflow.yaml` and a `seed.yaml`; tests load all four. The text of each
   requirement is in `requirements/<id>.md`, that of each document in `docs/`; the seed names the file (`text: { file: ... }`). `wreq/` has the workflow
   `wreq` and wreq's own requirements, `wreq-ui/` the workflow `wreq-ui` (it adds screens) and the requirements of the web UI
@@ -60,6 +73,7 @@ of the responses, so a changed response must be followed there. See `README.md` 
   check which repository methods are called, with which arguments and how many times (`Received(1)`, `DidNotReceive()`)
 - `tests/Api` (project `Wreq.Api.Tests`): endpoint mapping tests in `Endpoints/`. The real API runs in memory (`ApiFactory`) with the services mocked and
   no database; check that a request calls the right service method with the right arguments, and that results map to the right status
+  The MCP tools are tested the same way in `Mcp/`, through a real MCP client
 - `tests/Integration` (project `Wreq.IntegrationTests`): real SQLite with the tables of the model. Data provider tests in `Repositories/` (in-memory SQLite) and
   end-to-end HTTP tests (a temporary database file per test)
 - A new service method gets mocked unit tests; a new endpoint gets mapping tests; a new data provider method gets integration tests
@@ -96,6 +110,8 @@ of the responses, so a changed response must be followed there. See `README.md` 
 ## Configuration
 - `ConnectionStrings:Wreq` (default `Data Source=wreq.db` in `appsettings.json`). The path is relative to the folder the API is
   started from; override with the environment variable `ConnectionStrings__Wreq`
+- `AllowedHosts` accepts only localhost, because there is no login yet; without it a website could reach the API through the browser
+  (its name can be made to point to this computer)
 - `Database:CreateOnStartup` (default `true`); the endpoint tests set it to `false` because they use no database
 
 ## Rules
@@ -125,6 +141,9 @@ of the responses, so a changed response must be followed there. See `README.md` 
   uploading an unchanged file creates nothing
 - Services return `Result<T>` for expected failures (validation, not found, conflict) and throw only for bugs;
   endpoints turn errors into problem responses with `ErrorResults.ToProblem()`
+- MCP tools answer an expected failure with a text that says what the agent can do next (`ValueOf` in `WreqTools`); the message of an
+  exception never reaches the agent. Answers are short: a search lists at most 50 items, and nobody's name or email address is given
+- Text search (`q`) uses a regular expression, which EF runs in .NET for SQLite, because `LIKE` ignores case only for A-Z
 - Validation errors carry a path (e.g. `itemTypes.requirement.prefix`) so clients can point at the problem
 - Workflow schema version 2 is current (`examples/wreq/workflow.yaml` lists its rules): statuses per item type, `kind: item | document`,
   a required string `title`, `integer` fields with `min`/`max`, reserved field names (`WorkflowParser.ReservedFieldNames`).

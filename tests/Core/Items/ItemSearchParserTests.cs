@@ -22,12 +22,13 @@ public class ItemSearchParserTests
         var search = ItemSearchParser.Parse(
         [
             Q("type", "REQ"), Q("kind", "document"), Q("path", "~/requirements/"),
-            Q("REQ:field.kind", "functional"), Q("REQ:field.estimate", "3"),
+            Q("REQ:field.kind", "functional"), Q("REQ:field.estimate", "3"), Q("q", "delete project"), Q("status", "draft"),
         ]).Value!;
 
         Assert.Equal("REQ", search.Type);
         Assert.Equal(ItemKind.Document, search.Kind);
         Assert.Equal("/requirements", search.Path!.Value);
+        Assert.Equal(("delete project", "draft"), (search.Text, search.Status));
         Assert.Equal([new FieldFilter("REQ", "kind", "functional"), new FieldFilter("REQ", "estimate", "3")], search.Fields);
     }
 
@@ -47,6 +48,7 @@ public class ItemSearchParserTests
     [InlineData("req:field.kind", "functional")]
     [InlineData("REQ:field.Kind", "functional")]
     [InlineData("type", "")]
+    [InlineData("q", "")]
     public void Invalid_parameter_is_reported_at_its_key(string key, string value)
     {
         var result = ItemSearchParser.Parse([Q(key, value)]);

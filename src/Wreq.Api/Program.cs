@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
 using Wreq.Api.Commands;
 using Wreq.Api.Endpoints;
+using Wreq.Api.Mcp;
 using Wreq.Core;
 using Wreq.Infrastructure;
 using Wreq.Infrastructure.Persistence;
@@ -15,6 +16,7 @@ builder.Services.AddWreqCore();
 builder.Services.AddWreqInfrastructure(connectionString);
 builder.Services.AddProblemDetails();
 builder.Services.AddOpenApi();
+builder.Services.AddWreqMcp();
 builder.Services.ConfigureHttpJsonOptions(o =>
     o.SerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase)));
 
@@ -69,6 +71,7 @@ app.MapWorkflowEndpoints();
 app.MapProjectEndpoints();
 app.MapItemEndpoints();
 app.MapLinkEndpoints();
+app.MapWreqMcp();
 
 app.Run();
 return 0;
