@@ -372,6 +372,24 @@ items:
     text: { file: requirements/REQ-37.md }
     rationale: Needs users in the API first. After that the UI can be used from other computers.
 
+  - id: REQ-44
+    type: requirement
+    path: ~/functional/planned/users
+    title: Manage users and their roles
+    kind: functional
+    priority: should
+    text: { file: requirements/REQ-44.md }
+    rationale: Giving a client access should not need a command line.
+
+  - id: REQ-45
+    type: requirement
+    path: ~/functional/planned/users
+    title: Only allowed actions are offered
+    kind: functional
+    priority: should
+    text: { file: requirements/REQ-45.md }
+    rationale: A button that always ends in an error is worse than no button. The API still checks every action.
+
   - id: REQ-38
     type: requirement
     path: ~/functional/planned/baselines
@@ -1107,6 +1125,8 @@ links:
   - { type: verifies, from: AC-62, to: REQ-43 }
   - { type: derivesFrom, from: REQ-42, to: REQ-1 }
   - { type: derivesFrom, from: REQ-43, to: REQ-1 }
+  - { type: derivesFrom, from: REQ-44, to: REQ-37 }
+  - { type: derivesFrom, from: REQ-45, to: REQ-37 }
   - { type: derivesFrom, from: REQ-3, to: REQ-2 }
   - { type: derivesFrom, from: REQ-4, to: REQ-2 }
   - { type: derivesFrom, from: REQ-5, to: REQ-4 }

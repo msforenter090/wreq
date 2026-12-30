@@ -404,11 +404,29 @@ items:
   - id: REQ-42
     type: requirement
     path: ~/functional/planned/users
-    title: Users and roles
+    title: Users
     kind: functional
     priority: must
     text: { file: requirements/REQ-42.md }
     rationale: Until then a fixed name is recorded for every change, and the API can only be used on one computer.
+
+  - id: REQ-47
+    type: requirement
+    path: ~/functional/planned/users
+    title: User roles
+    kind: functional
+    priority: must
+    text: { file: requirements/REQ-47.md }
+    rationale: A client should read and approve the requirements without being able to change them, and see only their own projects.
+
+  - id: REQ-48
+    type: requirement
+    path: ~/functional/planned/users
+    title: What each role can do
+    kind: functional
+    priority: must
+    text: { file: requirements/REQ-48.md }
+    rationale: One table of all actions shows at once who can do what, and what is still to be decided.
 
   - id: REQ-43
     type: requirement
@@ -422,11 +440,20 @@ items:
   - id: REQ-44
     type: requirement
     path: ~/functional/planned/agents
-    title: Access for AI agents
+    title: AI agents read the requirements
     kind: functional
     priority: should
     text: { file: requirements/REQ-44.md }
-    rationale: The requirements stay the reference while code is written. Whether an agent may also change them is still to be decided.
+    rationale: The requirements stay the reference while code is written. Reading comes first, because it cannot damage anything.
+
+  - id: REQ-49
+    type: requirement
+    path: ~/functional/planned/agents
+    title: AI agents change the requirements
+    kind: functional
+    priority: could
+    text: { file: requirements/REQ-49.md }
+    rationale: An agent that finds a gap while writing code could add what is missing right away. For now agents only read.
 
   # ---------------------------------------------------------------- Documents
   - id: VS-1
@@ -1208,3 +1235,6 @@ links:
   - { type: derivesFrom, from: REQ-43, to: REQ-41 }
   - { type: derivesFrom, from: REQ-45, to: REQ-29 }
   - { type: derivesFrom, from: REQ-46, to: REQ-16 }
+  - { type: derivesFrom, from: REQ-47, to: REQ-42 }
+  - { type: derivesFrom, from: REQ-48, to: REQ-47 }
+  - { type: derivesFrom, from: REQ-49, to: REQ-44 }

@@ -1,12 +1,15 @@
-An AI coding agent can find and read the requirements of a project through an MCP server, with the same rules as the API.
+An AI coding agent can find and read the requirements of a project through an MCP server, with the same rules as the API. It cannot change anything.
 
-## What an agent would ask
+| Tool | Gives |
+|---|---|
+| `list_projects` | All projects with their key and workflow |
+| `describe_project` | The item types with their fields, the link types, and the paths with their number of items |
+| `search_items` | Items by text, type, path or status: only title, status and id, and at most 50 |
+| `get_item` | One item in full, or an older version of it, with its links and acceptance criteria |
+| `list_suspect_links` | Links in doubt after a change, with the version last reviewed and the current one |
 
-- Which requirements are there for this part of the program?
-- What are the acceptance criteria of this requirement?
-- Which links are suspect after the last change?
+- The MCP server is part of the API, at the address `/mcp`.
+- It can only be reached from the same computer, as long as there are no users.
+- Drafts are included. The status is always shown, so an agent can tell a draft from an approved text.
 
-## Open questions
-
-- Can an agent change items, or only propose a change that a person accepts?
-- How does the history show that a change was made by an agent?
+Changing items is a requirement of its own, for later.
