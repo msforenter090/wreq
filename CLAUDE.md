@@ -18,7 +18,8 @@ of the responses, so a changed response must be followed there. See `README.md` 
   filter by; `list_suspect_links` what a change has put in doubt. The tools only read
 - The server is part of the API (http://localhost:5080/mcp) and set up in `.mcp.json`. If its tools are missing, ask the user to start
   the API (`dotnet run --project src/Wreq.Api`) and to reconnect `wreq` in `/mcp`. It needs a token in the environment variable
-  `WREQ_TOKEN`, which the user creates on the page **Account** of the web UI; never ask for the token itself, or print it. Changed items are seen
+  `WREQ_TOKEN`, which the user creates on the page **Account** of the web UI; never ask for the token itself, or print it. Reconnecting does
+  not help after a change of the token, only starting `claude` again; `claude mcp list` says why it does not connect. Changed items are seen
   at once, but after a change of the code the API has to be started again
 - Without it, read `examples/wreq/seed.yaml` and `examples/wreq/requirements/`. These files are also where requirements are changed:
   what is only in the database is gone after the next `scripts/reseed.sh`

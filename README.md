@@ -145,9 +145,20 @@ To have it in every other folder too, run this once:
 claude mcp add --scope user --transport http wreq http://localhost:5080/mcp --header 'Authorization: Bearer ${WREQ_TOKEN}'
 ```
 
-If it does not connect, check that the API is running, then choose `wreq` in `/mcp` and reconnect. If it still fails, the token is
-missing or has ended (after 90 days, unless you chose another time): `echo $WREQ_TOKEN` shows whether it is set, and the page
-**Account** when it ends. Claude Code reads the variable when it starts, so start it again after a change.
+Keep the single quotes: then Claude Code stores the name of the variable and not the token.
+
+#### If it does not connect
+
+`claude mcp list`, in the folder where you start `claude`, says what is wrong:
+
+| It says | Do |
+|---|---|
+| `Unable to connect` | Start the API, then choose `wreq` in `/mcp` and reconnect |
+| `Missing environment variables: WREQ_TOKEN` | Set the variable, and open a new terminal |
+| `Server rejected the configured Authorization header` | The token is wrong, withdrawn or has ended (after 90 days, unless you chose another time). The page **Account** shows when it ends; create a new one there |
+| `Dynamic Client Registration rejected` | The server was added without a token, for example before wreq had users. Remove it with `claude mcp remove <name>`, and add it again with the command above |
+
+Claude Code reads the variable only when it starts. After a change of the token, start it again in a new terminal: reconnecting is not enough.
 
 ### Connect another program
 
