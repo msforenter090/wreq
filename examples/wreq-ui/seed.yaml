@@ -23,6 +23,24 @@ items:
     priority: must
     text: { file: requirements/REQ-1.md }
 
+  - id: REQ-42
+    type: requirement
+    path: ~/functional/projects
+    title: Create a project
+    kind: functional
+    priority: must
+    text: { file: requirements/REQ-42.md }
+    rationale: A new project should not need a command line or a tool for the API.
+
+  - id: REQ-43
+    type: requirement
+    path: ~/functional/projects
+    title: Delete a project
+    kind: functional
+    priority: should
+    text: { file: requirements/REQ-43.md }
+    rationale: Nothing can bring a deleted project back, so one wrong click must not be enough.
+
   # ---------------------------------------------------------------- Requirements: map
   - id: REQ-2
     type: requirement
@@ -377,7 +395,7 @@ items:
     type: screen
     path: ~/screens
     title: Project list
-    purpose: Choose the project to work on.
+    purpose: Choose the project to work on, create one, or delete one.
     address: /
     implementation: src/Wreq.Web/Components/Pages/Projects.razor
 
@@ -466,7 +484,47 @@ items:
     title: No projects yet
     given: An API without any project
     when: The user opens the start page
-    then: The page says that there are no projects, and how to create one
+    then: The page says that there are no projects, and offers to create one
+
+  - id: AC-58
+    type: acceptanceCriterion
+    path: ~/functional/projects
+    title: New project opens
+    given: An API with version 1 and 2 of the workflow wreq
+    when: The user creates a project with the name Shop and the key SHOP
+    then: The project is pinned to version 2, and its empty map is shown
+
+  - id: AC-59
+    type: acceptanceCriterion
+    path: ~/functional/projects
+    title: Refused key explained
+    given: The form for a new project, with a name typed
+    when: The user enters a key that is taken, or one in lowercase letters, and creates the project
+    then: The message of the API is shown at the key, and the typed name and key are still there
+
+  - id: AC-60
+    type: acceptanceCriterion
+    path: ~/functional/projects
+    title: No workflow to choose
+    given: An API without any workflow
+    when: The user opens the form for a new project
+    then: The page says how to load a workflow, and no project can be created
+
+  - id: AC-61
+    type: acceptanceCriterion
+    path: ~/functional/projects
+    title: Project deleted after typing its key
+    given: The projects WREQ and SHOP
+    when: The user chooses to delete SHOP, types SHOP and confirms
+    then: Only WREQ is in the list
+
+  - id: AC-62
+    type: acceptanceCriterion
+    path: ~/functional/projects
+    title: Project not deleted without its key
+    given: The projects WREQ and SHOP
+    when: The user chooses to delete SHOP and types WREQ
+    then: The button to delete cannot be used
 
   # ---------------------------------------------------------------- Acceptance criteria: map
   - id: AC-3
@@ -956,6 +1014,8 @@ items:
 links:
   # Which screens to look at again when a requirement changes. Requirements that concern every page have no screen.
   - { type: implements, from: SCR-1, to: REQ-1 }
+  - { type: implements, from: SCR-1, to: REQ-42 }
+  - { type: implements, from: SCR-1, to: REQ-43 }
   - { type: implements, from: SCR-2, to: REQ-2 }
   - { type: implements, from: SCR-2, to: REQ-3 }
   - { type: implements, from: SCR-2, to: REQ-4 }
@@ -1040,6 +1100,13 @@ links:
   - { type: verifies, from: AC-55, to: REQ-41 }
   - { type: verifies, from: AC-56, to: REQ-35 }
   - { type: verifies, from: AC-57, to: REQ-36 }
+  - { type: verifies, from: AC-58, to: REQ-42 }
+  - { type: verifies, from: AC-59, to: REQ-42 }
+  - { type: verifies, from: AC-60, to: REQ-42 }
+  - { type: verifies, from: AC-61, to: REQ-43 }
+  - { type: verifies, from: AC-62, to: REQ-43 }
+  - { type: derivesFrom, from: REQ-42, to: REQ-1 }
+  - { type: derivesFrom, from: REQ-43, to: REQ-1 }
   - { type: derivesFrom, from: REQ-3, to: REQ-2 }
   - { type: derivesFrom, from: REQ-4, to: REQ-2 }
   - { type: derivesFrom, from: REQ-5, to: REQ-4 }

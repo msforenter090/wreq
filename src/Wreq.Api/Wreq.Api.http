@@ -29,6 +29,9 @@ Content-Type: application/json
 ### List projects
 GET {{host}}/projects
 
+### Delete a project with everything in it, for good (its workflow stays)
+DELETE {{host}}/projects/OLD
+
 ### The workflow the project is pinned to
 GET {{host}}/projects/WREQ/workflow
 

@@ -46,6 +46,26 @@ internal sealed class EfProjectRepository(WreqDbContext db) : IProjectRepository
         }
     }
 
+    public async Task<bool> DeleteAsync(string key, CancellationToken ct = default)
+    {
+        // SQLite takes the write lock when the transaction starts, so nothing can be added to the project in between.
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        var id = await db.Projects.Where(p => p.Key == key).Select(p => (int?)p.Id).SingleOrDefaultAsync(ct);
+        if (id is null)
+        {
+            return false;
+        }
+
+        // What refers to other rows goes first. Field values go with their version (ON DELETE CASCADE).
+        var items = db.Items.Where(i => i.ProjectId == id);
+        await db.Links.Where(l => l.ProjectId == id).ExecuteDeleteAsync(ct);
+        await db.ItemVersions.Where(v => items.Any(i => i.Id == v.ItemId)).ExecuteDeleteAsync(ct);
+        await items.ExecuteDeleteAsync(ct);
+        await db.Projects.Where(p => p.Id == id).ExecuteDeleteAsync(ct);
+        await transaction.CommitAsync(ct);
+        return true;
+    }
+
     // Filter and sort on ProjectRecord first: EF Core cannot translate a Where or OrderBy after this projection.
     private static IQueryable<StoredProject> ToModel(IQueryable<ProjectRecord> projects) =>
         projects.AsNoTracking().Select(p =>

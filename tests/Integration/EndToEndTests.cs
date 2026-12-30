@@ -242,6 +242,27 @@ public sealed class EndToEndTests : IDisposable
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
     }
 
+    // AC-78, AC-80
+    [Fact]
+    public async Task Deleted_project_is_gone_and_its_key_can_be_used_again()
+    {
+        await UploadAsync(ExampleWorkflow());
+        var body = new { key = "WREQ", name = "wreq", workflow = new { name = "wreq" } };
+        await _client.PostAsJsonAsync(new Uri("/projects", UriKind.Relative), body);
+        var requirement = await CreateItemAsync(new { type = "REQ", fields = new { title = "First", kind = "functional", text = "t" } });
+        await CreateItemAsync(new
+        {
+            type = "AC", fields = new { title = "Pinned", given = "g", when = "w", then = "t" }, links = new { verifies = new[] { requirement } },
+        });
+
+        Assert.Equal(HttpStatusCode.NoContent, (await _client.DeleteAsync(new Uri("/projects/WREQ", UriKind.Relative))).StatusCode);
+
+        Assert.Equal(HttpStatusCode.NotFound, (await _client.GetAsync(new Uri("/projects/WREQ/items", UriKind.Relative))).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await _client.DeleteAsync(new Uri("/projects/WREQ", UriKind.Relative))).StatusCode);
+        Assert.Equal(HttpStatusCode.Created, (await _client.PostAsJsonAsync(new Uri("/projects", UriKind.Relative), body)).StatusCode);
+        Assert.Equal("[]", await _client.GetStringAsync(new Uri("/projects/WREQ/items", UriKind.Relative)));
+    }
+
     // AC-1..AC-4, AC-45..AC-48, AC-50, AC-51, AC-56..AC-58, AC-71, AC-77
     [Fact]
     public async Task Editing_an_approved_item_adds_a_version_and_makes_its_link_suspect_until_reviewed()

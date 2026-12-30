@@ -1,3 +1,6 @@
+using Wreq.Core.Common;
+using Wreq.Core.Items;
+using Wreq.Core.Links;
 using Wreq.Core.Projects;
 using Wreq.Core.Workflows;
 using Wreq.Infrastructure.Repositories;
@@ -49,6 +52,50 @@ public sealed class EfProjectRepositoryTests : IDisposable
 
         Assert.Equal(["AAA", "BBB"], (await Repository().ListAsync()).Select(p => p.Key));
     }
+
+    // AC-78, AC-79
+    [Fact]
+    public async Task Deleted_project_leaves_no_row_behind_and_other_projects_untouched()
+    {
+        await AddProjectWithItemsAsync("GONE");
+        await AddProjectWithItemsAsync("KEPT");
+        long[] both = [2, 4, 6, 6, 4, 2];
+        Assert.Equal(both, RowCounts());
+
+        Assert.True(await Repository().DeleteAsync("GONE"));
+
+        Assert.Equal([1, 2, 3, 3, 2, 2], RowCounts()); // the two workflow versions stay
+        Assert.Equal(["KEPT"], (await Repository().ListAsync()).Select(p => p.Key));
+        Assert.Equal(2, (await new EfItemRepository(_database.CreateContext()).ListAsync(new ItemQuery("KEPT", ["requirement"], null, []))).Count);
+        Assert.False(await Repository().DeleteAsync("GONE"));
+        Assert.True(await Repository().TryAddAsync(new StoredProject("GONE", "again", "default", 2, Now))); // the key is free again
+    }
+
+    // Two items, one of them with two versions, and two links between them, of which one is removed.
+    private async Task AddProjectWithItemsAsync(string key)
+    {
+        await Repository().TryAddAsync(new StoredProject(key, key, "default", 1, Now));
+        var items = new EfItemRepository(_database.CreateContext());
+        var (from, to) = (Item(key), Item(key));
+        await items.AddAsync(from, []);
+        await items.AddAsync(to, []);
+        Assert.True(await items.AddVersionAsync(to with { Version = 2, Revision = 2 }));
+        var links = new EfLinkRepository(_database.CreateContext());
+        foreach (var type in new[] { "verifies", "tests" })
+        {
+            await links.TryAddAsync(new NewLink(Guid.NewGuid(), key, type, from.Id, to.Id, 1, Now, SystemUser.Name));
+        }
+
+        var removed = (await links.ListAsync(key, null, "tests")).Single();
+        Assert.Equal(LinkRemoval.Removed, await links.RemoveAsync(key, removed.Id, false, Now, SystemUser.Name));
+    }
+
+    private static StoredItem Item(string project) => new(
+        Guid.NewGuid(), project, "requirement", ItemPath.Root, 1, 1, "draft", new Dictionary<string, FieldValue> { ["title"] = FieldValue.Text("t") },
+        Now, SystemUser.Name, Now, SystemUser.Name);
+
+    private IEnumerable<long> RowCounts() =>
+        new[] { "Projects", "Items", "ItemVersions", "ItemFieldValues", "Links", "Workflows" }.Select(t => (long)_database.Scalar($"SELECT COUNT(*) FROM {t}")!);
 
     [Fact]
     public async Task Pinning_a_missing_workflow_version_is_a_bug_and_throws()

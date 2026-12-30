@@ -202,4 +202,25 @@ public class ProjectServiceTests
         Assert.Equal(ErrorKind.NotFound, result.Error!.Kind);
         Assert.Empty(_workflows.ReceivedCalls());
     }
+
+    [Fact]
+    public async Task Delete_asks_the_repository_once_and_leaves_workflows_alone()
+    {
+        _projects.DeleteAsync("WREQ", Arg.Any<CancellationToken>()).Returns(true);
+
+        var result = await CreateService().DeleteAsync("WREQ");
+
+        Assert.True(result.IsSuccess);
+        await _projects.Received(1).DeleteAsync("WREQ", Arg.Any<CancellationToken>());
+        Assert.Single(_projects.ReceivedCalls());
+        Assert.Empty(_workflows.ReceivedCalls());
+    }
+
+    [Fact]
+    public async Task Delete_of_unknown_project_is_not_found()
+    {
+        var result = await CreateService().DeleteAsync("NOPE");
+
+        Assert.Equal((ErrorKind.NotFound, "project.notFound"), (result.Error!.Kind, result.Error.Code));
+    }
 }

@@ -49,3 +49,5 @@ Every item has a revision that goes up with each change. A change says which rev
 - Workflow versions
 - Versions of an item, once it has left its initial status
 - Links: a removed one is only marked
+
+The one exception is deleting a whole project: that removes its items with all versions, and its links, but no workflow version.

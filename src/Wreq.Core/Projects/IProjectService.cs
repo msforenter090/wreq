@@ -17,4 +17,7 @@ public interface IProjectService
 
     /// <summary>The item types of the project's pinned workflow version, optionally only those of one kind.</summary>
     Task<Result<IReadOnlyList<ItemTypeDefinition>>> GetItemTypesAsync(string key, ItemKind? kind, CancellationToken ct = default);
+
+    /// <summary>Deletes the project and everything in it, for good. Its workflow stays, and its key can be used again.</summary>
+    Task<Result<bool>> DeleteAsync(string key, CancellationToken ct = default);
 }

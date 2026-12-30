@@ -154,6 +154,15 @@ items:
     text: { file: requirements/REQ-39.md }
     rationale: A client such as the web UI builds its lists and forms from the workflow of the project.
 
+  - id: REQ-46
+    type: requirement
+    path: ~/functional/projects
+    title: Delete a project
+    kind: functional
+    priority: should
+    text: { file: requirements/REQ-46.md }
+    rationale: A project made by mistake or for a try would otherwise stay in every list, and its key would stay taken.
+
   # ---------------------------------------------------------------- Requirements: items
   - id: REQ-18
     type: requirement
@@ -605,6 +614,30 @@ items:
     given: A project key with lowercase letters, or with more than 10 characters
     when: An author creates a project with it
     then: The API responds 400 with an error at the key
+
+  - id: AC-78
+    type: acceptanceCriterion
+    path: ~/functional/projects
+    title: Deleted project leaves nothing behind
+    given: A project with items that have several versions, with links and with a removed link
+    when: A client deletes the project
+    then: The API responds 204, the project is not found any more, and the database has none of its items, versions and links
+
+  - id: AC-79
+    type: acceptanceCriterion
+    path: ~/functional/projects
+    title: Other projects and the workflow stay
+    given: Two projects on the same workflow
+    when: A client deletes one of them
+    then: The other project still has all its items and links, and the workflow is still there
+
+  - id: AC-80
+    type: acceptanceCriterion
+    path: ~/functional/projects
+    title: Key of a deleted project used again
+    given: A deleted project with key WREQ
+    when: An author creates a project with key WREQ
+    then: The API responds 201 Created, and the new project has no items
 
   # ---------------------------------------------------------------- Acceptance criteria: items
   - id: AC-21
@@ -1145,6 +1178,9 @@ links:
   - { type: verifies, from: AC-74, to: REQ-30 }
   - { type: verifies, from: AC-75, to: REQ-45 }
   - { type: verifies, from: AC-76, to: REQ-45 }
+  - { type: verifies, from: AC-78, to: REQ-46 }
+  - { type: verifies, from: AC-79, to: REQ-46 }
+  - { type: verifies, from: AC-80, to: REQ-46 }
   - { type: derivesFrom, from: REQ-2, to: REQ-1 }
   - { type: derivesFrom, from: REQ-3, to: REQ-1 }
   - { type: derivesFrom, from: REQ-7, to: REQ-6 }
@@ -1171,3 +1207,4 @@ links:
   - { type: derivesFrom, from: REQ-41, to: REQ-1 }
   - { type: derivesFrom, from: REQ-43, to: REQ-41 }
   - { type: derivesFrom, from: REQ-45, to: REQ-29 }
+  - { type: derivesFrom, from: REQ-46, to: REQ-16 }

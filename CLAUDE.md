@@ -13,11 +13,12 @@ of the responses, so a changed response must be followed there. See `README.md` 
   local wreq instance, loaded with the seed commands
 
 ## Scope today
-- Done: workflow files (parse, validate, versioned storage, validate-only endpoint), projects pinned to a workflow version,
-  the item types of a project (`GET /projects/{key}/item-types`), items (create, read, update, search,
+- Done: workflow files (parse, validate, versioned storage, validate-only endpoint), projects pinned to a workflow version
+  (create, read, delete), the item types of a project (`GET /projects/{key}/item-types`), items (create, read, update, search,
   versions, status changes) and links
   (create, read, list, remove), and the seed commands (`seed-workflow`, `seed-data`) that fill a database from files
-- Items for now: any status can follow any other, status changes are not kept as history, no deleting.
+- Items for now: any status can follow any other, status changes are not kept as history, no deleting
+  (only a whole project can be deleted).
 - Next: deleting items, authentication and users, baselines,
   review and approval, agent access (MCP). Plans in `docs/plans/`
 - Out of scope for now: status transitions and per-role permissions in workflow files, process rules, upgrading a
@@ -115,7 +116,10 @@ of the responses, so a changed response must be followed there. See `README.md` 
 - A link is suspect when its type has `suspectOnChange` and its target is newer than `ReviewedToVersion`; this is computed, not
   stored. A review must name the target's current version, and is refused while the target is in its initial status,
   because it is still being written then
-- Links are never deleted: removing one sets `RemovedAtUtc`, and only active links count for the unique (type, from, to) index
+- Links are never deleted one by one: removing one sets `RemovedAtUtc`, and only active links count for the unique (type, from, to) index
+- Deleting a project deletes its items, versions, field values and links for good, removed links included, in one transaction;
+  its workflow stays. It is the only thing that deletes item versions. A new table that belongs to a project must be added
+  to `EfProjectRepository.DeleteAsync`; the foreign keys (`Restrict`) refuse the delete until then
 - Until users exist, `CreatedBy` / `UpdatedBy` / `RemovedBy` are `SystemUser.Name`
 - A project is pinned to one workflow version at creation. Uploading a changed workflow file creates version N+1;
   uploading an unchanged file creates nothing

@@ -75,6 +75,9 @@ public sealed partial class ProjectService(IProjectRepository projects, IWorkflo
         return Result<IReadOnlyList<ItemTypeDefinition>>.Success(types);
     }
 
+    public async Task<Result<bool>> DeleteAsync(string key, CancellationToken ct = default) =>
+        await projects.DeleteAsync(key, ct) ? true : ProjectNotFound(key);
+
     private static List<ValidationError> Validate(CreateProject request)
     {
         var errors = new List<ValidationError>();

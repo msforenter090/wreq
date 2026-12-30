@@ -21,7 +21,8 @@ Working now:
   acceptance criterion, behavioural test, decision) or Markdown documents (test plan, design document, environments).
   Files are validated with errors that point at the problem, and are versioned: a changed file becomes a new version,
   and existing versions never change. See `examples/wreq/workflow.yaml`
-- **Projects:** each project is pinned to one workflow version when it is created and keeps it
+- **Projects:** each project is pinned to one workflow version when it is created and keeps it. A project can be deleted
+  with everything in it, for good (`DELETE /projects/{key}`); its workflow stays
 - **Discovery:** list the item types of a project, or only its document types (`GET /projects/{key}/item-types?kind=document`)
 - **Items:** create, read and update items; fields are checked against the project's workflow. Each item has a virtual
   path for organising (`~/requirements/functional`). Search by type, kind, path and field values:
