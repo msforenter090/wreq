@@ -18,4 +18,4 @@ All suspect links of a project can be seen in one place. For each one the user s
 ## Limits that come from the API
 
 - A link can only be confirmed at the current version of its target. If that changed in the meantime, nothing is confirmed and the new difference is shown.
-- The target must have left its initial status, because a draft can still change without a new version. The page says so, and the status can be changed in the details.
+- The target must not be in its initial status. Either it is still being written, or it was set back in order to be changed. The page says so, and the status can be changed in the details.

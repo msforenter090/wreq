@@ -7,8 +7,9 @@ dotnet run --project src/Wreq.Api -- seed-data ../../examples/wreq/seed.yaml
 ## Rules
 
 - The workflow has to be stored first.
-- Items have an id inside the file, such as `REQ-6`, only so that links can name them. It is not stored.
-- Every item starts in the initial status of its type.
+- Every item has an id in the file, such as `REQ-6`. Links name items by it, and it becomes the number of the item.
+- The prefix of an id has to fit the type of its item, and no id can be used twice.
+- An item can have a `status` that its type declares. Without one it starts in the initial status.
 - An existing project is only filled when it is empty and pinned to the same workflow.
 
 When something fails, the command names the item and the field, for example `items.AC-5.fields.title: Required.`

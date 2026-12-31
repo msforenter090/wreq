@@ -15,4 +15,6 @@ When an item gets a new version, every link pointing to it whose link type has `
 | The target is in its initial status | `link.targetNotReady` |
 | Something changed at the same moment | `link.concurrentUpdate` |
 
+The second rule also holds for an item that was approved and set back to its initial status: it was set back in order to be changed, so a review would come too early.
+
 A link is suspect because of its *target*. When the item it starts at changes, the link stays as it is.

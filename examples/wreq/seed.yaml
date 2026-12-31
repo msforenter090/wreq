@@ -5,9 +5,9 @@
 # or make a new database with both examples: scripts/reseed.sh
 #
 # project.workflow: { name, version } of a workflow already stored; leave out version for the latest.
-# items: id is a name for the item inside this file only, so links can refer to it; it is not stored
-#   (the server gives every item a UUID). type is the item type's name or prefix; path is optional (default ~).
-#   Every other key is a field of the item type. Items start in their type's initial status, so no status here.
+# items: id is the number of the item, with the prefix of its type. Links refer to it, and it is stored. The server gives every
+#   item a UUID as well. type is the item type's name or prefix; path is optional (default ~); status is optional (default:
+#   the initial status of the type). Every other key is a field of the item type.
 # A longer text can be in a file of its own: text: { file: docs/architecture.md }. The name is relative to the folder of this
 #   file, and must stay in it. Here every requirement has its text in requirements/<id>.md.
 # The seed fills a new project, or an existing one that is empty and pinned to the same workflow.
@@ -15,7 +15,8 @@
 #
 # Paths of requirements in this file: ~/functional/<area> for kind functional, ~/non-functional/<area> for every other kind.
 # What is not built yet is in ~/functional/planned/<area> or ~/non-functional/planned/<area>; take "planned" out of the path
-# when it is built. An acceptance criterion has the path of the requirement it verifies.
+# when it is built, and give it and its criteria the status approved. An acceptance criterion has the path of the requirement it
+# verifies.
 # Keep existing ids and add new ones at the end of the numbering: tests cite them (e.g. // AC-5).
 project:
   key: WREQ
@@ -95,7 +96,7 @@ items:
 
   - id: REQ-14
     type: requirement
-    path: ~/non-functional/workflows
+    path: ~/non-functional/planned/workflows
     title: Older workflow schema versions stay readable
     kind: constraint
     priority: must
@@ -242,6 +243,24 @@ items:
     text: { file: requirements/REQ-34.md }
     rationale: The workflow lists the statuses but no transitions between them, so any order is allowed for now.
 
+  - id: REQ-54
+    type: requirement
+    path: ~/functional/items
+    title: Items have a number that people can use
+    kind: functional
+    priority: must
+    text: { file: requirements/REQ-54.md }
+    rationale: Nobody can say or remember a UUID. Tests and commits name criteria, and an agent that reads such a name has to find the item.
+
+  - id: REQ-55
+    type: requirement
+    path: ~/functional/items
+    title: History of status changes
+    kind: functional
+    priority: must
+    text: { file: requirements/REQ-55.md }
+    rationale: Who approved version 2, and when, is a central question for a tool about requirements. The approval by clients builds on it.
+
   # ---------------------------------------------------------------- Requirements: links
   - id: REQ-24
     type: requirement
@@ -375,12 +394,21 @@ items:
 
   - id: REQ-53
     type: requirement
-    path: ~/non-functional/platform
+    path: ~/non-functional/planned/platform
     title: Changes of the API do not break its clients
     kind: non-functional
     priority: should
     text: { file: requirements/REQ-53.md }
     rationale: The web UI and the API are separate programs, and on a server they are not updated at the same moment. Later there can be clients of other people.
+
+  - id: REQ-56
+    type: requirement
+    path: ~/non-functional/platform
+    title: Lists are answered as an object
+    kind: constraint
+    priority: must
+    text: { file: requirements/REQ-56.md }
+    rationale: A bare list cannot get anything added beside it.
 
   # ---------------------------------------------------------------- Requirements: agents
   - id: REQ-44
@@ -493,6 +521,15 @@ items:
     text: { file: requirements/REQ-49.md }
     rationale: An agent that finds a gap while writing code could add what is missing right away. For now agents only read.
 
+  - id: REQ-57
+    type: requirement
+    path: ~/functional/planned/seeding
+    title: Export a project to seed files
+    kind: functional
+    priority: must
+    text: { file: requirements/REQ-57.md }
+    rationale: The database is made again from the seed files whenever its tables change. Without an export, everything that is only in the database is lost then.
+
   # ---------------------------------------------------------------- Documents
   - id: VS-1
     type: visionAndScope
@@ -601,7 +638,7 @@ items:
 
   - id: AC-16
     type: acceptanceCriterion
-    path: ~/non-functional/workflows
+    path: ~/non-functional/planned/workflows
     title: Schema version 1 file still works
     given: A workflow file in schema version 1, with one list of statuses for the whole workflow
     when: An author uploads it and creates a project on it
@@ -735,7 +772,7 @@ items:
     title: Responses show UUIDs only
     given: A project with items and links
     when: A client reads an item or a link
-    then: Its id is a UUID, and the response has no integer id
+    then: Its id is a UUID, and the response has no integer id of the database. The number of an item is no id
 
   - id: AC-25
     type: acceptanceCriterion
@@ -920,6 +957,46 @@ items:
     given: An approved requirement and a requirement in draft
     when: A client searches with `status=approved`
     then: Only the approved requirement is returned
+
+  - id: AC-106
+    type: acceptanceCriterion
+    path: ~/functional/items
+    title: New item gets the next number
+    given: A project whose highest requirement is REQ-7
+    when: An author creates a requirement
+    then: It has the number REQ-8
+
+  - id: AC-107
+    type: acceptanceCriterion
+    path: ~/functional/items
+    title: Numbers are counted for each item type
+    given: A project with requirements up to REQ-7 and no acceptance criterion
+    when: An author creates an acceptance criterion
+    then: It has the number AC-1
+
+  - id: AC-108
+    type: acceptanceCriterion
+    path: ~/functional/items
+    title: Item found by its number
+    given: A project with the requirements REQ-7 and REQ-70
+    when: A client searches for `req-7`
+    then: REQ-7 is returned, and REQ-70 is not
+
+  - id: AC-109
+    type: acceptanceCriterion
+    path: ~/functional/items
+    title: Approval is kept in the history
+    given: A requirement at version 1 with status draft
+    when: Ana sets its status to approved
+    then: Its history says that Ana changed version 1 from draft to approved, and when
+
+  - id: AC-110
+    type: acceptanceCriterion
+    path: ~/functional/items
+    title: Setting back does not erase the approval
+    given: A requirement that was approved by Ana
+    when: Ben sets it back to draft
+    then: Its history has both changes, the one of Ana first
 
   # ---------------------------------------------------------------- Acceptance criteria: links
   - id: AC-32
@@ -1131,6 +1208,30 @@ items:
     when: An author runs `seed-data` with it
     then: The command fails with an error at that text, the file is not read, and nothing is stored
 
+  - id: AC-114
+    type: acceptanceCriterion
+    path: ~/functional/seeding
+    title: Status taken from the seed file
+    given: A seed file with a requirement that has the status approved
+    when: An author runs `seed-data` with it, and then changes the text of the requirement
+    then: The requirement was approved at version 1, and is now a draft at version 2
+
+  - id: AC-115
+    type: acceptanceCriterion
+    path: ~/functional/seeding
+    title: Numbers taken from the seed file
+    given: A seed file with the requirements REQ-6 and REQ-9
+    when: An author runs `seed-data` with it, and then creates a requirement
+    then: The two have the numbers of the file, and the new one is REQ-10
+
+  - id: AC-116
+    type: acceptanceCriterion
+    path: ~/functional/seeding
+    title: Id that does not fit refused
+    given: A seed file in which a requirement has the id AC-5, or two items have the same id
+    when: An author runs `seed-data` with it
+    then: The command fails and names the id, and nothing is stored
+
   # ---------------------------------------------------------------- Acceptance criteria: platform
   - id: AC-41
     type: acceptanceCriterion
@@ -1182,7 +1283,7 @@ items:
 
   - id: AC-103
     type: acceptanceCriterion
-    path: ~/non-functional/platform
+    path: ~/non-functional/planned/platform
     title: Address with the version
     given: A user who has signed in
     when: A client asks for `/v1/projects`, and then for `/projects`
@@ -1190,7 +1291,7 @@ items:
 
   - id: AC-104
     type: acceptanceCriterion
-    path: ~/non-functional/platform
+    path: ~/non-functional/planned/platform
     title: Breaking change is found
     given: The stored OpenAPI document of version 1
     when: A developer changes `createdBy` in the answers from an id and a name to a text, without a new version
@@ -1198,11 +1299,19 @@ items:
 
   - id: AC-105
     type: acceptanceCriterion
-    path: ~/non-functional/platform
+    path: ~/non-functional/planned/platform
     title: Addition needs no new version
     given: The stored OpenAPI document of version 1
     when: A developer adds a field to an answer, or an optional field to a request
     then: It is not reported as breaking. The tests only ask to store the new document
+
+  - id: AC-111
+    type: acceptanceCriterion
+    path: ~/non-functional/platform
+    title: Every list is in an object
+    given: The OpenAPI document of the API
+    when: A developer looks at every address that returns a list
+    then: Each answer is an object with the list in `items`
 
   # ---------------------------------------------------------------- Acceptance criteria: agents
   - id: AC-81
@@ -1249,9 +1358,9 @@ items:
     type: acceptanceCriterion
     path: ~/functional/agents
     title: Refused call explains itself
-    given: A project
-    when: An agent asks for an item with the id `REQ-42`
-    then: The answer says that ids are UUIDs, and that search_items finds the item
+    given: A project without an item REQ-42
+    when: An agent asks for the item `REQ-42`
+    then: The answer says that there is no such item, and that search_items finds items
 
   - id: AC-87
     type: acceptanceCriterion
@@ -1284,6 +1393,14 @@ items:
     given: A token for an agent that was created for 90 days and is used every day
     when: 90 days have passed
     then: Requests with it are answered 401
+
+  - id: AC-117
+    type: acceptanceCriterion
+    path: ~/functional/agents
+    title: Agent reads an item by its number
+    given: A project with the requirement REQ-7
+    when: An agent calls the tool get_item with `REQ-7`
+    then: The answer has the requirement, with its id
 
   # ---------------------------------------------------------------- Acceptance criteria: users
   - id: AC-91
@@ -1366,6 +1483,184 @@ items:
     given: A requirement at version 1
     when: An author creates two different versions based on version 1, on separate branches
     then: Both versions can be read, and each one shows that it is based on version 1
+
+  - id: AC-112
+    type: acceptanceCriterion
+    path: ~/functional/planned/seeding
+    title: Exported project seeded again
+    given: A project with items in several statuses, with paths and links
+    when: An author exports it and seeds the files into a new database
+    then: The new project has the same items with the same numbers, statuses, paths and fields, and the same links
+
+  - id: AC-113
+    type: acceptanceCriterion
+    path: ~/functional/planned/seeding
+    title: Export that changes nothing
+    given: A project that was exported
+    when: An author exports it again without a change
+    then: The files are the same
+
+  # ---------------------------------------------------------------- Decisions
+  # Decided by the author. The first ten come from the first version of wreq.
+  - id: ADR-1
+    type: decision
+    status: accepted
+    path: ~/decisions
+    title: Field values are rows, not JSON
+    context: Each project defines its own fields in its workflow file, so they cannot be columns of a table. The first proposal was one JSON text per item version.
+    decision: Each field of a version is a row, with a column for its type (text, whole number, Markdown). The author asked for this, so that fields can be queried.
+    consequences: Searching by a field is a plain query with an index. The database checks that each row has exactly one value. A new version copies all fields, also those that did not change.
+    alternatives: A JSON text per version, which is shorter to write but hard to query.
+
+  - id: ADR-2
+    type: decision
+    status: superseded
+    path: ~/decisions
+    title: Only UUIDs leave the server
+    context: An item needs a name that other programs and people can use. Counters show how much there is, and the internal ids of the database are nobody's business.
+    decision: Every item, link and user has a UUID, and only that is visible. There are no readable numbers.
+    consequences: People cannot say or remember the name of an item.
+    alternatives: A number per project and type, such as REQ-42. This was chosen later, see "Items have a number".
+
+  - id: ADR-3
+    type: decision
+    status: accepted
+    path: ~/decisions
+    title: A project keeps its workflow version
+    context: The workflow file defines types, fields and statuses. If it changed under a project, existing items could suddenly be invalid.
+    decision: A project is tied to one version of a workflow when it is created. A changed file becomes a new version and touches no project.
+    consequences: Items always fit their workflow. A project cannot get a new field, though, except by making it again.
+    alternatives: Always using the newest version. Moving a project after a check that its items fit, which was put off.
+
+  - id: ADR-4
+    type: decision
+    status: accepted
+    path: ~/decisions
+    title: SQLite, one file
+    context: wreq is for one author, or a few, and their clients. It should be easy to run on an own computer or server.
+    decision: The database is SQLite. PostgreSQL stays possible later, but nothing is built for it.
+    consequences: No server to install, and a backup is a copy of one file. Some checks rely on SQLite taking the write lock when a transaction starts.
+    alternatives: PostgreSQL from the start, which needs a second program for no advantage at this size.
+
+  - id: ADR-5
+    type: decision
+    status: accepted
+    path: ~/decisions
+    title: No migrations during development
+    context: The tables still change often, and the requirements are in the seed files.
+    decision: Change the model directly and make the database again. A database of another model is refused at the start, never changed.
+    consequences: No migration to write for each change. Whatever was only entered in the database is lost, except users and their tokens.
+    alternatives: Migrations. They have to come before wreq runs on a server or holds data that is not in the seed files.
+
+  - id: ADR-6
+    type: decision
+    status: accepted
+    path: ~/decisions
+    title: Agents can only read, for now
+    context: AI agents connect through the MCP server with a token of their user.
+    decision: Their tools and their tokens only read. Tools that write are wanted, and wait until what stands against them is solved. The planned requirement about it has the list.
+    consequences: An agent cannot overwrite or approve anything. It tells its user what should change, or changes the seed files.
+    alternatives: Writing tools from the start. An agent could then replace a draft without leaving a trace, and approve its own text.
+
+  - id: ADR-7
+    type: decision
+    status: accepted
+    path: ~/decisions
+    title: wreq stores documentation and is no ticket system
+    context: Tools for requirements often grow into tools for planning work.
+    decision: wreq holds requirements, criteria, tests, decisions and documents, and the links between them. Tasks, bugs, sprints and assignees belong into another tool.
+    consequences: The model stays small. A known fault is written in a document, or becomes a requirement.
+    alternatives: Item types for epics, stories and bugs.
+
+  - id: ADR-8
+    type: decision
+    status: accepted
+    path: ~/decisions
+    title: Lower levels of the V model are documents
+    context: In the V model each level of design has its own level of tests.
+    decision: Only requirements, acceptance criteria and behavioural tests are items with links. Architecture, detailed design and their tests are Markdown documents.
+    consequences: One workflow file is enough, and it stays short. A change in a design document marks nothing as suspect.
+    alternatives: Item types and links for each level. Word and PDF files, which were put off together with attachments.
+
+  - id: ADR-9
+    type: decision
+    status: accepted
+    path: ~/decisions
+    title: Random tokens instead of JWT
+    context: The web UI and the agents need something that proves who they are with each request.
+    decision: A token is a long random text. The database has only its hash, its user and the day it ends.
+    consequences: A token can be withdrawn at once, and a stolen database contains none. Each request needs one look into the database.
+    alternatives: JWT, which needs no look into the database, but stays valid until it ends, whatever happens to the user.
+
+  - id: ADR-10
+    type: decision
+    status: accepted
+    path: ~/decisions
+    title: An edit of a draft makes no new version
+    context: If each correction of a typing mistake made a version, the history would be full of texts that nobody ever agreed to.
+    decision: A version is overwritten until it leaves its first status. From then on it is final, also when the item is set back to draft, and the next edit makes a new version.
+    consequences: Each version in the history was submitted at some time. Links only turn suspect for changes that matter. What a draft said before its last edit is gone.
+    alternatives: A version for every edit. Versions made by hand.
+
+  - id: ADR-11
+    type: decision
+    status: accepted
+    path: ~/decisions
+    title: Lists of the API are objects
+    context: Nothing can be added beside a bare JSON list, such as a total or where the next page starts, without breaking every client.
+    decision: Every address that returns a list answers with an object that has the list in `items`.
+    consequences: Pages and totals can be added later without a new version of the API.
+    alternatives: Bare lists, and a version 2 when a project gets too big for one answer. Headers, which are easy to miss.
+
+  - id: ADR-12
+    type: decision
+    status: accepted
+    path: ~/decisions
+    title: Status changes have a history
+    context: If a new status only replaces the old one, wreq cannot say who approved version 2, and when.
+    decision: A table with one row per change of a status, with the item, its version, the old and the new status, the user and the time. Rows are only added.
+    consequences: The approval by clients can build on it. The table is emptied for a project that is deleted.
+    alternatives: A general log of all changes, which is harder to query and to explain.
+
+  - id: ADR-13
+    type: decision
+    status: accepted
+    path: ~/decisions
+    title: Items have a number
+    context: Tests, commits and conversations say REQ-5. With UUIDs alone, only the seed file knows what that is.
+    decision: Each item gets a number, counted per project and item type, and shown with the prefix of the type. The UUID stays, and stays the name that addresses use. Seeding keeps the numbers of the seed file.
+    consequences: Search and the MCP server find an item by its number. A number is never used again. Whoever sees a number can guess how many items there are.
+    alternatives: Only UUIDs. A field in the workflow file, which nobody would keep unique.
+
+  - id: ADR-14
+    type: decision
+    status: accepted
+    path: ~/decisions
+    title: Seed files can set the status
+    context: If everything from a seed file is a draft, an agent cannot tell what is agreed.
+    decision: An item in a seed file can have a status that its type declares. Without one it starts in the initial status.
+    consequences: What is built and agreed is approved, and the paths with `planned` only sort. Links can be reviewed right after seeding.
+    alternatives: Leave the paths as the only sign.
+
+  - id: ADR-15
+    type: decision
+    status: accepted
+    path: ~/decisions
+    title: Export a project to seed files
+    context: The database counts as the source of truth, but it is made again from the seed files whenever its tables change. What was typed into the web UI is then gone.
+    decision: A command writes a project as a seed file with its Markdown files, in the form that `seed-data` reads.
+    consequences: Work in the web UI survives a change of the tables and can be reviewed with Git. Older versions are not exported.
+    alternatives: Migrations, which keep the data but give no files.
+
+  - id: ADR-16
+    type: decision
+    status: accepted
+    path: ~/decisions
+    title: The API may break its clients for now
+    context: The web UI of wreq is the only client, and it is changed together with the API.
+    decision: There is no stored document of the API and no check for breaking changes yet. The addresses start with `/v1` already, so that a second version can be added later.
+    consequences: The API can be improved without ceremony. Nothing warns when the web UI no longer fits, so both are changed in the same step.
+    alternatives: The check from the start, which was put off with the requirement about it.
 
 links:
   - { type: verifies, from: AC-1, to: REQ-1 }
@@ -1505,3 +1800,18 @@ links:
   - { type: derivesFrom, from: REQ-49, to: REQ-44 }
   - { type: derivesFrom, from: REQ-51, to: REQ-42 }
   - { type: derivesFrom, from: REQ-52, to: REQ-42 }
+  - { type: verifies, from: AC-106, to: REQ-54 }
+  - { type: verifies, from: AC-107, to: REQ-54 }
+  - { type: verifies, from: AC-108, to: REQ-54 }
+  - { type: verifies, from: AC-109, to: REQ-55 }
+  - { type: verifies, from: AC-110, to: REQ-55 }
+  - { type: verifies, from: AC-111, to: REQ-56 }
+  - { type: verifies, from: AC-112, to: REQ-57 }
+  - { type: verifies, from: AC-113, to: REQ-57 }
+  - { type: verifies, from: AC-114, to: REQ-29 }
+  - { type: verifies, from: AC-115, to: REQ-29 }
+  - { type: verifies, from: AC-116, to: REQ-29 }
+  - { type: verifies, from: AC-117, to: REQ-44 }
+  - { type: derivesFrom, from: REQ-54, to: REQ-18 }
+  - { type: derivesFrom, from: REQ-55, to: REQ-34 }
+  - { type: derivesFrom, from: REQ-57, to: REQ-29 }

@@ -14,7 +14,9 @@ A program that works with the API today goes on working after an update of wreq.
 - A change that needs a new version and does not have one is found before it is released, with the place where it breaks something. Only a change of meaning cannot be found that way.
 - The MCP server has no version. An agent reads the list of tools each time it connects.
 
-There is only version 1 so far.
+## Put off
+
+While the web UI of wreq is the only client, the API may change in ways that break it, and the web UI is changed together with it. The addresses start with `/v1` already. The stored document and the check come before anybody else uses the API.
 
 ## Open questions
 

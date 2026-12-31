@@ -11,4 +11,5 @@ A field is a string, Markdown, an enum with a list of allowed values, or a whole
 
 - `min` must not be larger than `max`.
 - `values` is only allowed for an enum, `min` and `max` only for an integer.
+- A `string` with a line break is refused.
 - A text with only spaces counts as empty, so it does not fill a required field.

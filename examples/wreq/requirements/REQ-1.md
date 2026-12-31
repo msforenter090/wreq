@@ -9,7 +9,7 @@ Changing the fields of an item creates a new version, which starts in the initia
 | Status | Same version | Same version |
 | Nothing | Nothing is written | Nothing is written |
 
-A version that has left its initial status once stays as it is, also when the item is set back to that status.
+A version that has left its initial status once stays as it is, also when the item is set back to that status. The status alone does not say whether a version is still open, so the API says it separately.
 
 ## Example
 

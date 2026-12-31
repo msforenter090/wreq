@@ -12,7 +12,7 @@ Everyone who uses wreq has a user of their own and signs in with it. Every chang
 - Making a user inactive, or giving them a new password, ends all their sign-ins at once.
 - A user is never deleted, only made inactive, because old versions, reviews and approvals still name them.
 - Commands add users, set forgotten passwords, and make users inactive or active again. They ask for the password, so that it does not stay in the history of the shell.
-- Users, their sign-ins and tokens are kept when the database is made again from the seed files.
+- Users, their sign-ins and tokens are kept when the database is made again from the seed files. If the tables of the users themselves have changed, that is not possible, and the command says so.
 - What comes from a seed file is recorded under a user named "Seed files". Nobody can sign in with it.
 
 ## Later

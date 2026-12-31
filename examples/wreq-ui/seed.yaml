@@ -425,7 +425,6 @@ items:
     title: Project list
     purpose: Choose the project to work on, create one, or delete one.
     address: /
-    implementation: src/Wreq.Web/Components/Pages/Projects.razor
 
   - id: SCR-2
     type: screen
@@ -433,7 +432,6 @@ items:
     title: Map
     purpose: See how the items of a project are linked, one path or requirement at a time. A project opens here.
     address: /projects/{key}
-    implementation: src/Wreq.Web/Components/Shared/MapView.razor
 
   - id: SCR-3
     type: screen
@@ -441,7 +439,6 @@ items:
     title: Item list
     purpose: Find items by path, type and words, and find what nothing links to yet.
     address: /projects/{key}/items
-    implementation: src/Wreq.Web/Components/Shared/ItemList.razor
 
   - id: SCR-4
     type: screen
@@ -449,7 +446,6 @@ items:
     title: 3D view
     purpose: See the shape of the whole project at once.
     address: /projects/{key}/3d
-    implementation: src/Wreq.Web/Components/Shared/GraphView.razor
 
   - id: SCR-5
     type: screen
@@ -457,14 +453,12 @@ items:
     title: Details panel
     purpose: Read the selected item, follow and change its links, and change its status. It is beside every other view.
     address: "?item={id} in every view"
-    implementation: src/Wreq.Web/Components/Shared/ItemPanel.razor
 
   - id: SCR-6
     type: screen
     path: ~/screens
     title: Item form
     purpose: Create or edit an item. It takes the place of the details panel, so the view beside it can still be used. For a document it takes the whole page, with a live preview.
-    implementation: src/Wreq.Web/Components/Shared/ItemForm.razor
 
   - id: SCR-7
     type: screen
@@ -472,7 +466,6 @@ items:
     title: Reading view
     purpose: Read a document, or another item with long texts, in full width.
     address: /projects/{key}/read?item={id}
-    implementation: src/Wreq.Web/Components/Shared/ItemReader.razor
 
   - id: SCR-8
     type: screen
@@ -480,7 +473,6 @@ items:
     title: Review
     purpose: See what changed since the suspect links were last reviewed, and confirm those that still fit.
     address: /projects/{key}/review?item={id}
-    implementation: src/Wreq.Web/Components/Shared/ItemReview.razor
 
   - id: SCR-9
     type: screen
@@ -488,7 +480,6 @@ items:
     title: History
     purpose: Compare two versions of an item, or read an old one.
     address: /projects/{key}/history?item={id}&from={version}&to={version}
-    implementation: src/Wreq.Web/Components/Shared/ItemHistory.razor
 
   - id: SCR-10
     type: screen
@@ -496,14 +487,12 @@ items:
     title: Sign-in page
     purpose: Sign in. Everything else leads here first.
     address: /sign-in
-    implementation: src/Wreq.Web/Components/Pages/SignInPage.razor
 
   - id: SCR-11
     type: screen
     path: ~/screens
     title: Sign in again
     purpose: Go on after the sign-in has ended, without losing what is on the page. It is a box over any other screen.
-    implementation: src/Wreq.Web/Components/Shared/SignInAgain.razor
 
   - id: SCR-12
     type: screen
@@ -511,7 +500,6 @@ items:
     title: Account
     purpose: See who is signed in, change the password, and give AI agents access.
     address: /account
-    implementation: src/Wreq.Web/Components/Pages/AccountPage.razor
 
   # ---------------------------------------------------------------- Documents
   - id: DD-1
@@ -1101,6 +1089,7 @@ items:
   # These were made before this file was written, so set them to accepted after loading it: a seed has no statuses.
   - id: ADR-1
     type: decision
+    status: accepted
     path: ~/decisions
     title: Blazor on the server for the web UI
     context: The API is written in C#. The UI needs forms that follow the workflow of each project, and a map drawn from its data.
@@ -1110,6 +1099,7 @@ items:
 
   - id: ADR-2
     type: decision
+    status: accepted
     path: ~/decisions
     title: A separate program that only uses the API
     context: The first version of the UI was part of the wreq repository.
@@ -1119,6 +1109,7 @@ items:
 
   - id: ADR-3
     type: decision
+    status: accepted
     path: ~/decisions
     title: No arrows between items in the same column
     context: Requirements that derive from each other are all in the first column of the map. Arrows between them crossed each other and could not be followed.
@@ -1128,12 +1119,33 @@ items:
 
   - id: ADR-4
     type: decision
+    status: accepted
     path: ~/decisions
     title: 3D view shows only the current state
     context: The prototype of the 3D view could also play how a change spreads through the links of the project.
     decision: The 3D view shows the project as it is now, with its suspect links, and plays nothing.
     consequences: What changed and when belongs to the version history of an item.
     alternatives: Playing the history of the whole project as an animation.
+
+  - id: ADR-5
+    type: decision
+    status: accepted
+    path: ~/decisions
+    title: The token never reaches the browser
+    context: The UI needs the token of its user for each request to the API. A script on a page can read whatever the page has.
+    decision: The token is in an encrypted cookie that scripts cannot read, and on the server while a page is open. It is never in a page, an address or a log.
+    consequences: A script that somebody smuggles into a page finds no token. An open page cannot change the cookie, so signing in and out are plain requests, and a sign-in that ended is renewed in a box over the page.
+    alternatives: The storage of the browser, which every script can read.
+
+  - id: ADR-6
+    type: decision
+    status: accepted
+    path: ~/decisions
+    title: Read the project again after each change
+    context: After a change, the page has to show the new state. A change can also affect other items, for example by making links suspect.
+    decision: The page reads the whole project again from the API, and never corrects its own copy.
+    consequences: What is shown is what is stored, and the rules are only in the API. Each change costs the time of loading the project once more.
+    alternatives: Correcting the copy in the page, which is faster but repeats rules of the API.
 
 links:
   # Which screens to look at again when a requirement changes. Requirements that concern every page have no screen.
