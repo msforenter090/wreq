@@ -1,3 +1,57 @@
 # wreq
 
-wreq keeps the requirements of a software project under control: what was agreed, how it changed, and what a change affects.
+wreq keeps the requirements of a software project under control: what was agreed, how it changed, and what a change affects. It is a small, self-hosted program with an HTTP API and a database in one file. The web UI is a [program of its own](https://github.com/msforenter090/wreq-ui).
+
+**State:** being built. Users, signing in and tokens for AI agents work. Workflows, projects, items, links, seeding and the MCP server follow. What wreq has to do is in [`examples/wreq`](examples/wreq): it describes itself in the form it will read.
+
+## What has to be installed
+
+- .NET 11 SDK, with the ASP.NET Core runtime
+
+SQLite comes with the packages.
+
+## Start
+
+```sh
+dotnet run --project src/Wreq.Api -- add-user ana@example.org "Ana"   # asks for a password, at least 12 characters
+dotnet run --project src/Wreq.Api
+```
+
+The API is then at http://localhost:5080, and Swagger UI at http://localhost:5080/swagger. In Swagger UI, send `POST /v1/sign-in`, and enter the token from the answer under **Authorize**.
+
+wreq only answers requests from the same computer, because there is no HTTPS yet: on a network, passwords and tokens could be read on their way.
+
+## Commands
+
+| Command | Does |
+|---|---|
+| `add-user <email> <name>` | Adds a user |
+| `set-password <email>` | Gives a user a new password, which ends their sign-ins |
+| `deactivate-user <email>` | Makes a user inactive: they are signed out, and the tokens of their agents stop |
+| `activate-user <email>` | Makes a user active again. The tokens of their agents work again |
+| `copy-users <older database>` | Takes over users and tokens into a database that was made again |
+
+They can be used while the API runs. The exit code is 0 for done, 1 for failed and 2 for used wrongly.
+
+## Settings
+
+As an environment variable, or with `--` behind the command:
+
+| Environment variable | On the command line | Without it |
+|---|---|---|
+| `ConnectionStrings__Wreq` | `--ConnectionStrings:Wreq="Data Source=/path/wreq.db"` | `wreq.db` beside the program, with `dotnet run` in `src/Wreq.Api` |
+| `ASPNETCORE_URLS` | `--urls http://localhost:5081` | `http://localhost:5080` |
+
+For a backup, stop the API and copy the database file.
+
+When wreq says that the database was made from another data model, it has not changed it. The message says how to make a new one and keep the users.
+
+## Tests
+
+```sh
+dotnet test
+```
+
+## License
+
+[MIT](LICENSE)

@@ -31,6 +31,9 @@ public sealed class SystemTerminal : ITerminal
             return Console.In.ReadLine();
         }
 
+        // The first look at the keyboard takes a moment, in which the terminal still shows what is typed. So that comes before the
+        // question, not after it.
+        _ = Console.KeyAvailable;
         Console.Error.Write(question);
         var typed = new StringBuilder();
         while (true)

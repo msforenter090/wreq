@@ -352,6 +352,7 @@ items:
   # ---------------------------------------------------------------- Requirements: platform
   - id: REQ-30
     type: requirement
+    status: approved
     path: ~/non-functional/platform
     title: Database is the source of truth
     kind: constraint
@@ -368,6 +369,7 @@ items:
 
   - id: REQ-32
     type: requirement
+    status: approved
     path: ~/functional/platform
     title: Interactive API documentation
     kind: functional
@@ -385,6 +387,7 @@ items:
 
   - id: REQ-50
     type: requirement
+    status: approved
     path: ~/non-functional/platform
     title: Only requests from the same computer
     kind: constraint
@@ -403,6 +406,7 @@ items:
 
   - id: REQ-56
     type: requirement
+    status: approved
     path: ~/non-functional/platform
     title: Lists are answered as an object
     kind: constraint
@@ -441,6 +445,7 @@ items:
 
   - id: REQ-52
     type: requirement
+    status: approved
     path: ~/non-functional/users
     title: Passwords and tokens are protected
     kind: non-functional
@@ -1235,6 +1240,7 @@ items:
   # ---------------------------------------------------------------- Acceptance criteria: platform
   - id: AC-41
     type: acceptanceCriterion
+    status: approved
     path: ~/non-functional/platform
     title: Schema created on the first start
     given: No database file
@@ -1251,6 +1257,7 @@ items:
 
   - id: AC-43
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/platform
     title: Swagger UI in Development
     given: The API runs in the Development environment
@@ -1267,6 +1274,7 @@ items:
 
   - id: AC-74
     type: acceptanceCriterion
+    status: approved
     path: ~/non-functional/platform
     title: Database of another data model refused
     given: A database made by a version of the application with another data model
@@ -1275,6 +1283,7 @@ items:
 
   - id: AC-88
     type: acceptanceCriterion
+    status: approved
     path: ~/non-functional/platform
     title: Request through a foreign host name refused
     given: A website whose name points to the computer that wreq runs on
@@ -1307,6 +1316,7 @@ items:
 
   - id: AC-111
     type: acceptanceCriterion
+    status: approved
     path: ~/non-functional/platform
     title: Every list is in an object
     given: The OpenAPI document of the API
@@ -1453,6 +1463,7 @@ items:
 
   - id: AC-100
     type: acceptanceCriterion
+    status: approved
     path: ~/non-functional/users
     title: Same answer for every refused sign-in
     given: A user with a password, and an inactive user
@@ -1461,6 +1472,7 @@ items:
 
   - id: AC-101
     type: acceptanceCriterion
+    status: approved
     path: ~/non-functional/users
     title: Guessing passwords is slowed down
     given: An email address with 5 wrong passwords in the last minute
@@ -1469,6 +1481,7 @@ items:
 
   - id: AC-102
     type: acceptanceCriterion
+    status: approved
     path: ~/non-functional/users
     title: Database without secrets
     given: A user with a password, a sign-in and a token for an agent

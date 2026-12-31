@@ -1,0 +1,58 @@
+# wreq
+
+Keeps the requirements of software projects: items with versions, links between them, and what a change puts in doubt. This is the backend. The web UI is in the repository `wreq-ui` and uses only the API.
+
+What wreq must do is in `examples/wreq/seed.yaml` and `examples/wreq/requirements/`; decisions are there too (`ADR-…`). Read the requirement before you change the code. `status: approved` means agreed and built. A path with `planned` means wanted, but not now. The documents in `examples/wreq/docs` describe the finished program, so they are ahead of the code while it is being built.
+
+## Rules of the author
+
+- A question or an agreement is not yet the order to build something. Say what you would do, and ask.
+- Commit and push only when asked. Each feature has its own branch, and the author merges.
+- ASP.NET Core with Minimal APIs. No Python, no TypeScript. Dependency injection everywhere.
+- Tests of services mock the repositories, and check which method was called, with what, and how many times. Tests of the API do the same with the services. Tests are in `tests/Core`, `tests/Api` and `tests/Integration`, without another folder in between.
+- Field values are rows, never JSON. Times are stored as times (whole milliseconds, UTC).
+- No migrations. Change the model, and make the database again.
+- Nothing is seeded by itself, only by a command.
+- Each requirement has its text in a Markdown file of its own.
+- `README.md` and this file are kept up to date.
+- The repository is public: no email address, token or path of someone's computer in it.
+
+## How the code is built
+
+| Project | Has | Knows |
+|---|---|---|
+| `src/Wreq.Core` | The rules: services, and interfaces for what they need | Nothing, not even a package |
+| `src/Wreq.Infrastructure` | EF Core with SQLite, repositories, creating the database | Core |
+| `src/Wreq.Api` | Endpoints, signing in, commands. `WreqApp.cs` puts it all together | Both |
+
+- An expected failure is a `Result` with an `Error` and a code. Exceptions are only for bugs.
+- Collect all `Problems` and report them at once, each with its place.
+- **Every check before a write needs a second one in the repository**, in the transaction or as a constraint. A transaction takes the write lock when it starts, so what is checked inside it stays true.
+- An endpoint is closed until it says otherwise: it needs a token, and an agent can only send GET. `EveryEndpointTests` goes through all endpoints. A new exception has to be added there on purpose.
+- An answer never has an integer id of the database, and never the email address of somebody else. A list is always `{ "items": [...] }`.
+- The API may break its clients for now (ADR-16). Then change `wreq-ui` in the same step.
+- The time comes from `TimeProvider`, through `UtcNow()`, so that tests can set it. Names of times end in `Utc`.
+- Comments say why, not what.
+
+## A change
+
+1. Find the requirement. If there is none, propose one with its criteria.
+2. Write the test, and name the criterion in it: `// AC-95`.
+3. Change Core, then Infrastructure, then Api.
+4. See the new test fail once: break the code on purpose and look whether it notices.
+5. Try it for real, with the program running.
+6. When a requirement is done, set it and its criteria to `status: approved` in the seed file. It counts when the author merges.
+
+## Tests
+
+`dotnet test` runs everything in about ten seconds. For one project: `dotnet run --project tests/Core`. Each integration test has a database and a server of its own, and all of them run at the same time.
+
+## Try it without disturbing anyone
+
+Port 5080 and `src/Wreq.Api/wreq.db` belong to the author. Use others, and never stop a program that you did not start:
+
+```sh
+export ConnectionStrings__Wreq="Data Source=/tmp/try/try.db"   # the folder has to exist
+echo "correct horse battery" | dotnet run --project src/Wreq.Api -- add-user ana@example.org Ana
+dotnet run --project src/Wreq.Api -- --urls http://localhost:5081
+```
