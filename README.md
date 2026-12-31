@@ -2,7 +2,7 @@
 
 wreq keeps the requirements of a software project under control: what was agreed, how it changed, and what a change affects. It is a small, self-hosted program with an HTTP API and a database in one file. The web UI is a [program of its own](https://github.com/msforenter090/wreq-ui).
 
-**State:** being built. Users, signing in, tokens for AI agents, workflows, projects, items and links work. Seeding and the MCP server follow. What wreq has to do is in [`examples/wreq`](examples/wreq): it describes itself in the form it will read.
+**State:** being built. Users, signing in, tokens for AI agents, workflows, projects, items, links and seeding work. The MCP server follows. What wreq has to do is in [`examples/wreq`](examples/wreq): it describes itself in the form it reads.
 
 ## What has to be installed
 
@@ -18,6 +18,17 @@ dotnet run --project src/Wreq.Api
 ```
 
 The API is then at http://localhost:5080, and Swagger UI at http://localhost:5080/swagger. In Swagger UI, send `POST /v1/sign-in`, and enter the token from the answer under **Authorize**.
+
+To have something to look at, load the requirements of wreq itself. `dotnet run` works in `src/Wreq.Api`, so the paths start there:
+
+```sh
+dotnet run --project src/Wreq.Api -- seed-workflow ../../examples/wreq/workflow.yaml
+dotnet run --project src/Wreq.Api -- seed-data ../../examples/wreq/seed.yaml
+```
+
+They are then at `/v1/projects/WREQ/items`. The first lines of [`seed.yaml`](examples/wreq/seed.yaml) say how to write such a file.
+
+## A project of your own
 
 A project needs a workflow: a YAML file that says which kinds of items there are, with their fields, statuses and links. [`examples/wreq/workflow.yaml`](examples/wreq/workflow.yaml) is one, and its first lines have the rules. With the token in `TOKEN`:
 
@@ -61,9 +72,11 @@ wreq only answers requests from the same computer, because there is no HTTPS yet
 | `set-password <email>` | Gives a user a new password, which ends their sign-ins |
 | `deactivate-user <email>` | Makes a user inactive: they are signed out, and the tokens of their agents stop |
 | `activate-user <email>` | Makes a user active again. The tokens of their agents work again |
-| `copy-users <older database>` | Takes over users and tokens into a database that was made again |
+| `copy-users <older database>` | Takes over users and tokens into a database that was made again. Do this before seeding |
+| `seed-workflow <file>` | Stores a workflow file, unless it is the same as the latest version |
+| `seed-data <file>` | Creates a project with its items and links from a seed file, or fills an empty one. Stores everything or nothing |
 
-They can be used while the API runs. The exit code is 0 for done, 1 for failed and 2 for used wrongly.
+They can be used while the API runs. The exit code is 0 for done, 1 for failed, and 2 for used wrongly or a file that does not exist.
 
 ## Settings
 
@@ -76,7 +89,7 @@ As an environment variable, or with `--` behind the command:
 
 For a backup, stop the API and copy the database file.
 
-When wreq says that the database was made from another data model, it has not changed it. The message says how to make a new one and keep the users.
+When wreq says that the database was made from another data model, it has not changed it. The message says how to make a new one and keep the users. For a database that has only the examples, `scripts/reseed.sh` does all of it, and keeps the old file.
 
 ## Tests
 

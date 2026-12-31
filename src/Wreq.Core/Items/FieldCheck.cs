@@ -6,9 +6,10 @@ namespace Wreq.Core.Items;
 public static class FieldCheck
 {
     /// <param name="given">A value is a text, a <see cref="long"/> or null. Anything else fits no field.</param>
+    /// <param name="reported">Fields that already have a problem, so nothing more is said about them.</param>
     /// <returns>The fields that have a value.</returns>
     public static IReadOnlyDictionary<string, FieldValue> Read(
-        IReadOnlyDictionary<string, object?>? given, ItemType type, Problems problems)
+        IReadOnlyDictionary<string, object?>? given, ItemType type, Problems problems, IReadOnlySet<string>? reported = null)
     {
         foreach (var name in (given?.Keys ?? []).Where(name => !type.Fields.Any(field => field.Name == name)))
         {
@@ -18,7 +19,7 @@ public static class FieldCheck
         }
 
         var values = new Dictionary<string, FieldValue>();
-        foreach (var field in type.Fields)
+        foreach (var field in type.Fields.Where(field => reported?.Contains(field.Name) != true))
         {
             var value = given?.GetValueOrDefault(field.Name);
             if (value is null || (value is string text && string.IsNullOrWhiteSpace(text)))

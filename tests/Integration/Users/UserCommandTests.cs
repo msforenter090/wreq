@@ -84,7 +84,7 @@ public sealed class UserCommandTests : IDisposable
         var (code, output, error) = await _database.RunAsync(["copy-users", older]);
 
         Assert.True(code == 0, error);
-        Assert.Contains("1 users were copied", output);
+        Assert.Contains("1 user was copied", output);
         await using (var server = new WreqServer(_database))
         {
             Assert.True(await server.AcceptsAsync(signIn));

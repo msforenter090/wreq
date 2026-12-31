@@ -10,6 +10,8 @@ public static class CommandLine
     public const int Failed = 1;
     public const int UsedWrongly = 2;
 
+    private const string File = "file";
+
     private static readonly Command[] _commands =
     [
         new("add-user", ["email", "name"], "Add a user. Asks for the password", UserCommands.AddAsync),
@@ -17,6 +19,8 @@ public static class CommandLine
         new("deactivate-user", ["email"], "Make a user inactive: they are signed out, and their tokens stop", UserCommands.DeactivateAsync),
         new("activate-user", ["email"], "Make a user active again, with the tokens of their agents", UserCommands.ActivateAsync),
         new("copy-users", ["older database"], "Take over users and tokens, after the database was made again", UserCommands.CopyAsync),
+        new("seed-workflow", [File], "Store a workflow file, unless it is the same as the latest version", SeedCommands.SeedWorkflowAsync),
+        new("seed-data", [File], "Create a project with its items and links from a seed file", SeedCommands.SeedDataAsync),
     ];
 
     private delegate Task<Result<string>> Run(IServiceProvider services, ITerminal terminal, string[] values, CancellationToken ct);
@@ -36,6 +40,13 @@ public static class CommandLine
                 await terminal.Error.WriteLineAsync($"  {shown.Usage}\n      {shown.Help}");
             }
 
+            return UsedWrongly;
+        }
+
+        // Before anything else, so that a typing mistake makes no database.
+        if (command.Values is [File] && !System.IO.File.Exists(values[0]))
+        {
+            await terminal.Error.WriteLineAsync($"There is no file {Path.GetFullPath(values[0])}.");
             return UsedWrongly;
         }
 

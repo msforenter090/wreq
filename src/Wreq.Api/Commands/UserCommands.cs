@@ -72,7 +72,9 @@ internal static class UserCommands
     {
         var older = DatabaseFile.At(values[0]);
         var copied = await services.GetRequiredService<UserCopy>().CopyFromAsync(older, ct);
-        return copied.IsSuccess ? $"{copied.Value} users were copied, with their tokens." : copied.Error;
+        return copied.IsSuccess
+            ? $"{(copied.Value == 1 ? "1 user was" : $"{copied.Value} users were")} copied, with their tokens."
+            : copied.Error;
     }
 
     private static Result<string> AskNewPassword(ITerminal terminal)

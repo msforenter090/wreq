@@ -34,6 +34,8 @@ return result.IsSuccess ? TypedResults.Ok(ItemAnswer.From(result.Value)) : resul
 
 The tools of the MCP server take the same way: they call the same services, but answer with a short text instead of JSON, and an expected failure says what the agent can do about it.
 
+Seeding does the same for a whole file: it checks everything with the rules that the API has too, and then stores the project in one transaction. What it stores is recorded under a user named "Seed files", with which nobody can sign in.
+
 ## Who is asking
 
 There is one kind of secret besides the password: a token, a long random text. Signing in gives one, and a user can create more for their AI agents. The database has only the hash of each.

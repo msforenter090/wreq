@@ -1,6 +1,7 @@
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Wreq.Core;
+using Wreq.Core.Seeding;
 using Wreq.Core.Users;
 
 namespace Wreq.Infrastructure.Users;
@@ -13,7 +14,7 @@ public sealed class UserCopy(WreqDbContext db)
 {
     private static readonly string[] _tables = [nameof(WreqDbContext.Users), nameof(WreqDbContext.AccessTokens)];
 
-    /// <returns>How many users were copied.</returns>
+    /// <returns>How many people were copied. The user of the seed files is copied too, but is nobody.</returns>
     public async Task<Result<int>> CopyFromAsync(DatabaseFile older, CancellationToken ct)
     {
         if (!File.Exists(older.Path))
@@ -56,7 +57,9 @@ public sealed class UserCopy(WreqDbContext db)
         if (await db.Users.AnyAsync(ct))
         {
             return new Error(
-                ErrorKind.Conflict, "database.hasUsers", "This database already has users. Nothing was copied.");
+                ErrorKind.Conflict,
+                "database.hasUsers",
+                "This database already has users. Nothing was copied. Copy the users into a new database, before anything is seeded.");
         }
 
         db.Users.AddRange(users);
@@ -65,7 +68,7 @@ public sealed class UserCopy(WreqDbContext db)
         await db.SaveChangesAsync(ct);
         db.ChangeTracker.Clear();
         await transaction.CommitAsync(ct);
-        return users.Count;
+        return users.Count(user => user.EmailKey != SeedAuthor.Key);
     }
 
     private static IEnumerable<string> OfUsers(IEnumerable<(string Table, string Sql)> schema) =>

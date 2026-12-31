@@ -33,6 +33,8 @@ What wreq must do is in `examples/wreq/seed.yaml` and `examples/wreq/requirement
 - Whether a link is suspect follows from two versions (`TypedLink.IsSuspect`). It is never stored, so it cannot be wrong.
 - `Links` also has the removed ones. Start from `Active` in `LinkRepository`.
 - SQLite compares only the letters A to Z without regard to case, and its `LIKE` does so for paths too. Search texts with `TextSearch.Contains`, and compare paths as a range.
+- A rule that holds for the API and for seeding is there once: `FieldCheck`, `ItemPath`, `LinkCheck`, `NewProjectCheck`. `SeedService` only adds what is special about a file.
+- What comes from a file is recorded under the user "Seed files" (`SeedAuthor`). Nobody can sign in with it.
 - What belongs together is read in one statement. Between two, somebody can change it.
 - An answer never has an integer id of the database, and never the email address of somebody else. A list is always `{ "items": [...] }`.
 - A file from outside can be anything. `YamlReader` is the only code that knows YAML, and has limits for files that are made to be expensive. `MapReader` reads the result, and notes every problem with its path. What walks through a file must not use recursion without a limit: a stack that is used up ends the program.
@@ -51,7 +53,7 @@ What wreq must do is in `examples/wreq/seed.yaml` and `examples/wreq/requirement
 
 ## Tests
 
-`dotnet test` runs everything in about ten seconds. For one project: `dotnet run --project tests/Core`. Each integration test has a database and a server of its own, and all of them run at the same time.
+`dotnet test` runs everything in about 15 seconds. One of the tests seeds both examples, so a mistake in them is noticed. For one project: `dotnet run --project tests/Core`. Each integration test has a database and a server of its own, and all of them run at the same time.
 
 ## Try it without disturbing anyone
 
@@ -60,5 +62,6 @@ Port 5080 and `src/Wreq.Api/wreq.db` belong to the author. Use others, and never
 ```sh
 export ConnectionStrings__Wreq="Data Source=/tmp/try/try.db"   # the folder has to exist
 echo "correct horse battery" | dotnet run --project src/Wreq.Api -- add-user ana@example.org Ana
+scripts/reseed.sh                                              # loads both examples, and keeps the user
 dotnet run --project src/Wreq.Api -- --urls http://localhost:5081
 ```

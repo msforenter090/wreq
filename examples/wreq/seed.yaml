@@ -2,7 +2,7 @@
 # Load it with (dotnet run works in src/Wreq.Api, where wreq.db is, so relative paths start there):
 #   dotnet run --project src/Wreq.Api -- seed-workflow ../../examples/wreq/workflow.yaml
 #   dotnet run --project src/Wreq.Api -- seed-data ../../examples/wreq/seed.yaml
-# or make a new database with both examples: scripts/reseed.sh
+# or make a new database with both examples, and keep the users: scripts/reseed.sh
 #
 # project.workflow: { name, version } of a workflow already stored; leave out version for the latest.
 # items: id is the number of the item, with the prefix of its type. Links refer to it, and it is stored. The server gives every
@@ -278,6 +278,7 @@ items:
 
   - id: REQ-55
     type: requirement
+    status: approved
     path: ~/functional/items
     title: History of status changes
     kind: functional
@@ -356,6 +357,7 @@ items:
   # ---------------------------------------------------------------- Requirements: seeding
   - id: REQ-28
     type: requirement
+    status: approved
     path: ~/functional/seeding
     title: Seed a workflow from the command line
     kind: functional
@@ -364,6 +366,7 @@ items:
 
   - id: REQ-29
     type: requirement
+    status: approved
     path: ~/functional/seeding
     title: Seed project data from the command line
     kind: functional
@@ -373,6 +376,7 @@ items:
 
   - id: REQ-45
     type: requirement
+    status: approved
     path: ~/functional/seeding
     title: Texts from Markdown files
     kind: functional
@@ -1072,6 +1076,7 @@ items:
 
   - id: AC-109
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/items
     title: Approval is kept in the history
     given: A requirement at version 1 with status draft
@@ -1080,6 +1085,7 @@ items:
 
   - id: AC-110
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/items
     title: Setting back does not erase the approval
     given: A requirement that was approved by Ana
@@ -1261,6 +1267,7 @@ items:
   # ---------------------------------------------------------------- Acceptance criteria: seeding
   - id: AC-38
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/seeding
     title: Seeding the same workflow twice
     given: A workflow file that was already seeded
@@ -1269,6 +1276,7 @@ items:
 
   - id: AC-39
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/seeding
     title: Failing seed stores nothing
     given: A seed file in which one item is not valid
@@ -1277,6 +1285,7 @@ items:
 
   - id: AC-40
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/seeding
     title: Project with items is not seeded again
     given: A project that already has items
@@ -1285,6 +1294,7 @@ items:
 
   - id: AC-72
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/seeding
     title: Project created from a seed file
     given: A stored workflow, and a seed file for a new project on it
@@ -1293,6 +1303,7 @@ items:
 
   - id: AC-73
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/seeding
     title: Seed without its workflow
     given: A seed file whose workflow is not stored
@@ -1301,6 +1312,7 @@ items:
 
   - id: AC-75
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/seeding
     title: Document taken from its file
     given: "A seed file with a design document whose text is `{ file: docs/architecture.md }`"
@@ -1309,6 +1321,7 @@ items:
 
   - id: AC-76
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/seeding
     title: File outside the folder refused
     given: "A seed file with the text `{ file: ../secrets.md }`"
@@ -1317,6 +1330,7 @@ items:
 
   - id: AC-114
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/seeding
     title: Status taken from the seed file
     given: A seed file with a requirement that has the status approved
@@ -1325,6 +1339,7 @@ items:
 
   - id: AC-115
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/seeding
     title: Numbers taken from the seed file
     given: A seed file with the requirements REQ-6 and REQ-9
@@ -1333,6 +1348,7 @@ items:
 
   - id: AC-116
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/seeding
     title: Id that does not fit refused
     given: A seed file in which a requirement has the id AC-5, or two items have the same id

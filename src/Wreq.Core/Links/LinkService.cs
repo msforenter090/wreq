@@ -123,16 +123,7 @@ public sealed class LinkService(ProjectLoader projects, ILinkRepository links, T
 
         var fromEnd = await ReadEndAsync("from", from);
         var toEnd = await ReadEndAsync("to", to);
-        if (fromEnd is not null && fromEnd.ItemId == toEnd?.ItemId)
-        {
-            problems.Add("to", "An item cannot link to itself.");
-        }
-        else if (linkType is not null)
-        {
-            CheckType("from", fromEnd, linkType.From);
-            CheckType("to", toEnd, linkType.To);
-        }
-
+        LinkCheck.CheckEnds(linkType, Describe(fromEnd, workflow), Describe(toEnd, workflow), problems);
         if (problems.Any)
         {
             return problems.ToError("link.invalid", "The link was not stored.");
@@ -179,14 +170,6 @@ public sealed class LinkService(ProjectLoader projects, ILinkRepository links, T
             }
 
             return end;
-        }
-
-        void CheckType(string place, LinkEnd? end, string expected)
-        {
-            if (end is not null && end.Type != expected)
-            {
-                problems.Add(place, WrongType(expected, end, workflow));
-            }
         }
     }
 
@@ -266,8 +249,8 @@ public sealed class LinkService(ProjectLoader projects, ILinkRepository links, T
 
     internal static string NoSuchItem(string? id) => $"There is no item '{id}' in this project.";
 
-    internal static string WrongType(string expected, LinkEnd end, WorkflowDefinition workflow) =>
-        $"Has to be of the type '{expected}', but {workflow.FindItemType(end.Type)!.NumberOf(end.Number)} is of the type '{end.Type}'.";
+    internal static LinkedItem? Describe(LinkEnd? end, WorkflowDefinition workflow) =>
+        end is null ? null : new LinkedItem(workflow.FindItemType(end.Type)!.NumberOf(end.Number), end.Type);
 
     private static Error NotFound(string projectKey, string id) =>
         new(ErrorKind.NotFound, "link.notFound", $"There is no link '{id}' in the project '{projectKey}'.");

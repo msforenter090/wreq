@@ -17,6 +17,15 @@ public sealed class Problems
         messages.Add(message);
     }
 
+    /// <summary>Takes over what was found in a part, such as <c>items.AC-5</c>. The places in it start there.</summary>
+    public void AddUnder(string part, Problems found)
+    {
+        foreach (var (place, messages) in found._byPlace)
+        {
+            messages.ForEach(message => Add($"{part}.{place}", message));
+        }
+    }
+
     /// <summary>Checks a text that has to be there, on one line, and not too long.</summary>
     public void CheckLine(string place, string? text, int maxLength)
     {

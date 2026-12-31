@@ -1,3 +1,4 @@
+using Wreq.Core.Projects;
 using Wreq.Core.Users;
 using Wreq.Infrastructure.Workflows;
 
@@ -20,4 +21,13 @@ public sealed class ProjectRow
     public required int CreatedById { get; init; }
 
     public User CreatedBy { get; init; } = null!;
+
+    public static ProjectRow New(NewProject project) => new()
+    {
+        Key = project.Key,
+        Name = project.Name,
+        WorkflowId = project.WorkflowId,
+        CreatedAtUtc = project.CreatedAtUtc,
+        CreatedById = project.CreatedById,
+    };
 }

@@ -25,6 +25,8 @@ public interface IWorkflowService
 public sealed class WorkflowService(IWorkflowRepository workflows, WorkflowDefinitions definitions, TimeProvider time)
     : IWorkflowService
 {
+    public const int MaxFileKilobytes = 256;
+
     public async Task<Result<WorkflowUpload>> UploadAsync(ReadOnlyMemory<byte> file, User author, CancellationToken ct)
     {
         var read = Read(file);
@@ -69,9 +71,15 @@ public sealed class WorkflowService(IWorkflowRepository workflows, WorkflowDefin
 
     private Result<(string Text, WorkflowDefinition Definition)> Read(ReadOnlyMemory<byte> file)
     {
+        var problems = new Problems();
+        if (file.Length > MaxFileKilobytes * 1024)
+        {
+            problems.Add("yaml", $"The file is too large. It can have at most {MaxFileKilobytes} KB.");
+            return WorkflowReader.NotValid(problems);
+        }
+
         if (TextFile.Decode(file.Span) is not { } text)
         {
-            var problems = new Problems();
             problems.Add("yaml", "The file is no text in UTF-8.");
             return WorkflowReader.NotValid(problems);
         }

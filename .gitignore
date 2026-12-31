@@ -11,3 +11,4 @@ TestResults/
 *.db-shm
 *.db-wal
 *.db.old*
+*.db.new*

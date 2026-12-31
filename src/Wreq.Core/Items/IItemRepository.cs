@@ -9,6 +9,8 @@ public interface IItemRepository
 
     Task<Item?> FindAsync(int projectId, Guid publicId, CancellationToken ct);
 
+    Task<bool> HasAnyAsync(int projectId, CancellationToken ct);
+
     /// <summary>Stores a new item with its first version and its links, and gives it the next number of its type.</summary>
     /// <returns>Null when the project does not exist any more.</returns>
     Task<StoredItem?> AddAsync(NewItem item, CancellationToken ct);

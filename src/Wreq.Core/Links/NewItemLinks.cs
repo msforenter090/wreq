@@ -16,11 +16,11 @@ public static class NewItemLinks
         CancellationToken ct)
     {
         given ??= new Dictionary<string, IReadOnlyList<string?>?>();
-        foreach (var required in workflow.LinkTypes.Where(type => type.IsRequired && type.From == itemType.Name))
+        foreach (var required in LinkCheck.RequiredFor(itemType, workflow))
         {
             if (given.GetValueOrDefault(required.Name) is not { Count: > 0 })
             {
-                problems.Add(PlaceOf(required.Name), $"Required. The item type '{itemType.Name}' needs at least one link to an item of the type '{required.To}'.");
+                problems.Add(PlaceOf(required.Name), LinkCheck.DescribeMissing(required));
             }
         }
 
@@ -54,7 +54,7 @@ public static class NewItemLinks
                 }
                 else if (end.Type != type.To)
                 {
-                    problems.Add(place, LinkService.WrongType(type.To, end, workflow));
+                    problems.Add(place, LinkCheck.DescribeWrongType(type.To, LinkService.Describe(end, workflow)!));
                 }
                 else if (!seen.Add(end.ItemId))
                 {

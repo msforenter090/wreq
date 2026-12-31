@@ -74,6 +74,29 @@ public sealed class MapReader(DataMap map, string path, Problems problems)
         return null;
     }
 
+    /// <summary>A map that is the value of a key. Null when there is no such map.</summary>
+    public MapReader? Map(string key, bool isRequired = false) =>
+        Find(key, isRequired) is { } node ? For(node, PathOf(key), problems) : null;
+
+    /// <summary>What is in a list, each with its path. Null when there is no such list.</summary>
+    public IReadOnlyList<(string Path, DataNode Value)>? List(string key, bool isRequired = false)
+    {
+        switch (Find(key, isRequired))
+        {
+            case null:
+                return null;
+            case DataList list:
+                return [.. list.Items.Select((item, i) => ($"{PathOf(key)}[{i}]", item))];
+            default:
+                problems.Add(PathOf(key), "Has to be a list, with a - before each entry.");
+                return null;
+        }
+    }
+
+    /// <summary>The entries whose keys were not asked for. They are no mistake where any key is possible.</summary>
+    public IReadOnlyList<KeyValuePair<string, DataNode>> Others() =>
+        [.. map.Entries.Where(entry => !_known.Contains(entry.Key))];
+
     /// <summary>The entries of a map that is the value of a key, each with its path. Null when there is no such map.</summary>
     public IReadOnlyList<(string Key, string Path, DataNode Value)>? Entries(string key, bool isRequired = false)
     {
@@ -108,7 +131,7 @@ public sealed class MapReader(DataMap map, string path, Problems problems)
 
     public void RefuseUnknownKeys()
     {
-        foreach (var (key, _) in map.Entries.Where(entry => !_known.Contains(entry.Key)))
+        foreach (var (key, _) in Others())
         {
             problems.Add(PathOf(key), $"Unknown key. Possible here: {string.Join(", ", _known)}.");
         }

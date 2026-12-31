@@ -29,14 +29,7 @@ public sealed class ProjectRepository(WreqDbContext db) : IProjectRepository
 
     public async Task<int?> AddAsync(NewProject project, CancellationToken ct)
     {
-        var row = new ProjectRow
-        {
-            Key = project.Key,
-            Name = project.Name,
-            WorkflowId = project.WorkflowId,
-            CreatedAtUtc = project.CreatedAtUtc,
-            CreatedById = project.CreatedById,
-        };
+        var row = ProjectRow.New(project);
         db.Projects.Add(row);
         try
         {

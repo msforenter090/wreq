@@ -25,7 +25,7 @@ public sealed class ProjectServiceTests
         _second = _first with { Id = 12, Version = 2 };
         _service = new ProjectService(
             _projects,
-            _workflows,
+            new NewProjectCheck(_workflows),
             new ProjectLoader(_projects, _workflows, new WorkflowDefinitions(TestWorkflows.Reader)),
             new FakeTimeProvider(TestUsers.Now));
         _workflows.FindAsync("small", 1, Arg.Any<CancellationToken>()).Returns(new WorkflowFile(_first, TestWorkflows.Small));

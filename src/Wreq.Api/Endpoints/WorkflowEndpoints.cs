@@ -71,8 +71,6 @@ public sealed record LinkTypeAnswer(string Name, string From, string To, bool Su
 
 public static class WorkflowEndpoints
 {
-    private const int MaxFileKilobytes = 256;
-
     public static void MapWorkflows(this IEndpointRouteBuilder v1)
     {
         var group = v1.MapGroup("/workflows")
@@ -117,9 +115,9 @@ public static class WorkflowEndpoints
     private static async Task<Results<Created<WorkflowAnswer>, Ok<WorkflowAnswer>, ProblemHttpResult>> UploadAsync(
         HttpContext http, IWorkflowService workflows, CancellationToken ct)
     {
-        if (await http.Request.ReadFileAsync(MaxFileKilobytes, ct) is not { } file)
+        if (await http.Request.ReadFileAsync(WorkflowService.MaxFileKilobytes, ct) is not { } file)
         {
-            return ErrorAnswers.TooLarge(MaxFileKilobytes);
+            return ErrorAnswers.TooLarge(WorkflowService.MaxFileKilobytes);
         }
 
         var result = await workflows.UploadAsync(file, http.Caller().User, ct);
@@ -137,9 +135,9 @@ public static class WorkflowEndpoints
     private static async Task<Results<Ok<WorkflowDefinitionAnswer>, ProblemHttpResult>> ValidateAsync(
         HttpRequest request, IWorkflowService workflows, CancellationToken ct)
     {
-        if (await request.ReadFileAsync(MaxFileKilobytes, ct) is not { } file)
+        if (await request.ReadFileAsync(WorkflowService.MaxFileKilobytes, ct) is not { } file)
         {
-            return ErrorAnswers.TooLarge(MaxFileKilobytes);
+            return ErrorAnswers.TooLarge(WorkflowService.MaxFileKilobytes);
         }
 
         var result = workflows.Check(file);

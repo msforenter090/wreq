@@ -1,3 +1,4 @@
+using Wreq.Core.Items;
 using Wreq.Core.Users;
 
 namespace Wreq.Infrastructure.Items;
@@ -33,6 +34,45 @@ public sealed class ItemRow
     public User UpdatedBy { get; init; } = null!;
 
     public List<ItemVersionRow> Versions { get; init; } = [];
+
+    /// <summary>A new item with its first version.</summary>
+    /// <param name="isOpen">False when the version has already left its initial status.</param>
+    public static ItemRow New(
+        int projectId,
+        Guid publicId,
+        string type,
+        int number,
+        string path,
+        string status,
+        bool isOpen,
+        IReadOnlyDictionary<string, FieldValue> fields,
+        DateTime createdAtUtc,
+        int createdById) => new()
+        {
+            PublicId = publicId,
+            ProjectId = projectId,
+            Type = type,
+            Number = number,
+            Path = path,
+            CurrentVersion = 1,
+            Revision = 1,
+            CreatedAtUtc = createdAtUtc,
+            CreatedById = createdById,
+            UpdatedAtUtc = createdAtUtc,
+            UpdatedById = createdById,
+            Versions =
+            [
+                new ItemVersionRow
+                {
+                    Version = 1,
+                    Status = status,
+                    IsOpen = isOpen,
+                    CreatedAtUtc = createdAtUtc,
+                    CreatedById = createdById,
+                    Fields = [.. fields.Select(field => ItemFieldValueRow.New(0, 1, field.Key, field.Value))],
+                },
+            ],
+        };
 }
 
 /// <summary>A version stays as it is once it is no longer open. Only its status can still change.</summary>
@@ -69,6 +109,17 @@ public sealed class ItemFieldValueRow
     public long? IntegerValue { get; init; }
 
     public string? MarkdownValue { get; init; }
+
+    /// <param name="itemId">0 for an item that is not stored yet.</param>
+    public static ItemFieldValueRow New(int itemId, int version, string field, FieldValue value) => new()
+    {
+        ItemId = itemId,
+        Version = version,
+        Field = field,
+        TextValue = (value as TextValue)?.Text,
+        IntegerValue = (value as IntegerValue)?.Number,
+        MarkdownValue = (value as MarkdownValue)?.Text,
+    };
 }
 
 /// <summary>Rows are only added.</summary>

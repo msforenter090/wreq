@@ -55,6 +55,8 @@ public sealed class ItemRepository(WreqDbContext db) : IItemRepository
     public async Task<Item?> FindAsync(int projectId, Guid publicId, CancellationToken ct) =>
         (await ReadAsync(db.Items.Where(i => i.ProjectId == projectId && i.PublicId == publicId), ct)).SingleOrDefault();
 
+    public Task<bool> HasAnyAsync(int projectId, CancellationToken ct) => db.Items.AnyAsync(i => i.ProjectId == projectId, ct);
+
     public async Task<StoredItem?> AddAsync(NewItem item, CancellationToken ct)
     {
         // The transaction has the write lock from its start. So the project stays, and nobody else takes the number.
@@ -67,32 +69,17 @@ public sealed class ItemRepository(WreqDbContext db) : IItemRepository
         var highest = await db.Items
             .Where(i => i.ProjectId == item.ProjectId && i.Type == item.Type)
             .MaxAsync(i => (int?)i.Number, ct) ?? 0;
-        var row = new ItemRow
-        {
-            PublicId = item.PublicId,
-            ProjectId = item.ProjectId,
-            Type = item.Type,
-            Number = highest + 1,
-            Path = item.Path,
-            CurrentVersion = 1,
-            Revision = 1,
-            CreatedAtUtc = item.CreatedAtUtc,
-            CreatedById = item.CreatedById,
-            UpdatedAtUtc = item.CreatedAtUtc,
-            UpdatedById = item.CreatedById,
-            Versions =
-            [
-                new ItemVersionRow
-                {
-                    Version = 1,
-                    Status = item.Status,
-                    IsOpen = true,
-                    CreatedAtUtc = item.CreatedAtUtc,
-                    CreatedById = item.CreatedById,
-                    Fields = [.. item.Fields.Select(field => ToRow(0, 1, field.Key, field.Value))],
-                },
-            ],
-        };
+        var row = ItemRow.New(
+            item.ProjectId,
+            item.PublicId,
+            item.Type,
+            highest + 1,
+            item.Path,
+            item.Status,
+            isOpen: true,
+            item.Fields,
+            item.CreatedAtUtc,
+            item.CreatedById);
         db.Items.Add(row);
         db.Links.AddRange(item.Links.Select(link => new LinkRow
         {
@@ -147,7 +134,7 @@ public sealed class ItemRepository(WreqDbContext db) : IItemRepository
             await db.ItemFieldValues
                 .Where(f => f.ItemId == update.ItemId && f.Version == update.Version)
                 .ExecuteDeleteAsync(ct);
-            db.ItemFieldValues.AddRange(fields.Select(field => ToRow(update.ItemId, update.Version, field.Key, field.Value)));
+            db.ItemFieldValues.AddRange(fields.Select(field => ItemFieldValueRow.New(update.ItemId, update.Version, field.Key, field.Value)));
         }
 
         await db.SaveChangesAsync(ct);
@@ -273,14 +260,4 @@ public sealed class ItemRepository(WreqDbContext db) : IItemRepository
             { MarkdownValue: { } text } => (FieldValue)new MarkdownValue(text),
             _ => throw new InvalidOperationException($"The field '{row.Field}' has a row without a value."),
         });
-
-    private static ItemFieldValueRow ToRow(int itemId, int version, string field, FieldValue value) => new()
-    {
-        ItemId = itemId,
-        Version = version,
-        Field = field,
-        TextValue = (value as TextValue)?.Text,
-        IntegerValue = (value as IntegerValue)?.Number,
-        MarkdownValue = (value as MarkdownValue)?.Text,
-    };
 }

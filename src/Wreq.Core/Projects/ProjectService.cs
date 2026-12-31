@@ -22,7 +22,7 @@ public interface IProjectService
 }
 
 public sealed class ProjectService(
-    IProjectRepository projects, IWorkflowRepository workflows, ProjectLoader loader, TimeProvider time) : IProjectService
+    IProjectRepository projects, NewProjectCheck check, ProjectLoader loader, TimeProvider time) : IProjectService
 {
     public Task<IReadOnlyList<Project>> ListAsync(CancellationToken ct) => projects.ListAsync(ct);
 
@@ -33,17 +33,7 @@ public sealed class ProjectService(
         string? key, string? name, string? workflowName, int? workflowVersion, User author, CancellationToken ct)
     {
         var problems = new Problems();
-        if (string.IsNullOrWhiteSpace(key))
-        {
-            problems.Add("key", "Required.");
-        }
-        else if (!Project.IsKey(key))
-        {
-            problems.Add("key", "2 to 10 uppercase letters or digits, starting with a letter.");
-        }
-
-        problems.CheckLine("name", name, Project.MaxNameLength);
-        var workflow = await FindWorkflowAsync(workflowName, workflowVersion, problems, ct);
+        var workflow = (await check.ReadAsync(key, name, workflowName, workflowVersion, problems, ct))?.Workflow;
         if (problems.Any)
         {
             return problems.ToError("project.invalid", "The project was not created.");
@@ -84,30 +74,5 @@ public sealed class ProjectService(
         return workflow.IsSuccess
             ? workflow.Value.Definition.ItemTypes.Where(type => wanted is null || type.Kind == wanted).ToList()
             : workflow.Error;
-    }
-
-    private async Task<WorkflowVersion?> FindWorkflowAsync(string? name, int? version, Problems problems, CancellationToken ct)
-    {
-        if (string.IsNullOrWhiteSpace(name))
-        {
-            problems.Add("workflow.name", "Required.");
-            return null;
-        }
-
-        if (await workflows.FindAsync(name, version, ct) is { } found)
-        {
-            return found.Workflow;
-        }
-
-        if (version is not null && await workflows.FindAsync(name, null, ct) is { } latest)
-        {
-            problems.Add("workflow.version", $"The workflow '{name}' has the versions 1 to {latest.Workflow.Version}.");
-        }
-        else
-        {
-            problems.Add("workflow.name", $"There is no workflow '{name}'. Upload it first.");
-        }
-
-        return null;
     }
 }
