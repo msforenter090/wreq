@@ -2,7 +2,7 @@
 
 wreq keeps the requirements of a software project under control: what was agreed, how it changed, and what a change affects. It is a small, self-hosted program with an HTTP API and a database in one file. The web UI is a [program of its own](https://github.com/msforenter090/wreq-ui).
 
-**State:** being built. Users, signing in and tokens for AI agents work. Workflows, projects, items, links, seeding and the MCP server follow. What wreq has to do is in [`examples/wreq`](examples/wreq): it describes itself in the form it will read.
+**State:** being built. Users, signing in, tokens for AI agents, workflows and projects work. Items, links, seeding and the MCP server follow. What wreq has to do is in [`examples/wreq`](examples/wreq): it describes itself in the form it will read.
 
 ## What has to be installed
 
@@ -18,6 +18,17 @@ dotnet run --project src/Wreq.Api
 ```
 
 The API is then at http://localhost:5080, and Swagger UI at http://localhost:5080/swagger. In Swagger UI, send `POST /v1/sign-in`, and enter the token from the answer under **Authorize**.
+
+A project needs a workflow: a YAML file that says which kinds of items there are, with their fields, statuses and links. [`examples/wreq/workflow.yaml`](examples/wreq/workflow.yaml) is one, and its first lines have the rules. With the token in `TOKEN`:
+
+```sh
+curl http://localhost:5080/v1/workflows -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/yaml" --data-binary @examples/wreq/workflow.yaml
+curl http://localhost:5080/v1/projects -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" -d '{ "key": "SHOP", "name": "Web shop", "workflow": { "name": "wreq" } }'
+```
+
+A changed file becomes the next version of the workflow. A project keeps the version it was created with.
 
 wreq only answers requests from the same computer, because there is no HTTPS yet: on a network, passwords and tokens could be read on their way.
 

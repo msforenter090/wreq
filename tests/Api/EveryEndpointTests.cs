@@ -1,6 +1,6 @@
 using System.Net;
 using System.Text;
-using System.Text.Json;
+using Microsoft.AspNetCore.Http.Metadata;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -12,7 +12,7 @@ public sealed class EveryEndpointTests(ApiHost api) : IClassFixture<ApiHost>
     private static readonly string[] _open = ["GET /openapi/{documentName}.json", "POST /v1/sign-in"];
 
     // What an agent may send although it is no GET, because it only reads.
-    private static readonly string[] _openToAgents = [];
+    private static readonly string[] _openToAgents = ["POST /v1/workflows/validate"];
 
     private static readonly string[] _closedToAgents = ["GET /v1/account", "GET /v1/account/tokens"];
 
@@ -80,10 +80,12 @@ public sealed class EveryEndpointTests(ApiHost api) : IClassFixture<ApiHost>
             answer.Schema.TryGetProperty("type", out var type) && type.ToString().Contains("array"), answer.Name));
     }
 
-    private IEnumerable<string> Endpoints() =>
+    private IEnumerable<string> Endpoints() => All().Select(endpoint => endpoint.Name);
+
+    private IEnumerable<(string Name, RouteEndpoint Endpoint)> All() =>
         from endpoint in api.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
         from method in endpoint.Metadata.GetMetadata<HttpMethodMetadata>()?.HttpMethods ?? []
-        select $"{method} /{endpoint.RoutePattern.RawText?.Trim('/')}";
+        select ($"{method} /{endpoint.RoutePattern.RawText?.Trim('/')}", endpoint);
 
     private Task<HttpResponseMessage> SendAsync(string endpoint, string? token)
     {
@@ -91,7 +93,9 @@ public sealed class EveryEndpointTests(ApiHost api) : IClassFixture<ApiHost>
         var request = new HttpRequestMessage(new HttpMethod(method), address);
         if (method is "POST" or "PUT")
         {
-            request.Content = new StringContent(JsonSerializer.Serialize(new { }), Encoding.UTF8, "application/json");
+            // With another content type, the request would not get as far as the endpoint.
+            var accepted = All().Single(e => e.Name == endpoint).Endpoint.Metadata.GetMetadata<IAcceptsMetadata>();
+            request.Content = new StringContent("{}", Encoding.UTF8, accepted?.ContentTypes[0] ?? "application/json");
         }
 
         return api.Client(token).SendAsync(request, Ct);

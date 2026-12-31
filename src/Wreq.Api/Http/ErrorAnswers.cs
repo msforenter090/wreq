@@ -44,6 +44,9 @@ public static class ErrorAnswers
         return TypedResults.Problem(details);
     }
 
+    public static ProblemHttpResult TooLarge(int maxKilobytes) => Answer(
+        StatusCodes.Status413PayloadTooLarge, "request.tooLarge", $"The file is larger than {maxKilobytes} KB.");
+
     public static void AddWreqErrors(this IServiceCollection services)
     {
         // The answer to a refused sign-in must be the same each time, so nothing in it may belong to one request only.

@@ -30,6 +30,7 @@ What wreq must do is in `examples/wreq/seed.yaml` and `examples/wreq/requirement
 - **Every check before a write needs a second one in the repository**, in the transaction or as a constraint. A transaction takes the write lock when it starts, so what is checked inside it stays true.
 - An endpoint is closed until it says otherwise: it needs a token, and an agent can only send GET. `EveryEndpointTests` goes through all endpoints. A new exception has to be added there on purpose.
 - An answer never has an integer id of the database, and never the email address of somebody else. A list is always `{ "items": [...] }`.
+- A file from outside can be anything. `YamlReader` is the only code that knows YAML, and has limits for files that are made to be expensive. `MapReader` reads the result, and notes every problem with its path. What walks through a file must not use recursion without a limit: a stack that is used up ends the program.
 - The API may break its clients for now (ADR-16). Then change `wreq-ui` in the same step.
 - The time comes from `TimeProvider`, through `UtcNow()`, so that tests can set it. Names of times end in `Utc`.
 - Comments say why, not what.

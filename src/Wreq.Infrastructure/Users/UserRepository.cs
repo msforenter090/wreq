@@ -1,4 +1,3 @@
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Wreq.Core.Users;
 
@@ -6,8 +5,6 @@ namespace Wreq.Infrastructure.Users;
 
 public sealed class UserRepository(WreqDbContext db) : IUserRepository
 {
-    private const int UniqueConstraint = 2067; // SQLITE_CONSTRAINT_UNIQUE
-
     public Task<User?> FindByEmailAsync(string emailKey, CancellationToken ct) =>
         db.Users.AsNoTracking().SingleOrDefaultAsync(u => u.EmailKey == emailKey, ct);
 
@@ -19,9 +16,7 @@ public sealed class UserRepository(WreqDbContext db) : IUserRepository
             await db.SaveChangesAsync(ct);
             return true;
         }
-        catch (DbUpdateException e) when (
-            e.InnerException is SqliteException { SqliteExtendedErrorCode: UniqueConstraint } inner
-            && inner.Message.Contains($"{nameof(db.Users)}.{nameof(User.EmailKey)}"))
+        catch (DbUpdateException e) when (e.IsTaken(nameof(db.Users), nameof(User.EmailKey)))
         {
             return false;
         }

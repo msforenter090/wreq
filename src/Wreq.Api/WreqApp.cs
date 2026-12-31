@@ -3,9 +3,15 @@ using Microsoft.EntityFrameworkCore;
 using Wreq.Api.Auth;
 using Wreq.Api.Endpoints;
 using Wreq.Api.Http;
+using Wreq.Core.Files;
+using Wreq.Core.Projects;
 using Wreq.Core.Users;
+using Wreq.Core.Workflows;
 using Wreq.Infrastructure;
+using Wreq.Infrastructure.Files;
+using Wreq.Infrastructure.Projects;
 using Wreq.Infrastructure.Users;
+using Wreq.Infrastructure.Workflows;
 
 namespace Wreq.Api;
 
@@ -61,6 +67,13 @@ public static class WreqApp
         services.AddScoped<IUserService, UserService>();
         services.AddScoped<ISignInService, SignInService>();
         services.AddScoped<IAccountService, AccountService>();
+        services.AddSingleton<IYamlReader, YamlReader>();
+        services.AddSingleton<WorkflowReader>();
+        services.AddSingleton<WorkflowDefinitions>();
+        services.AddScoped<IWorkflowRepository, WorkflowRepository>();
+        services.AddScoped<IWorkflowService, WorkflowService>();
+        services.AddScoped<IProjectRepository, ProjectRepository>();
+        services.AddScoped<IProjectService, ProjectService>();
         return builder;
     }
 
@@ -104,5 +117,7 @@ public static class WreqApp
         });
         v1.MapSignIn();
         v1.MapAccount();
+        v1.MapWorkflows();
+        v1.MapProjects();
     }
 }

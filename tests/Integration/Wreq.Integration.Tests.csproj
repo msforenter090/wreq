@@ -6,4 +6,7 @@
   <ItemGroup>
     <ProjectReference Include="../../src/Wreq.Api/Wreq.Api.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <None Include="../../examples/**" LinkBase="examples" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

@@ -9,5 +9,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/Wreq.Core/Wreq.Core.csproj" />
+    <!-- Only for the YAML reader: the rules of a workflow file are tested with files. -->
+    <ProjectReference Include="../../src/Wreq.Infrastructure/Wreq.Infrastructure.csproj" />
   </ItemGroup>
 </Project>

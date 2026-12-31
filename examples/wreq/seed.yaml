@@ -27,6 +27,7 @@ items:
   # ---------------------------------------------------------------- Requirements: workflows
   - id: REQ-6
     type: requirement
+    status: approved
     path: ~/functional/workflows
     title: Workflow defined in a YAML file
     kind: functional
@@ -36,6 +37,7 @@ items:
 
   - id: REQ-7
     type: requirement
+    status: approved
     path: ~/functional/workflows
     title: Workflow errors point at the problem
     kind: functional
@@ -44,6 +46,7 @@ items:
 
   - id: REQ-8
     type: requirement
+    status: approved
     path: ~/functional/workflows
     title: Versioned workflow storage
     kind: functional
@@ -53,6 +56,7 @@ items:
 
   - id: REQ-9
     type: requirement
+    status: approved
     path: ~/functional/workflows
     title: Validate a workflow without storing it
     kind: functional
@@ -87,6 +91,7 @@ items:
 
   - id: REQ-13
     type: requirement
+    status: approved
     path: ~/non-functional/workflows
     title: Title on every item type
     kind: constraint
@@ -105,6 +110,7 @@ items:
 
   - id: REQ-15
     type: requirement
+    status: approved
     path: ~/non-functional/workflows
     title: Workflow file size limit
     kind: non-functional
@@ -113,6 +119,7 @@ items:
 
   - id: REQ-38
     type: requirement
+    status: approved
     path: ~/functional/workflows
     title: Read stored workflows
     kind: functional
@@ -123,6 +130,7 @@ items:
   # ---------------------------------------------------------------- Requirements: projects
   - id: REQ-5
     type: requirement
+    status: approved
     path: ~/non-functional/projects
     title: Workflow pinned to project
     kind: constraint
@@ -131,6 +139,7 @@ items:
 
   - id: REQ-16
     type: requirement
+    status: approved
     path: ~/functional/projects
     title: Projects with a unique key
     kind: functional
@@ -139,6 +148,7 @@ items:
 
   - id: REQ-17
     type: requirement
+    status: approved
     path: ~/functional/projects
     title: Discover the item types of a project
     kind: functional
@@ -148,6 +158,7 @@ items:
 
   - id: REQ-39
     type: requirement
+    status: approved
     path: ~/functional/projects
     title: Read projects and their workflow
     kind: functional
@@ -361,6 +372,7 @@ items:
 
   - id: REQ-31
     type: requirement
+    status: approved
     path: ~/functional/platform
     title: Uniform error responses
     kind: functional
@@ -426,6 +438,7 @@ items:
 
   - id: REQ-51
     type: requirement
+    status: approved
     path: ~/functional/agents
     title: Tokens for AI agents
     kind: functional
@@ -563,6 +576,7 @@ items:
   # ---------------------------------------------------------------- Acceptance criteria: workflows
   - id: AC-6
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/workflows
     title: Valid workflow file accepted
     given: A valid workflow file for a workflow that is not stored yet
@@ -571,6 +585,7 @@ items:
 
   - id: AC-7
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/workflows
     title: All workflow errors reported at once
     given: A workflow file with an item type without a prefix and a link type to an unknown item type
@@ -579,6 +594,7 @@ items:
 
   - id: AC-8
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/workflows
     title: Changed file becomes the next version
     given: A workflow stored at version 1
@@ -587,6 +603,7 @@ items:
 
   - id: AC-9
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/workflows
     title: Identical file creates no version
     given: A workflow stored at version 1
@@ -595,6 +612,7 @@ items:
 
   - id: AC-10
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/workflows
     title: Validation stores nothing
     given: A valid workflow file that is not stored
@@ -627,6 +645,7 @@ items:
 
   - id: AC-14
     type: acceptanceCriterion
+    status: approved
     path: ~/non-functional/workflows
     title: Item type without a title rejected
     given: A workflow file with an item type that does not declare the field `title`
@@ -635,6 +654,7 @@ items:
 
   - id: AC-15
     type: acceptanceCriterion
+    status: approved
     path: ~/non-functional/workflows
     title: Reserved field name rejected
     given: A workflow file with an item type that declares a field `status`
@@ -651,6 +671,7 @@ items:
 
   - id: AC-17
     type: acceptanceCriterion
+    status: approved
     path: ~/non-functional/workflows
     title: Too large workflow file rejected
     given: A workflow file larger than 256 KB
@@ -659,6 +680,7 @@ items:
 
   - id: AC-59
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/workflows
     title: Every stored version is listed
     given: A workflow with versions 1 and 2
@@ -667,6 +689,7 @@ items:
 
   - id: AC-60
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/workflows
     title: Definition of one version
     given: A workflow with versions 1 and 2
@@ -676,6 +699,7 @@ items:
   # ---------------------------------------------------------------- Acceptance criteria: projects
   - id: AC-5
     type: acceptanceCriterion
+    status: approved
     path: ~/non-functional/projects
     title: Workflow edit does not affect existing project
     given: A project pinned to workflow "wreq" version 1
@@ -684,6 +708,7 @@ items:
 
   - id: AC-18
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/projects
     title: Project gets the latest workflow version
     given: A workflow with versions 1 and 2
@@ -692,6 +717,7 @@ items:
 
   - id: AC-19
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/projects
     title: Duplicate project key rejected
     given: A project with key WREQ
@@ -700,6 +726,7 @@ items:
 
   - id: AC-20
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/projects
     title: List only document types
     given: A project whose workflow has ordinary item types and document types
@@ -708,6 +735,7 @@ items:
 
   - id: AC-61
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/projects
     title: Project returns its own workflow version
     given: A project pinned to workflow version 1, while version 2 exists
@@ -716,6 +744,7 @@ items:
 
   - id: AC-62
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/projects
     title: Invalid project key rejected
     given: A project key with lowercase letters, or with more than 10 characters
@@ -1249,6 +1278,7 @@ items:
 
   - id: AC-42
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/platform
     title: Error response has a code
     given: No project with key NONE
@@ -1382,6 +1412,7 @@ items:
 
   - id: AC-97
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/agents
     title: Token of an agent only reads
     given: A token for an agent
@@ -1390,6 +1421,7 @@ items:
 
   - id: AC-98
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/agents
     title: Withdrawn token stops at once
     given: A token for an agent that is in use
@@ -1398,6 +1430,7 @@ items:
 
   - id: AC-99
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/agents
     title: Token of an agent ends
     given: A token for an agent that was created for 90 days and is used every day

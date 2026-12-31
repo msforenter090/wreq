@@ -29,7 +29,7 @@ Expected failures are values, not exceptions:
 
 ```csharp
 var result = await service.UpdateAsync(key, id, change, ct);
-return result.IsSuccess ? TypedResults.Ok(ItemResponse.From(result.Value!)) : result.Error!.ToProblem();
+return result.IsSuccess ? TypedResults.Ok(ItemAnswer.From(result.Value)) : result.Error.ToAnswer();
 ```
 
 The tools of the MCP server take the same way: they call the same services, but answer with a short text instead of JSON, and an expected failure says what the agent can do about it.

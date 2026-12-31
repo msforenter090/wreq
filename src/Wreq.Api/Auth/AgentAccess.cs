@@ -10,6 +10,10 @@ public static class AgentAccessExtensions
     /// <summary>For addresses that are read, but are nothing for agents.</summary>
     public static TBuilder RefuseAgents<TBuilder>(this TBuilder builder)
         where TBuilder : IEndpointConventionBuilder => builder.WithMetadata(new AgentAccess(false));
+
+    /// <summary>For addresses that are no GET, but change nothing.</summary>
+    public static TBuilder AllowAgents<TBuilder>(this TBuilder builder)
+        where TBuilder : IEndpointConventionBuilder => builder.WithMetadata(new AgentAccess(true));
 }
 
 /// <summary>The token of an agent can only read. What is no plain read is refused, unless its endpoint says otherwise.</summary>

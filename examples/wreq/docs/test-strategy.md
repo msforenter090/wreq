@@ -4,7 +4,7 @@ Every change of behaviour comes with a test. The tests are split by what they ne
 
 | Folder | Tests | With |
 |---|---|---|
-| `tests/Core` | The rules | Repositories that are mocked |
+| `tests/Core` | The rules, also those for workflow files | Repositories that are mocked, but the real YAML reader |
 | `tests/Api` | Which request calls which service, and which answer it gives | Services that are mocked |
 | `tests/Integration` | Repositories, creating the database, commands and whole requests | A real SQLite database |
 
