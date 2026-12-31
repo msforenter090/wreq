@@ -115,6 +115,7 @@ items:
 
   - id: REQ-9
     type: requirement
+    status: approved
     path: ~/functional/items
     title: Search while typing
     kind: functional
@@ -142,6 +143,7 @@ items:
   # ---------------------------------------------------------------- Requirements: 3D view
   - id: REQ-12
     type: requirement
+    status: approved
     path: ~/functional/3d
     title: Project as a tree in 3D
     kind: functional
@@ -151,6 +153,7 @@ items:
 
   - id: REQ-13
     type: requirement
+    status: approved
     path: ~/non-functional/3d
     title: 3D view respects the wish for less motion
     kind: accessibility
@@ -159,6 +162,7 @@ items:
 
   - id: REQ-14
     type: requirement
+    status: approved
     path: ~/non-functional/3d
     title: 3D view explains why it cannot start
     kind: usability
@@ -318,6 +322,7 @@ items:
 
   - id: REQ-30
     type: requirement
+    status: approved
     path: ~/non-functional/platform
     title: Light and dark
     kind: usability
@@ -335,6 +340,7 @@ items:
 
   - id: REQ-32
     type: requirement
+    status: approved
     path: ~/non-functional/platform
     title: Works without internet access
     kind: constraint
@@ -467,10 +473,12 @@ items:
 
   - id: SCR-4
     type: screen
+    status: built
     path: ~/screens
     title: 3D view
     purpose: See the shape of the whole project at once.
     address: /projects/{key}/3d
+    implementation: src/Wreq.Web/Components/Pages/GraphView.razor
 
   - id: SCR-5
     type: screen
@@ -733,6 +741,15 @@ items:
     when: The user empties the search box
     then: Only the path that was open before the search is open
 
+  - id: AC-75
+    type: acceptanceCriterion
+    status: approved
+    path: ~/functional/items
+    title: Search in the 3D view
+    given: The 3D view of a project
+    when: The user searches for a word that only one item has
+    then: That item stays bright, and everything else is dimmed
+
   - id: AC-14
     type: acceptanceCriterion
     status: approved
@@ -754,6 +771,7 @@ items:
   # ---------------------------------------------------------------- Acceptance criteria: 3D view
   - id: AC-16
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/3d
     title: Item selected in 3D
     given: The 3D view of a project
@@ -762,6 +780,7 @@ items:
 
   - id: AC-17
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/3d
     title: Selection kept between the views
     given: An item selected in the 3D view
@@ -770,6 +789,7 @@ items:
 
   - id: AC-18
     type: acceptanceCriterion
+    status: approved
     path: ~/non-functional/3d
     title: Computer set to less motion
     given: A computer that is set to show less motion
@@ -778,6 +798,7 @@ items:
 
   - id: AC-19
     type: acceptanceCriterion
+    status: approved
     path: ~/non-functional/3d
     title: Turning stopped
     given: A tree that is turning
@@ -786,6 +807,7 @@ items:
 
   - id: AC-20
     type: acceptanceCriterion
+    status: approved
     path: ~/non-functional/3d
     title: Browser without WebGL
     given: A browser without WebGL
@@ -1023,6 +1045,7 @@ items:
 
   - id: AC-44
     type: acceptanceCriterion
+    status: approved
     path: ~/non-functional/platform
     title: 3D view without internet
     given: A computer without internet access
@@ -1299,6 +1322,7 @@ links:
   - { type: verifies, from: AC-12, to: REQ-9 }
   - { type: verifies, from: AC-13, to: REQ-9 }
   - { type: verifies, from: AC-74, to: REQ-9 }
+  - { type: verifies, from: AC-75, to: REQ-9 }
   - { type: verifies, from: AC-14, to: REQ-10 }
   - { type: verifies, from: AC-15, to: REQ-11 }
   - { type: verifies, from: AC-16, to: REQ-12 }

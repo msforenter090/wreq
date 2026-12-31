@@ -8,6 +8,6 @@ Words typed in the search box are searched in the titles and texts of all items,
 |---|---|
 | Map | Opens the way to each match, and hides the rest |
 | List | Shows only the matches |
-| 3D | Keeps the matches bright, and dims the rest |
+| 3D | Keeps the matches bright, and the selected item, and dims the rest |
 
 The page says how many items were found. After the search, the map is open as it was before. Who searches while an item is read in full width gets back to the view before, because the result is there.

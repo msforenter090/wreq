@@ -40,8 +40,14 @@ The project is a tree with some additional links:
 - **tree** is the link that places an item under another one.
 - **cross** is every other link, drawn as a curve.
 
-An item can be placed only once, so its first link decides where. The rest are cross links.
+An item can be placed only once, so its first link decides where. The rest are cross links. In a circle of links, the first one that does not close it decides.
+
+`GraphData` also says which dots stay bright during a search or at a selected item. The script gets no texts but the names. It calculates all places before it shows anything, so the same project always looks the same, and nothing has to move for that.
+
+The names beside the dots are part of the page and not of the picture. So the keyboard and a screen reader reach them, and the script only moves them to their dots.
+
+The library is [3d-force-graph](https://github.com/vasturiano/3d-force-graph), which contains three.js. It is loaded when the view is opened, because it is larger than everything else together.
 
 ## Colors
 
-Colors are variables in `app.css`, each with a light and a dark value. The 3D view is always dark, because its lines glow.
+Colors are variables in `app.css`, each with a light and a dark value. The 3D view is always dark, because thin lines and small dots can be told apart better on it.
