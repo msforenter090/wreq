@@ -26,6 +26,7 @@ If the link types form a circle, one of them cannot lead to the left. Links that
 2. Items that link to nothing in an earlier column are grouped by path. A path whose items are all beside others has no row.
 3. An open item has the items that link to it on its right.
 4. Items that derive from each other are indented like a tree, and get no arrows.
+5. During a search, only the items that were found and those that lead to their places are there (`ProjectMap.Only`).
 
 Where an item belongs is decided once, when the project was read (`ProjectMap`). What is open is kept in `MapState`. From both, `MapLayout` says after every click again what there is to draw. That is simple, and fast enough for a few hundred items.
 

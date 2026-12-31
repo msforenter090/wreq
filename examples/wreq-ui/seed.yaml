@@ -106,6 +106,7 @@ items:
   # ---------------------------------------------------------------- Requirements: items
   - id: REQ-8
     type: requirement
+    status: approved
     path: ~/functional/items
     title: Item list with a path tree
     kind: functional
@@ -122,6 +123,7 @@ items:
 
   - id: REQ-10
     type: requirement
+    status: approved
     path: ~/functional/items
     title: Find items nothing links to
     kind: functional
@@ -183,6 +185,7 @@ items:
 
   - id: REQ-17
     type: requirement
+    status: approved
     path: ~/functional/details
     title: Status changed in the details
     kind: functional
@@ -191,6 +194,7 @@ items:
 
   - id: REQ-40
     type: requirement
+    status: approved
     path: ~/functional/details
     title: Read an item in full width
     kind: functional
@@ -305,6 +309,7 @@ items:
 
   - id: REQ-29
     type: requirement
+    status: approved
     path: ~/non-functional/platform
     title: Address holds what is shown
     kind: usability
@@ -348,6 +353,7 @@ items:
 
   - id: REQ-34
     type: requirement
+    status: approved
     path: ~/non-functional/platform
     title: Usable in a narrow window
     kind: usability
@@ -452,10 +458,12 @@ items:
 
   - id: SCR-3
     type: screen
+    status: built
     path: ~/screens
     title: Item list
     purpose: Find items by path, type and words, and find what nothing links to yet.
     address: /projects/{key}/items
+    implementation: src/Wreq.Web/Components/Pages/ItemList.razor
 
   - id: SCR-4
     type: screen
@@ -479,10 +487,12 @@ items:
 
   - id: SCR-7
     type: screen
+    status: built
     path: ~/screens
     title: Reading view
     purpose: Read a document, or another item with long texts, in full width.
     address: /projects/{key}/read?item={id}
+    implementation: src/Wreq.Web/Components/Pages/ReadingView.razor
 
   - id: SCR-8
     type: screen
@@ -689,6 +699,7 @@ items:
   # ---------------------------------------------------------------- Acceptance criteria: items
   - id: AC-11
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/items
     title: List limited to a path
     given: Items in `~/functional/map`, `~/functional/items` and `~/non-functional/map`
@@ -697,6 +708,7 @@ items:
 
   - id: AC-12
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/items
     title: Search ignores upper and lower case
     given: A requirement with the word "kind" in its text
@@ -705,14 +717,25 @@ items:
 
   - id: AC-13
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/items
     title: Search opens the map
     given: A closed map with an acceptance criterion that has the searched word
     when: The user searches for the word
     then: The map shows the criterion with the requirement it verifies, and hides everything else
 
+  - id: AC-74
+    type: acceptanceCriterion
+    status: approved
+    path: ~/functional/items
+    title: Map after a search
+    given: A map with one open path, and a search that has opened others
+    when: The user empties the search box
+    then: Only the path that was open before the search is open
+
   - id: AC-14
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/items
     title: Requirements without a criterion listed
     given: One requirement that an acceptance criterion verifies, and one that nothing links to
@@ -721,6 +744,7 @@ items:
 
   - id: AC-15
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/items
     title: Suspect link explained in the details
     given: A link that was reviewed at version 1 of a requirement that is now at version 2
@@ -771,6 +795,7 @@ items:
   # ---------------------------------------------------------------- Acceptance criteria: details
   - id: AC-21
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/details
     title: Link followed in both directions
     given: An acceptance criterion that verifies a requirement
@@ -779,6 +804,7 @@ items:
 
   - id: AC-22
     type: acceptanceCriterion
+    status: approved
     path: ~/non-functional/details
     title: HTML in a text does not run
     given: An item whose text contains a `script` element, an image and a `javascript:` link
@@ -787,6 +813,7 @@ items:
 
   - id: AC-23
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/details
     title: Status saved at once
     given: A requirement with status draft
@@ -795,6 +822,7 @@ items:
 
   - id: AC-24
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/details
     title: Status changed elsewhere
     given: A requirement that was changed elsewhere after the page was loaded
@@ -803,6 +831,7 @@ items:
 
   - id: AC-52
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/details
     title: Document read in full width
     given: A selected document
@@ -811,6 +840,7 @@ items:
 
   - id: AC-53
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/details
     title: Jump to a part of a document
     given: An open document with the headings Tables and Colors
@@ -957,6 +987,7 @@ items:
 
   - id: AC-40
     type: acceptanceCriterion
+    status: approved
     path: ~/non-functional/platform
     title: Address opened again
     given: The list, limited to a path and a type, with a search and a selected item
@@ -1009,6 +1040,7 @@ items:
 
   - id: AC-46
     type: acceptanceCriterion
+    status: approved
     path: ~/non-functional/platform
     title: Details below the view
     given: A window that is 390 pixels wide
@@ -1266,6 +1298,7 @@ links:
   - { type: verifies, from: AC-11, to: REQ-8 }
   - { type: verifies, from: AC-12, to: REQ-9 }
   - { type: verifies, from: AC-13, to: REQ-9 }
+  - { type: verifies, from: AC-74, to: REQ-9 }
   - { type: verifies, from: AC-14, to: REQ-10 }
   - { type: verifies, from: AC-15, to: REQ-11 }
   - { type: verifies, from: AC-16, to: REQ-12 }
