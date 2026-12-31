@@ -1,0 +1,1507 @@
+# Example project: requirements and acceptance criteria for wreq itself.
+# Load it with (dotnet run works in src/Wreq.Api, where wreq.db is, so relative paths start there):
+#   dotnet run --project src/Wreq.Api -- seed-workflow ../../examples/wreq/workflow.yaml
+#   dotnet run --project src/Wreq.Api -- seed-data ../../examples/wreq/seed.yaml
+# or make a new database with both examples: scripts/reseed.sh
+#
+# project.workflow: { name, version } of a workflow already stored; leave out version for the latest.
+# items: id is a name for the item inside this file only, so links can refer to it; it is not stored
+#   (the server gives every item a UUID). type is the item type's name or prefix; path is optional (default ~).
+#   Every other key is a field of the item type. Items start in their type's initial status, so no status here.
+# A longer text can be in a file of its own: text: { file: docs/architecture.md }. The name is relative to the folder of this
+#   file, and must stay in it. Here every requirement has its text in requirements/<id>.md.
+# The seed fills a new project, or an existing one that is empty and pinned to the same workflow.
+# It runs in one transaction: if anything fails, nothing is stored.
+#
+# Paths of requirements in this file: ~/functional/<area> for kind functional, ~/non-functional/<area> for every other kind.
+# What is not built yet is in ~/functional/planned/<area> or ~/non-functional/planned/<area>; take "planned" out of the path
+# when it is built. An acceptance criterion has the path of the requirement it verifies.
+# Keep existing ids and add new ones at the end of the numbering: tests cite them (e.g. // AC-5).
+project:
+  key: WREQ
+  name: wreq
+  workflow: { name: wreq }
+
+items:
+  # ---------------------------------------------------------------- Requirements: workflows
+  - id: REQ-6
+    type: requirement
+    path: ~/functional/workflows
+    title: Workflow defined in a YAML file
+    kind: functional
+    priority: must
+    text: { file: requirements/REQ-6.md }
+    rationale: Each project can track the kinds of items it needs without changes to the code.
+
+  - id: REQ-7
+    type: requirement
+    path: ~/functional/workflows
+    title: Workflow errors point at the problem
+    kind: functional
+    priority: must
+    text: { file: requirements/REQ-7.md }
+
+  - id: REQ-8
+    type: requirement
+    path: ~/functional/workflows
+    title: Versioned workflow storage
+    kind: functional
+    priority: must
+    text: { file: requirements/REQ-8.md }
+    rationale: Projects depend on the exact version they are pinned to.
+
+  - id: REQ-9
+    type: requirement
+    path: ~/functional/workflows
+    title: Validate a workflow without storing it
+    kind: functional
+    priority: should
+    text: { file: requirements/REQ-9.md }
+
+  - id: REQ-10
+    type: requirement
+    path: ~/functional/workflows
+    title: Statuses per item type
+    kind: functional
+    priority: must
+    text: { file: requirements/REQ-10.md }
+    rationale: A behavioural test or a decision goes through different states than a requirement.
+
+  - id: REQ-11
+    type: requirement
+    path: ~/functional/workflows
+    title: Free-standing documents
+    kind: functional
+    priority: must
+    text: { file: requirements/REQ-11.md }
+    rationale: Project documentation is kept next to the requirements and found the same way.
+
+  - id: REQ-12
+    type: requirement
+    path: ~/functional/workflows
+    title: Field types
+    kind: functional
+    priority: must
+    text: { file: requirements/REQ-12.md }
+
+  - id: REQ-13
+    type: requirement
+    path: ~/non-functional/workflows
+    title: Title on every item type
+    kind: constraint
+    priority: must
+    text: { file: requirements/REQ-13.md }
+    rationale: Lists and reports need a label for every item, whatever its type.
+
+  - id: REQ-14
+    type: requirement
+    path: ~/non-functional/workflows
+    title: Older workflow schema versions stay readable
+    kind: constraint
+    priority: must
+    text: { file: requirements/REQ-14.md }
+    rationale: Stored workflow files never change, and existing projects stay pinned to them.
+
+  - id: REQ-15
+    type: requirement
+    path: ~/non-functional/workflows
+    title: Workflow file size limit
+    kind: non-functional
+    priority: should
+    text: { file: requirements/REQ-15.md }
+
+  - id: REQ-38
+    type: requirement
+    path: ~/functional/workflows
+    title: Read stored workflows
+    kind: functional
+    priority: must
+    text: { file: requirements/REQ-38.md }
+    rationale: An author can see what a project would be pinned to before creating it.
+
+  # ---------------------------------------------------------------- Requirements: projects
+  - id: REQ-5
+    type: requirement
+    path: ~/non-functional/projects
+    title: Workflow pinned to project
+    kind: constraint
+    priority: must
+    text: { file: requirements/REQ-5.md }
+
+  - id: REQ-16
+    type: requirement
+    path: ~/functional/projects
+    title: Projects with a unique key
+    kind: functional
+    priority: must
+    text: { file: requirements/REQ-16.md }
+
+  - id: REQ-17
+    type: requirement
+    path: ~/functional/projects
+    title: Discover the item types of a project
+    kind: functional
+    priority: must
+    text: { file: requirements/REQ-17.md }
+    rationale: A client or an agent can find out what a project contains without knowing its workflow file.
+
+  - id: REQ-39
+    type: requirement
+    path: ~/functional/projects
+    title: Read projects and their workflow
+    kind: functional
+    priority: must
+    text: { file: requirements/REQ-39.md }
+    rationale: A client such as the web UI builds its lists and forms from the workflow of the project.
+
+  - id: REQ-46
+    type: requirement
+    path: ~/functional/projects
+    title: Delete a project
+    kind: functional
+    priority: should
+    text: { file: requirements/REQ-46.md }
+    rationale: A project made by mistake or for a try would otherwise stay in every list, and its key would stay taken.
+
+  # ---------------------------------------------------------------- Requirements: items
+  - id: REQ-18
+    type: requirement
+    path: ~/functional/items
+    title: Create items checked against the workflow
+    kind: functional
+    priority: must
+    text: { file: requirements/REQ-18.md }
+
+  - id: REQ-19
+    type: requirement
+    path: ~/functional/items
+    title: Read and update an item
+    kind: functional
+    priority: must
+    text: { file: requirements/REQ-19.md }
+
+  - id: REQ-20
+    type: requirement
+    path: ~/non-functional/items
+    title: Only UUIDs leave the server
+    kind: constraint
+    priority: must
+    text: { file: requirements/REQ-20.md }
+    rationale: Sequential ids would expose business metrics, such as how many items exist.
+
+  - id: REQ-21
+    type: requirement
+    path: ~/functional/items
+    title: Virtual item paths
+    kind: functional
+    priority: must
+    text: { file: requirements/REQ-21.md }
+    rationale: Authors can organise items their own way without the tool storing them in folders.
+
+  - id: REQ-22
+    type: requirement
+    path: ~/functional/items
+    title: Search items
+    kind: functional
+    priority: must
+    text: { file: requirements/REQ-22.md }
+
+  - id: REQ-23
+    type: requirement
+    path: ~/non-functional/items
+    title: Field values can be queried
+    kind: constraint
+    priority: must
+    text: { file: requirements/REQ-23.md }
+    rationale: Searching by field value has to work in the database.
+
+  - id: REQ-1
+    type: requirement
+    path: ~/functional/items
+    title: Versioned item history
+    kind: functional
+    priority: must
+    text: { file: requirements/REQ-1.md }
+    rationale: Baselines, diffs and suspect links all depend on old versions staying intact. A version that never left its initial status is still being written, so its edits are not worth keeping.
+
+  - id: REQ-3
+    type: requirement
+    path: ~/functional/items
+    title: Optimistic concurrency on edits
+    kind: functional
+    priority: must
+    text: { file: requirements/REQ-3.md }
+    rationale: The version alone is not enough, because a draft is overwritten and a status is changed without a new version.
+
+  - id: REQ-34
+    type: requirement
+    path: ~/functional/items
+    title: Change the status of an item
+    kind: functional
+    priority: must
+    text: { file: requirements/REQ-34.md }
+    rationale: The workflow lists the statuses but no transitions between them, so any order is allowed for now.
+
+  # ---------------------------------------------------------------- Requirements: links
+  - id: REQ-24
+    type: requirement
+    path: ~/functional/links
+    title: Typed links between items
+    kind: functional
+    priority: must
+    text: { file: requirements/REQ-24.md }
+    rationale: Links trace a requirement to its acceptance criteria and tests.
+
+  - id: REQ-25
+    type: requirement
+    path: ~/non-functional/links
+    title: No duplicate links
+    kind: constraint
+    priority: must
+    text: { file: requirements/REQ-25.md }
+
+  - id: REQ-26
+    type: requirement
+    path: ~/functional/links
+    title: List links
+    kind: functional
+    priority: must
+    text: { file: requirements/REQ-26.md }
+
+  - id: REQ-27
+    type: requirement
+    path: ~/functional/links
+    title: Removed links are kept for history
+    kind: functional
+    priority: must
+    text: { file: requirements/REQ-27.md }
+
+  - id: REQ-36
+    type: requirement
+    path: ~/functional/links
+    title: Create an item together with its links
+    kind: functional
+    priority: must
+    text: { file: requirements/REQ-36.md }
+    rationale: Linking in a second step is easily forgotten.
+
+  - id: REQ-37
+    type: requirement
+    path: ~/functional/links
+    title: Links the workflow requires
+    kind: functional
+    priority: must
+    text: { file: requirements/REQ-37.md }
+    rationale: The workflow, not the author, makes sure that every acceptance criterion verifies a requirement.
+
+  - id: REQ-2
+    type: requirement
+    path: ~/functional/links
+    title: Suspect links on change
+    kind: functional
+    priority: must
+    text: { file: requirements/REQ-2.md }
+    rationale: A new version is overwritten until it leaves its initial status, so a link reviewed too early would not turn suspect again.
+
+  # ---------------------------------------------------------------- Requirements: seeding
+  - id: REQ-28
+    type: requirement
+    path: ~/functional/seeding
+    title: Seed a workflow from the command line
+    kind: functional
+    priority: should
+    text: { file: requirements/REQ-28.md }
+
+  - id: REQ-29
+    type: requirement
+    path: ~/functional/seeding
+    title: Seed project data from the command line
+    kind: functional
+    priority: should
+    text: { file: requirements/REQ-29.md }
+    rationale: The requirements of wreq itself are kept in a local wreq instance.
+
+  - id: REQ-45
+    type: requirement
+    path: ~/functional/seeding
+    title: Texts from Markdown files
+    kind: functional
+    priority: should
+    text: { file: requirements/REQ-45.md }
+    rationale: Long texts are hard to read and edit inside YAML. As files, an editor or GitHub can show them formatted.
+
+  # ---------------------------------------------------------------- Requirements: platform
+  - id: REQ-30
+    type: requirement
+    path: ~/non-functional/platform
+    title: Database is the source of truth
+    kind: constraint
+    priority: must
+    text: { file: requirements/REQ-30.md }
+
+  - id: REQ-31
+    type: requirement
+    path: ~/functional/platform
+    title: Uniform error responses
+    kind: functional
+    priority: must
+    text: { file: requirements/REQ-31.md }
+
+  - id: REQ-32
+    type: requirement
+    path: ~/functional/platform
+    title: Interactive API documentation
+    kind: functional
+    priority: should
+    text: { file: requirements/REQ-32.md }
+
+  - id: REQ-33
+    type: requirement
+    path: ~/functional/platform
+    title: Creation and update records
+    kind: functional
+    priority: must
+    text: { file: requirements/REQ-33.md }
+    rationale: Months later the question is who changed this, and when.
+
+  - id: REQ-50
+    type: requirement
+    path: ~/non-functional/platform
+    title: Only requests from the same computer
+    kind: constraint
+    priority: must
+    text: { file: requirements/REQ-50.md }
+    rationale: There is no HTTPS yet, so on a network passwords and tokens could be read on their way.
+
+  - id: REQ-53
+    type: requirement
+    path: ~/non-functional/platform
+    title: Changes of the API do not break its clients
+    kind: non-functional
+    priority: should
+    text: { file: requirements/REQ-53.md }
+    rationale: The web UI and the API are separate programs, and on a server they are not updated at the same moment. Later there can be clients of other people.
+
+  # ---------------------------------------------------------------- Requirements: agents
+  - id: REQ-44
+    type: requirement
+    path: ~/functional/agents
+    title: AI agents read the requirements
+    kind: functional
+    priority: should
+    text: { file: requirements/REQ-44.md }
+    rationale: The requirements stay the reference while code is written. Reading comes first, because it cannot damage anything.
+
+  - id: REQ-51
+    type: requirement
+    path: ~/functional/agents
+    title: Tokens for AI agents
+    kind: functional
+    priority: should
+    text: { file: requirements/REQ-51.md }
+    rationale: An agent should not know the password of its user, and can do less damage when it can only read.
+
+  # ---------------------------------------------------------------- Requirements: users
+  - id: REQ-42
+    type: requirement
+    path: ~/functional/users
+    title: Users
+    kind: functional
+    priority: must
+    text: { file: requirements/REQ-42.md }
+    rationale: Requirements are agreements between people, so it matters who changed them. Roles and approvals build on it.
+
+  - id: REQ-52
+    type: requirement
+    path: ~/non-functional/users
+    title: Passwords and tokens are protected
+    kind: non-functional
+    priority: must
+    text: { file: requirements/REQ-52.md }
+    rationale: People use the same password in several places, so a stolen one does damage outside wreq too.
+
+  # ---------------------------------------------------------------- Requirements: planned
+  # Most have no acceptance criterion yet: those are written when the details are decided.
+  - id: REQ-4
+    type: requirement
+    path: ~/non-functional/planned/items
+    title: Item read latency
+    kind: non-functional
+    priority: should
+    text: { file: requirements/REQ-4.md }
+
+  - id: REQ-35
+    type: requirement
+    path: ~/functional/planned/items
+    title: Branching item versions
+    kind: functional
+    priority: should
+    text: { file: requirements/REQ-35.md }
+    rationale: Today the versions of an item form a straight line. How branches are named, chosen as current and merged is still to be decided.
+
+  - id: REQ-40
+    type: requirement
+    path: ~/functional/planned/items
+    title: Delete items
+    kind: functional
+    priority: should
+    text: { file: requirements/REQ-40.md }
+    rationale: Until then an item can only be set to a status such as obsolete. What happens to its versions and links is still to be decided.
+
+  - id: REQ-41
+    type: requirement
+    path: ~/functional/planned/baselines
+    title: Baselines
+    kind: functional
+    priority: must
+    text: { file: requirements/REQ-41.md }
+    rationale: Clients approve a fixed state of the requirements, and later changes to it must be visible.
+
+  - id: REQ-47
+    type: requirement
+    path: ~/functional/planned/users
+    title: User roles
+    kind: functional
+    priority: must
+    text: { file: requirements/REQ-47.md }
+    rationale: A client should read and approve the requirements without being able to change them, and see only their own projects.
+
+  - id: REQ-48
+    type: requirement
+    path: ~/functional/planned/users
+    title: What each role can do
+    kind: functional
+    priority: must
+    text: { file: requirements/REQ-48.md }
+    rationale: One table of all actions shows at once who can do what, and what is still to be decided.
+
+  - id: REQ-43
+    type: requirement
+    path: ~/functional/planned/baselines
+    title: Review and approval by clients
+    kind: functional
+    priority: must
+    text: { file: requirements/REQ-43.md }
+    rationale: Whether an approval needs a formal signature is still to be decided.
+
+  - id: REQ-49
+    type: requirement
+    path: ~/functional/planned/agents
+    title: AI agents change the requirements
+    kind: functional
+    priority: could
+    text: { file: requirements/REQ-49.md }
+    rationale: An agent that finds a gap while writing code could add what is missing right away. For now agents only read.
+
+  # ---------------------------------------------------------------- Documents
+  - id: VS-1
+    type: visionAndScope
+    path: ~/docs
+    title: What wreq is for
+    text: { file: docs/vision-and-scope.md }
+
+  - id: DD-1
+    type: designDocument
+    path: ~/docs
+    title: Architecture of the backend
+    text: { file: docs/architecture.md }
+
+  - id: TS-1
+    type: testStrategy
+    path: ~/docs
+    title: How wreq is tested
+    text: { file: docs/test-strategy.md }
+
+  - id: ENV-1
+    type: environments
+    path: ~/docs
+    title: Where wreq runs
+    text: { file: docs/environments.md }
+
+  # ---------------------------------------------------------------- Acceptance criteria: workflows
+  - id: AC-6
+    type: acceptanceCriterion
+    path: ~/functional/workflows
+    title: Valid workflow file accepted
+    given: A valid workflow file for a workflow that is not stored yet
+    when: An author uploads it
+    then: The API responds 201 Created and the workflow is stored as version 1
+
+  - id: AC-7
+    type: acceptanceCriterion
+    path: ~/functional/workflows
+    title: All workflow errors reported at once
+    given: A workflow file with an item type without a prefix and a link type to an unknown item type
+    when: An author uploads it
+    then: The API responds 400 with one error for each problem, each with its path, and nothing is stored
+
+  - id: AC-8
+    type: acceptanceCriterion
+    path: ~/functional/workflows
+    title: Changed file becomes the next version
+    given: A workflow stored at version 1
+    when: An author uploads a changed file with the same workflow name
+    then: Version 2 is stored, and version 1 can still be read unchanged
+
+  - id: AC-9
+    type: acceptanceCriterion
+    path: ~/functional/workflows
+    title: Identical file creates no version
+    given: A workflow stored at version 1
+    when: An author uploads the same file again
+    then: The API responds 200 with version 1, and no new version is stored
+
+  - id: AC-10
+    type: acceptanceCriterion
+    path: ~/functional/workflows
+    title: Validation stores nothing
+    given: A valid workflow file that is not stored
+    when: An author sends it to the validate endpoint
+    then: The API responds 200 with the parsed definition, and the workflow is still not stored
+
+  - id: AC-11
+    type: acceptanceCriterion
+    path: ~/functional/workflows
+    title: Initial status must be declared
+    given: A workflow file with an item type whose initial status is not one of its own statuses
+    when: An author uploads it
+    then: The API responds 400 with an error at the initial status of that item type
+
+  - id: AC-12
+    type: acceptanceCriterion
+    path: ~/functional/workflows
+    title: Document type needs Markdown content
+    given: A workflow file with a document type that has no Markdown field
+    when: An author uploads it
+    then: The API responds 400 with an error at the fields of that item type
+
+  - id: AC-13
+    type: acceptanceCriterion
+    path: ~/functional/workflows
+    title: Field values outside the declared type rejected
+    given: An item type with an enum field and a whole number field with minimum 0
+    when: An author creates an item with a value that is not in the enum and a negative number
+    then: The API responds 400 with an error at each of the two fields
+
+  - id: AC-14
+    type: acceptanceCriterion
+    path: ~/non-functional/workflows
+    title: Item type without a title rejected
+    given: A workflow file with an item type that does not declare the field `title`
+    when: An author uploads it
+    then: The API responds 400 with an error at the title field of that item type
+
+  - id: AC-15
+    type: acceptanceCriterion
+    path: ~/non-functional/workflows
+    title: Reserved field name rejected
+    given: A workflow file with an item type that declares a field `status`
+    when: An author uploads it
+    then: The API responds 400 with an error at that field
+
+  - id: AC-16
+    type: acceptanceCriterion
+    path: ~/non-functional/workflows
+    title: Schema version 1 file still works
+    given: A workflow file in schema version 1, with one list of statuses for the whole workflow
+    when: An author uploads it and creates a project on it
+    then: Every item type of the project has those statuses
+
+  - id: AC-17
+    type: acceptanceCriterion
+    path: ~/non-functional/workflows
+    title: Too large workflow file rejected
+    given: A workflow file larger than 256 KB
+    when: An author uploads or validates it
+    then: The API responds 413 and nothing is stored
+
+  - id: AC-59
+    type: acceptanceCriterion
+    path: ~/functional/workflows
+    title: Every stored version is listed
+    given: A workflow with versions 1 and 2
+    when: A client lists the workflows
+    then: Both versions are listed
+
+  - id: AC-60
+    type: acceptanceCriterion
+    path: ~/functional/workflows
+    title: Definition of one version
+    given: A workflow with versions 1 and 2
+    when: A client reads version 1
+    then: Its item types, fields, statuses and link types are returned, as they are in version 1
+
+  # ---------------------------------------------------------------- Acceptance criteria: projects
+  - id: AC-5
+    type: acceptanceCriterion
+    path: ~/non-functional/projects
+    title: Workflow edit does not affect existing project
+    given: A project pinned to workflow "wreq" version 1
+    when: The workflow file is uploaded again with changes
+    then: Workflow "wreq" version 2 exists, and the project is still pinned to version 1
+
+  - id: AC-18
+    type: acceptanceCriterion
+    path: ~/functional/projects
+    title: Project gets the latest workflow version
+    given: A workflow with versions 1 and 2
+    when: An author creates a project on it without giving a version
+    then: The project is pinned to version 2
+
+  - id: AC-19
+    type: acceptanceCriterion
+    path: ~/functional/projects
+    title: Duplicate project key rejected
+    given: A project with key WREQ
+    when: An author creates another project with key WREQ
+    then: The API responds 409 Conflict and the existing project is unchanged
+
+  - id: AC-20
+    type: acceptanceCriterion
+    path: ~/functional/projects
+    title: List only document types
+    given: A project whose workflow has ordinary item types and document types
+    when: A client lists its item types with kind document
+    then: Only the document types are returned, with their fields and statuses
+
+  - id: AC-61
+    type: acceptanceCriterion
+    path: ~/functional/projects
+    title: Project returns its own workflow version
+    given: A project pinned to workflow version 1, while version 2 exists
+    when: A client reads the workflow of the project
+    then: The definition of version 1 is returned
+
+  - id: AC-62
+    type: acceptanceCriterion
+    path: ~/functional/projects
+    title: Invalid project key rejected
+    given: A project key with lowercase letters, or with more than 10 characters
+    when: An author creates a project with it
+    then: The API responds 400 with an error at the key
+
+  - id: AC-78
+    type: acceptanceCriterion
+    path: ~/functional/projects
+    title: Deleted project leaves nothing behind
+    given: A project with items that have several versions, with links and with a removed link
+    when: A client deletes the project
+    then: The API responds 204, the project is not found any more, and the database has none of its items, versions and links
+
+  - id: AC-79
+    type: acceptanceCriterion
+    path: ~/functional/projects
+    title: Other projects and the workflow stay
+    given: Two projects on the same workflow
+    when: A client deletes one of them
+    then: The other project still has all its items and links, and the workflow is still there
+
+  - id: AC-80
+    type: acceptanceCriterion
+    path: ~/functional/projects
+    title: Key of a deleted project used again
+    given: A deleted project with key WREQ
+    when: An author creates a project with key WREQ
+    then: The API responds 201 Created, and the new project has no items
+
+  # ---------------------------------------------------------------- Acceptance criteria: items
+  - id: AC-21
+    type: acceptanceCriterion
+    path: ~/functional/items
+    title: New item starts in its initial status
+    given: A project whose workflow gives requirements the initial status draft
+    when: An author creates a requirement with valid fields
+    then: The API responds 201 Created and the requirement has status draft
+
+  - id: AC-22
+    type: acceptanceCriterion
+    path: ~/functional/items
+    title: Item with missing or unknown fields rejected
+    given: An item type with a required title
+    when: An author creates an item without a title and with a field the type does not have
+    then: The API responds 400 with an error at each of the two fields, and no item is stored
+
+  - id: AC-23
+    type: acceptanceCriterion
+    path: ~/functional/items
+    title: Update replaces the fields and keeps the path
+    given: A requirement at path `~/requirements` with a rationale
+    when: An author updates it without a rationale and without a path
+    then: The requirement has no rationale and is still at path `~/requirements`
+
+  - id: AC-24
+    type: acceptanceCriterion
+    path: ~/non-functional/items
+    title: Responses show UUIDs only
+    given: A project with items and links
+    when: A client reads an item or a link
+    then: Its id is a UUID, and the response has no integer id
+
+  - id: AC-25
+    type: acceptanceCriterion
+    path: ~/functional/items
+    title: Path is normalised
+    given: A project
+    when: An author creates an item at path `~/requirements//draft/../functional/`
+    then: The item has path `~/requirements/functional`
+
+  - id: AC-26
+    type: acceptanceCriterion
+    path: ~/functional/items
+    title: Invalid path rejected
+    given: A project
+    when: An author creates an item at a path that contains a space, or that does not start at the project root
+    then: The API responds 400 with an error at the path
+
+  - id: AC-27
+    type: acceptanceCriterion
+    path: ~/functional/items
+    title: Search by path includes everything below it
+    given: Items at `~/req`, `~/req/functional` and `~/requirements`
+    when: A client searches with path `~/req`
+    then: The items at `~/req` and `~/req/functional` are returned, and the one at `~/requirements` is not
+
+  - id: AC-28
+    type: acceptanceCriterion
+    path: ~/functional/items
+    title: Search by field value of one type
+    given: Functional requirements, non-functional requirements and acceptance criteria
+    when: A client searches with `REQ:field.kind=functional`
+    then: Only the functional requirements are returned
+
+  - id: AC-29
+    type: acceptanceCriterion
+    path: ~/functional/items
+    title: Search by field value across all types
+    given: Several item types with a field of the same name
+    when: A client searches on that field with the prefix `*`
+    then: The matching items of all those types are returned
+
+  - id: AC-30
+    type: acceptanceCriterion
+    path: ~/functional/items
+    title: Search on a Markdown field rejected
+    given: A requirement type with the Markdown field text
+    when: A client searches with `REQ:field.text=login`
+    then: The API responds 400 and says that Markdown fields cannot be filtered
+
+  - id: AC-31
+    type: acceptanceCriterion
+    path: ~/non-functional/items
+    title: One stored value per field
+    given: An item with a string, a whole number and a Markdown field
+    when: It is stored
+    then: The database has one row for each field, with the value in the column for its type and the other columns empty
+
+  - id: AC-1
+    type: acceptanceCriterion
+    path: ~/functional/items
+    title: Old version kept after edit
+    given: An approved requirement at version 1
+    when: An author changes its text
+    then: The requirement is at version 2, and version 1 can still be read unchanged
+
+  - id: AC-4
+    type: acceptanceCriterion
+    path: ~/functional/items
+    title: Stale update rejected
+    given: A requirement at revision 3
+    when: An author submits an update based on revision 2
+    then: The API responds 409 Conflict and the requirement stays at revision 3
+
+  - id: AC-45
+    type: acceptanceCriterion
+    path: ~/functional/items
+    title: Draft overwritten by an edit
+    given: A requirement at version 1 in its initial status draft
+    when: An author changes its text
+    then: The requirement is still at version 1, with the new text
+
+  - id: AC-46
+    type: acceptanceCriterion
+    path: ~/functional/items
+    title: New version starts in the initial status
+    given: An approved requirement
+    when: An author changes its text
+    then: The new version has status draft, and the old version still has status approved
+
+  - id: AC-77
+    type: acceptanceCriterion
+    path: ~/functional/items
+    title: Approved text kept when set back to draft
+    given: A requirement at version 1 that was approved and then set back to draft
+    when: An author changes its text
+    then: The requirement is at version 2 with status draft, version 1 still has the approved text, and links to the requirement are suspect
+
+  - id: AC-47
+    type: acceptanceCriterion
+    path: ~/functional/items
+    title: Status changed
+    given: A requirement at version 1 with status draft
+    when: An author sets its status to approved
+    then: The requirement has status approved and is still at version 1
+
+  - id: AC-48
+    type: acceptanceCriterion
+    path: ~/functional/items
+    title: Unknown status rejected
+    given: A requirement type without a status named done
+    when: An author sets the status of a requirement to done
+    then: The API responds 400 with an error at the status, and the status is unchanged
+
+  - id: AC-50
+    type: acceptanceCriterion
+    path: ~/functional/items
+    title: Second edit of the same draft rejected
+    given: Two authors have read the same draft requirement
+    when: Both submit an update, one after the other
+    then: The first update is stored, and the second is rejected with 409 Conflict
+
+  - id: AC-51
+    type: acceptanceCriterion
+    path: ~/functional/items
+    title: Stale status change rejected
+    given: An author has read a requirement, and it was edited afterwards
+    when: The author sets its status to approved, based on the revision they read
+    then: The API responds 409 Conflict and the status is unchanged
+
+  - id: AC-63
+    type: acceptanceCriterion
+    path: ~/functional/items
+    title: Moving an item creates no version
+    given: An approved requirement at version 2
+    when: An author changes only its path
+    then: The requirement is at the new path, still at version 2 with status approved
+
+  - id: AC-64
+    type: acceptanceCriterion
+    path: ~/functional/items
+    title: Update that changes nothing
+    given: An approved requirement at version 2
+    when: An author submits an update with the fields and the path it already has
+    then: The requirement is unchanged, still at version 2 with status approved and the same revision
+
+  - id: AC-65
+    type: acceptanceCriterion
+    path: ~/functional/items
+    title: Update without a revision rejected
+    given: A requirement
+    when: An author submits an update that does not say which revision it is based on
+    then: The API responds 400 with an error at the revision, and the requirement is unchanged
+
+  - id: AC-66
+    type: acceptanceCriterion
+    path: ~/functional/items
+    title: All search conditions must hold
+    given: A constraint with estimate 5 and a functional requirement with estimate 3
+    when: A client searches for constraints with estimate 3
+    then: No items are returned
+
+  - id: AC-67
+    type: acceptanceCriterion
+    path: ~/functional/items
+    title: Search sees only the current version
+    given: A requirement whose title was changed in version 2
+    when: A client searches for the title of version 1
+    then: The requirement is not returned
+
+  - id: AC-89
+    type: acceptanceCriterion
+    path: ~/functional/items
+    title: Search by words
+    given: A requirement with the title Delete a project, whose text contains Übersicht
+    when: A client searches with `q=übersicht DELETE`
+    then: The requirement is returned, and items that have only one of the two words are not
+
+  - id: AC-90
+    type: acceptanceCriterion
+    path: ~/functional/items
+    title: Search by status
+    given: An approved requirement and a requirement in draft
+    when: A client searches with `status=approved`
+    then: Only the approved requirement is returned
+
+  # ---------------------------------------------------------------- Acceptance criteria: links
+  - id: AC-32
+    type: acceptanceCriterion
+    path: ~/functional/links
+    title: Link in the declared direction accepted
+    given: The link type verifies goes from an acceptance criterion to a requirement
+    when: An author links an acceptance criterion to a requirement with it
+    then: The API responds 201 Created with the link
+
+  - id: AC-33
+    type: acceptanceCriterion
+    path: ~/functional/links
+    title: Link in the wrong direction rejected
+    given: The link type verifies goes from an acceptance criterion to a requirement
+    when: An author links a requirement to an acceptance criterion with it
+    then: The API responds 400 with an error at each end of the link
+
+  - id: AC-34
+    type: acceptanceCriterion
+    path: ~/non-functional/links
+    title: Duplicate link rejected
+    given: An active verifies link between two items
+    when: An author creates the same link again
+    then: The API responds 409 Conflict and there is still one link
+
+  - id: AC-35
+    type: acceptanceCriterion
+    path: ~/functional/links
+    title: Links of one item
+    given: An item with one link that starts at it and one that ends at it, and other links in the project
+    when: A client lists the links of that item
+    then: Exactly those two links are returned
+
+  - id: AC-36
+    type: acceptanceCriterion
+    path: ~/functional/links
+    title: Removed link is hidden but kept
+    given: An active link
+    when: An author removes it
+    then: Reading the link responds 404, and its record is still in the database with the time and the author of the removal
+
+  - id: AC-37
+    type: acceptanceCriterion
+    path: ~/functional/links
+    title: Removed link can be made again
+    given: A link that was removed
+    when: An author creates a link of the same type between the same items
+    then: The API responds 201 Created with a new link
+
+  - id: AC-52
+    type: acceptanceCriterion
+    path: ~/functional/links
+    title: Item created with its links
+    given: Two requirements
+    when: An author creates an acceptance criterion that verifies both
+    then: The criterion and both links are stored
+
+  - id: AC-53
+    type: acceptanceCriterion
+    path: ~/functional/links
+    title: Item without a required link rejected
+    given: A workflow that requires acceptance criteria to verify a requirement
+    when: An author creates an acceptance criterion without a link
+    then: The API responds 400 with an error at the link type, and the criterion is not stored
+
+  - id: AC-54
+    type: acceptanceCriterion
+    path: ~/functional/links
+    title: Last required link cannot be removed
+    given: An acceptance criterion that verifies one requirement, in a workflow that requires that link
+    when: An author removes the link
+    then: The API responds 409 Conflict and the link stays
+
+  - id: AC-55
+    type: acceptanceCriterion
+    path: ~/functional/links
+    title: Circle of required links rejected
+    given: A workflow file whose required links lead from an item type back to itself
+    when: An author uploads it
+    then: The API responds 400 with an error at each link type of the circle
+
+  - id: AC-2
+    type: acceptanceCriterion
+    path: ~/functional/links
+    title: Link becomes suspect
+    given: An acceptance criterion verifies a requirement, and the link was reviewed at requirement version 1
+    when: The requirement is edited to version 2
+    then: The link is reported as suspect
+
+  - id: AC-3
+    type: acceptanceCriterion
+    path: ~/functional/links
+    title: Marking a suspect link reviewed
+    given: A suspect link (reviewed at requirement version 1, current version 2, which is approved)
+    when: An author marks it reviewed
+    then: The link is no longer suspect, and records requirement version 2 with the time and author of the review
+
+  - id: AC-56
+    type: acceptanceCriterion
+    path: ~/functional/links
+    title: Review of an outdated version rejected
+    given: A suspect link to a requirement at version 3
+    when: An author marks it reviewed at version 2
+    then: The API responds 409 Conflict and the link stays suspect
+
+  - id: AC-57
+    type: acceptanceCriterion
+    path: ~/functional/links
+    title: Review of a draft rejected
+    given: A suspect link to a requirement whose current version has status draft
+    when: An author marks it reviewed at that version
+    then: The API responds 409 Conflict and the link stays suspect
+
+  - id: AC-58
+    type: acceptanceCriterion
+    path: ~/functional/links
+    title: List only suspect links
+    given: A project with suspect links and other links
+    when: A client lists its links with suspect set to true
+    then: Only the suspect links are returned
+
+  - id: AC-68
+    type: acceptanceCriterion
+    path: ~/functional/links
+    title: Link to itself rejected
+    given: An item
+    when: An author links the item to itself
+    then: The API responds 400 with an error at the end of the link
+
+  - id: AC-69
+    type: acceptanceCriterion
+    path: ~/functional/links
+    title: Links of one type
+    given: A project with links of two link types
+    when: A client lists its links of one of the two types
+    then: Only the links of that type are returned
+
+  - id: AC-70
+    type: acceptanceCriterion
+    path: ~/functional/links
+    title: Item with a wrong link is not stored
+    given: An item that does not exist, or whose type does not fit the link type
+    when: An author creates an item with a link to it
+    then: The API responds 400 with an error at that link, and neither the item nor any link is stored
+
+  - id: AC-71
+    type: acceptanceCriterion
+    path: ~/functional/links
+    title: Draft edit leaves links as they are
+    given: A requirement in its initial status, with an acceptance criterion that verifies it
+    when: An author changes the text of the requirement
+    then: The link is not suspect
+
+  # ---------------------------------------------------------------- Acceptance criteria: seeding
+  - id: AC-38
+    type: acceptanceCriterion
+    path: ~/functional/seeding
+    title: Seeding the same workflow twice
+    given: A workflow file that was already seeded
+    when: An author runs `seed-workflow` with the same file
+    then: The command succeeds, says the workflow is unchanged, and stores no new version
+
+  - id: AC-39
+    type: acceptanceCriterion
+    path: ~/functional/seeding
+    title: Failing seed stores nothing
+    given: A seed file in which one item is not valid
+    when: An author runs `seed-data` with it
+    then: The command fails and names the item, and neither the project nor any of its items is stored
+
+  - id: AC-40
+    type: acceptanceCriterion
+    path: ~/functional/seeding
+    title: Project with items is not seeded again
+    given: A project that already has items
+    when: An author runs `seed-data` for that project
+    then: The command fails and the project is unchanged
+
+  - id: AC-72
+    type: acceptanceCriterion
+    path: ~/functional/seeding
+    title: Project created from a seed file
+    given: A stored workflow, and a seed file for a new project on it
+    when: An author runs `seed-data` with the file
+    then: The project exists with all items and links of the file
+
+  - id: AC-73
+    type: acceptanceCriterion
+    path: ~/functional/seeding
+    title: Seed without its workflow
+    given: A seed file whose workflow is not stored
+    when: An author runs `seed-data` with it
+    then: The command fails and says to upload the workflow first, and nothing is stored
+
+  - id: AC-75
+    type: acceptanceCriterion
+    path: ~/functional/seeding
+    title: Document taken from its file
+    given: "A seed file with a design document whose text is `{ file: docs/architecture.md }`"
+    when: An author runs `seed-data` with it
+    then: The document has the text of that file
+
+  - id: AC-76
+    type: acceptanceCriterion
+    path: ~/functional/seeding
+    title: File outside the folder refused
+    given: "A seed file with the text `{ file: ../secrets.md }`"
+    when: An author runs `seed-data` with it
+    then: The command fails with an error at that text, the file is not read, and nothing is stored
+
+  # ---------------------------------------------------------------- Acceptance criteria: platform
+  - id: AC-41
+    type: acceptanceCriterion
+    path: ~/non-functional/platform
+    title: Schema created on the first start
+    given: No database file
+    when: The application starts
+    then: The database is created with the current schema
+
+  - id: AC-42
+    type: acceptanceCriterion
+    path: ~/functional/platform
+    title: Error response has a code
+    given: No project with key NONE
+    when: A client reads project NONE
+    then: The API responds 404 with problem details and the code `project.notFound`
+
+  - id: AC-43
+    type: acceptanceCriterion
+    path: ~/functional/platform
+    title: Swagger UI in Development
+    given: The API runs in the Development environment
+    when: A developer opens `/swagger`
+    then: Swagger UI shows the endpoints of the API
+
+  - id: AC-44
+    type: acceptanceCriterion
+    path: ~/functional/platform
+    title: Update changes only the update record
+    given: An item created earlier
+    when: An author updates it
+    then: The time of the last update changes, and the time and author of the creation stay the same
+
+  - id: AC-74
+    type: acceptanceCriterion
+    path: ~/non-functional/platform
+    title: Database of another data model refused
+    given: A database made by a version of the application with another data model
+    when: The application starts
+    then: It stops and says how to make the database again, and the database is unchanged
+
+  - id: AC-88
+    type: acceptanceCriterion
+    path: ~/non-functional/platform
+    title: Request through a foreign host name refused
+    given: A website whose name points to the computer that wreq runs on
+    when: A browser sends a request to the API under the name of that website
+    then: The API responds 400 and does nothing
+
+  - id: AC-103
+    type: acceptanceCriterion
+    path: ~/non-functional/platform
+    title: Address with the version
+    given: A user who has signed in
+    when: A client asks for `/v1/projects`, and then for `/projects`
+    then: The first answer has the projects, and the second one is 404
+
+  - id: AC-104
+    type: acceptanceCriterion
+    path: ~/non-functional/platform
+    title: Breaking change is found
+    given: The stored OpenAPI document of version 1
+    when: A developer changes `createdBy` in the answers from an id and a name to a text, without a new version
+    then: The tests fail, and name each address and field where a client would stumble
+
+  - id: AC-105
+    type: acceptanceCriterion
+    path: ~/non-functional/platform
+    title: Addition needs no new version
+    given: The stored OpenAPI document of version 1
+    when: A developer adds a field to an answer, or an optional field to a request
+    then: It is not reported as breaking. The tests only ask to store the new document
+
+  # ---------------------------------------------------------------- Acceptance criteria: agents
+  - id: AC-81
+    type: acceptanceCriterion
+    path: ~/functional/agents
+    title: Agent finds a requirement by words
+    given: A requirement with the title Delete a project
+    when: An agent calls the tool search_items with the text `PROJECT delete`
+    then: The answer has one line for the requirement, with its title, type, status, path and id
+
+  - id: AC-82
+    type: acceptanceCriterion
+    path: ~/functional/agents
+    title: Requirement read with its acceptance criteria
+    given: A requirement that an acceptance criterion verifies, and that derives from another requirement
+    when: An agent reads the requirement with the tool get_item
+    then: The answer has all fields of the requirement and of the criterion, and names the other requirement with its id
+
+  - id: AC-83
+    type: acceptanceCriterion
+    path: ~/functional/agents
+    title: Long search result cut
+    given: 51 items that match a search
+    when: An agent searches for them
+    then: The answer lists 50 of them, and says that there are 51 and how to narrow the search
+
+  - id: AC-84
+    type: acceptanceCriterion
+    path: ~/functional/agents
+    title: Agent sees what a change put in doubt
+    given: An acceptance criterion that verifies an approved requirement
+    when: The requirement is changed, and an agent calls the tool list_suspect_links
+    then: The answer names the criterion, the requirement, and the versions last reviewed and current
+
+  - id: AC-85
+    type: acceptanceCriterion
+    path: ~/functional/agents
+    title: Agent reads an older version
+    given: An item with two versions
+    when: An agent reads version 1 of it
+    then: The answer has the fields and the status of version 1, and says that version 2 is the current one
+
+  - id: AC-86
+    type: acceptanceCriterion
+    path: ~/functional/agents
+    title: Refused call explains itself
+    given: A project
+    when: An agent asks for an item with the id `REQ-42`
+    then: The answer says that ids are UUIDs, and that search_items finds the item
+
+  - id: AC-87
+    type: acceptanceCriterion
+    path: ~/functional/agents
+    title: Agents can only read
+    given: The MCP server
+    when: An agent asks which tools there are
+    then: Every tool is marked as one that only reads
+
+  - id: AC-97
+    type: acceptanceCriterion
+    path: ~/functional/agents
+    title: Token of an agent only reads
+    given: A token for an agent
+    when: An agent reads the projects with it, and then tries to delete one
+    then: The projects are returned, and deleting is answered 403 and changes nothing
+
+  - id: AC-98
+    type: acceptanceCriterion
+    path: ~/functional/agents
+    title: Withdrawn token stops at once
+    given: A token for an agent that is in use
+    when: The user withdraws it
+    then: The next request with it is answered 401
+
+  - id: AC-99
+    type: acceptanceCriterion
+    path: ~/functional/agents
+    title: Token of an agent ends
+    given: A token for an agent that was created for 90 days and is used every day
+    when: 90 days have passed
+    then: Requests with it are answered 401
+
+  # ---------------------------------------------------------------- Acceptance criteria: users
+  - id: AC-91
+    type: acceptanceCriterion
+    path: ~/functional/users
+    title: Nothing without signing in
+    given: A running API with a project
+    when: A client asks for any address of the API without a valid token
+    then: The API responds 401, also for the workflows, the MCP server and addresses that do not exist
+
+  - id: AC-92
+    type: acceptanceCriterion
+    path: ~/functional/users
+    title: Changes name the user
+    given: A user named Ana who has signed in
+    when: Ana creates a requirement
+    then: The requirement says that Ana created it, with her id and name but not her email address
+
+  - id: AC-93
+    type: acceptanceCriterion
+    path: ~/functional/users
+    title: Inactive user is out at once
+    given: A user who is signed in and has a token for an agent
+    when: The user is made inactive
+    then: Requests with the sign-in and with the token are answered 401, and the user cannot sign in
+
+  - id: AC-94
+    type: acceptanceCriterion
+    path: ~/functional/users
+    title: New password ends the sign-ins
+    given: A user who is signed in on two computers
+    when: The user gets a new password
+    then: Both sign-ins have ended, and only the new password works
+
+  - id: AC-95
+    type: acceptanceCriterion
+    path: ~/functional/users
+    title: Unused sign-in ends
+    given: A sign-in that was last used 14 days ago
+    when: A request is made with it
+    then: The API responds 401, while one that was used a day ago still works
+
+  - id: AC-96
+    type: acceptanceCriterion
+    path: ~/functional/users
+    title: Users survive making the database again
+    given: A database with a user, and a changed data model for items
+    when: The database is made again from the examples
+    then: The user can sign in with the same password
+
+  - id: AC-100
+    type: acceptanceCriterion
+    path: ~/non-functional/users
+    title: Same answer for every refused sign-in
+    given: A user with a password, and an inactive user
+    when: Someone signs in with a wrong password, with an unknown email address, or as the inactive user
+    then: The three answers are the same
+
+  - id: AC-101
+    type: acceptanceCriterion
+    path: ~/non-functional/users
+    title: Guessing passwords is slowed down
+    given: An email address with 5 wrong passwords in the last minute
+    when: A sixth password is tried
+    then: The API responds 429, even if the password is right, and accepts it a minute later
+
+  - id: AC-102
+    type: acceptanceCriterion
+    path: ~/non-functional/users
+    title: Database without secrets
+    given: A user with a password, a sign-in and a token for an agent
+    when: Someone searches the database file for the password and for both tokens
+    then: None of them is found
+
+  # ---------------------------------------------------------------- Acceptance criteria: planned
+  - id: AC-49
+    type: acceptanceCriterion
+    path: ~/functional/planned/items
+    title: Two versions based on the same version
+    given: A requirement at version 1
+    when: An author creates two different versions based on version 1, on separate branches
+    then: Both versions can be read, and each one shows that it is based on version 1
+
+links:
+  - { type: verifies, from: AC-1, to: REQ-1 }
+  - { type: verifies, from: AC-2, to: REQ-2 }
+  - { type: verifies, from: AC-3, to: REQ-2 }
+  - { type: verifies, from: AC-4, to: REQ-3 }
+  - { type: verifies, from: AC-5, to: REQ-5 }
+  - { type: verifies, from: AC-6, to: REQ-6 }
+  - { type: verifies, from: AC-7, to: REQ-7 }
+  - { type: verifies, from: AC-8, to: REQ-8 }
+  - { type: verifies, from: AC-9, to: REQ-8 }
+  - { type: verifies, from: AC-10, to: REQ-9 }
+  - { type: verifies, from: AC-11, to: REQ-10 }
+  - { type: verifies, from: AC-12, to: REQ-11 }
+  - { type: verifies, from: AC-13, to: REQ-12 }
+  - { type: verifies, from: AC-14, to: REQ-13 }
+  - { type: verifies, from: AC-15, to: REQ-13 }
+  - { type: verifies, from: AC-16, to: REQ-14 }
+  - { type: verifies, from: AC-17, to: REQ-15 }
+  - { type: verifies, from: AC-18, to: REQ-16 }
+  - { type: verifies, from: AC-19, to: REQ-16 }
+  - { type: verifies, from: AC-20, to: REQ-17 }
+  - { type: verifies, from: AC-21, to: REQ-18 }
+  - { type: verifies, from: AC-22, to: REQ-18 }
+  - { type: verifies, from: AC-23, to: REQ-19 }
+  - { type: verifies, from: AC-24, to: REQ-20 }
+  - { type: verifies, from: AC-25, to: REQ-21 }
+  - { type: verifies, from: AC-26, to: REQ-21 }
+  - { type: verifies, from: AC-27, to: REQ-22 }
+  - { type: verifies, from: AC-28, to: REQ-22 }
+  - { type: verifies, from: AC-29, to: REQ-22 }
+  - { type: verifies, from: AC-30, to: REQ-22 }
+  - { type: verifies, from: AC-31, to: REQ-23 }
+  - { type: verifies, from: AC-32, to: REQ-24 }
+  - { type: verifies, from: AC-33, to: REQ-24 }
+  - { type: verifies, from: AC-34, to: REQ-25 }
+  - { type: verifies, from: AC-35, to: REQ-26 }
+  - { type: verifies, from: AC-36, to: REQ-27 }
+  - { type: verifies, from: AC-37, to: REQ-27 }
+  - { type: verifies, from: AC-38, to: REQ-28 }
+  - { type: verifies, from: AC-39, to: REQ-29 }
+  - { type: verifies, from: AC-40, to: REQ-29 }
+  - { type: verifies, from: AC-41, to: REQ-30 }
+  - { type: verifies, from: AC-42, to: REQ-31 }
+  - { type: verifies, from: AC-43, to: REQ-32 }
+  - { type: verifies, from: AC-44, to: REQ-33 }
+  - { type: verifies, from: AC-45, to: REQ-1 }
+  - { type: verifies, from: AC-46, to: REQ-1 }
+  - { type: verifies, from: AC-77, to: REQ-1 }
+  - { type: verifies, from: AC-47, to: REQ-34 }
+  - { type: verifies, from: AC-48, to: REQ-34 }
+  - { type: verifies, from: AC-49, to: REQ-35 }
+  - { type: verifies, from: AC-50, to: REQ-3 }
+  - { type: verifies, from: AC-51, to: REQ-3 }
+  - { type: verifies, from: AC-52, to: REQ-36 }
+  - { type: verifies, from: AC-53, to: REQ-37 }
+  - { type: verifies, from: AC-54, to: REQ-37 }
+  - { type: verifies, from: AC-55, to: REQ-37 }
+  - { type: verifies, from: AC-56, to: REQ-2 }
+  - { type: verifies, from: AC-57, to: REQ-2 }
+  - { type: verifies, from: AC-58, to: REQ-2 }
+  - { type: verifies, from: AC-59, to: REQ-38 }
+  - { type: verifies, from: AC-60, to: REQ-38 }
+  - { type: verifies, from: AC-61, to: REQ-39 }
+  - { type: verifies, from: AC-62, to: REQ-16 }
+  - { type: verifies, from: AC-63, to: REQ-1 }
+  - { type: verifies, from: AC-64, to: REQ-1 }
+  - { type: verifies, from: AC-65, to: REQ-3 }
+  - { type: verifies, from: AC-66, to: REQ-22 }
+  - { type: verifies, from: AC-67, to: REQ-22 }
+  - { type: verifies, from: AC-68, to: REQ-24 }
+  - { type: verifies, from: AC-69, to: REQ-26 }
+  - { type: verifies, from: AC-70, to: REQ-36 }
+  - { type: verifies, from: AC-71, to: REQ-2 }
+  - { type: verifies, from: AC-72, to: REQ-29 }
+  - { type: verifies, from: AC-73, to: REQ-29 }
+  - { type: verifies, from: AC-74, to: REQ-30 }
+  - { type: verifies, from: AC-75, to: REQ-45 }
+  - { type: verifies, from: AC-76, to: REQ-45 }
+  - { type: verifies, from: AC-78, to: REQ-46 }
+  - { type: verifies, from: AC-79, to: REQ-46 }
+  - { type: verifies, from: AC-80, to: REQ-46 }
+  - { type: verifies, from: AC-81, to: REQ-44 }
+  - { type: verifies, from: AC-82, to: REQ-44 }
+  - { type: verifies, from: AC-83, to: REQ-44 }
+  - { type: verifies, from: AC-84, to: REQ-44 }
+  - { type: verifies, from: AC-85, to: REQ-44 }
+  - { type: verifies, from: AC-86, to: REQ-44 }
+  - { type: verifies, from: AC-87, to: REQ-44 }
+  - { type: verifies, from: AC-88, to: REQ-50 }
+  - { type: verifies, from: AC-89, to: REQ-22 }
+  - { type: verifies, from: AC-90, to: REQ-22 }
+  - { type: verifies, from: AC-91, to: REQ-42 }
+  - { type: verifies, from: AC-92, to: REQ-42 }
+  - { type: verifies, from: AC-93, to: REQ-42 }
+  - { type: verifies, from: AC-94, to: REQ-42 }
+  - { type: verifies, from: AC-95, to: REQ-42 }
+  - { type: verifies, from: AC-96, to: REQ-42 }
+  - { type: verifies, from: AC-97, to: REQ-51 }
+  - { type: verifies, from: AC-98, to: REQ-51 }
+  - { type: verifies, from: AC-99, to: REQ-51 }
+  - { type: verifies, from: AC-100, to: REQ-52 }
+  - { type: verifies, from: AC-101, to: REQ-52 }
+  - { type: verifies, from: AC-102, to: REQ-52 }
+  - { type: verifies, from: AC-103, to: REQ-53 }
+  - { type: verifies, from: AC-104, to: REQ-53 }
+  - { type: verifies, from: AC-105, to: REQ-53 }
+  - { type: derivesFrom, from: REQ-2, to: REQ-1 }
+  - { type: derivesFrom, from: REQ-3, to: REQ-1 }
+  - { type: derivesFrom, from: REQ-7, to: REQ-6 }
+  - { type: derivesFrom, from: REQ-8, to: REQ-6 }
+  - { type: derivesFrom, from: REQ-9, to: REQ-7 }
+  - { type: derivesFrom, from: REQ-10, to: REQ-6 }
+  - { type: derivesFrom, from: REQ-11, to: REQ-6 }
+  - { type: derivesFrom, from: REQ-12, to: REQ-6 }
+  - { type: derivesFrom, from: REQ-13, to: REQ-6 }
+  - { type: derivesFrom, from: REQ-14, to: REQ-8 }
+  - { type: derivesFrom, from: REQ-5, to: REQ-8 }
+  - { type: derivesFrom, from: REQ-17, to: REQ-5 }
+  - { type: derivesFrom, from: REQ-18, to: REQ-5 }
+  - { type: derivesFrom, from: REQ-19, to: REQ-18 }
+  - { type: derivesFrom, from: REQ-23, to: REQ-22 }
+  - { type: derivesFrom, from: REQ-25, to: REQ-24 }
+  - { type: derivesFrom, from: REQ-28, to: REQ-8 }
+  - { type: derivesFrom, from: REQ-34, to: REQ-18 }
+  - { type: derivesFrom, from: REQ-35, to: REQ-1 }
+  - { type: derivesFrom, from: REQ-36, to: REQ-24 }
+  - { type: derivesFrom, from: REQ-37, to: REQ-24 }
+  - { type: derivesFrom, from: REQ-38, to: REQ-8 }
+  - { type: derivesFrom, from: REQ-39, to: REQ-16 }
+  - { type: derivesFrom, from: REQ-41, to: REQ-1 }
+  - { type: derivesFrom, from: REQ-43, to: REQ-41 }
+  - { type: derivesFrom, from: REQ-45, to: REQ-29 }
+  - { type: derivesFrom, from: REQ-46, to: REQ-16 }
+  - { type: derivesFrom, from: REQ-47, to: REQ-42 }
+  - { type: derivesFrom, from: REQ-48, to: REQ-47 }
+  - { type: derivesFrom, from: REQ-49, to: REQ-44 }
+  - { type: derivesFrom, from: REQ-51, to: REQ-42 }
+  - { type: derivesFrom, from: REQ-52, to: REQ-42 }
