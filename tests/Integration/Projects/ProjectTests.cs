@@ -115,6 +115,7 @@ public sealed class ProjectTests : IAsyncLifetime
         var problem = await CreateAsync("SHOP", HttpStatusCode.Conflict, "Second");
 
         Assert.Equal("project.keyTaken", problem.GetProperty("code").GetString());
+        Assert.Contains("already a project", problem.GetProperty("errors").GetProperty("key")[0].GetString());
         Assert.Equal("First", (await GetAsync("/v1/projects/SHOP")).GetProperty("name").GetString());
     }
 

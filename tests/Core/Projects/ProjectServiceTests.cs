@@ -101,6 +101,7 @@ public sealed class ProjectServiceTests
         var result = await _service.CreateAsync("SHOP", "Web shop", "small", null, _ana, Ct);
 
         Assert.Equal((ErrorKind.Conflict, "project.keyTaken"), (result.Error!.Kind, result.Error.Code));
+        Assert.Equal(["There is already a project with the key 'SHOP'."], result.Error.Problems!["key"]);
     }
 
     // AC-61

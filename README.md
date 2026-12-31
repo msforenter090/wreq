@@ -2,7 +2,7 @@
 
 wreq keeps the requirements of a software project under control: what was agreed, how it changed, and what a change affects. It is a small, self-hosted program with an HTTP API and a database in one file. The web UI is a [program of its own](https://github.com/msforenter090/wreq-ui).
 
-**State:** being built. The API works, with users, workflows, projects, items, links, seed files, and an MCP server for AI agents. The web UI follows. What wreq has to do is in [`examples/wreq`](examples/wreq): it describes itself in the form it reads.
+**State:** being built. The API works, with users, workflows, projects, items, links, seed files, and an MCP server for AI agents. The web UI can sign in and manage projects so far. What wreq has to do is in [`examples/wreq`](examples/wreq): it describes itself in the form it reads.
 
 ## What has to be installed
 
@@ -78,7 +78,7 @@ Only the current version of each item is written. Older versions, the history of
 
 wreq is also an MCP server, at http://localhost:5080/mcp. An agent can find and read items through it, but not change anything.
 
-1. Create a token for the agent, with the token of your sign-in in `TOKEN`. The new one is in the answer, and is shown only this once. It ends after 90 days, or after the number of `days` you send along.
+1. Create a token for the agent, on the page **Account** of the web UI. That page also has a command for Claude Code, and then nothing else is needed. Without the UI, send this with the token of your sign-in in `TOKEN`. The new one is in the answer, and is shown only this once. It ends after 90 days, or after the number of `days` you send along.
 
    ```sh
    curl http://localhost:5080/v1/account/tokens -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \

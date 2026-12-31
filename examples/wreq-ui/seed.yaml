@@ -34,6 +34,7 @@ items:
 
   - id: REQ-43
     type: requirement
+    status: approved
     path: ~/functional/projects
     title: Delete a project
     kind: functional
@@ -312,6 +313,7 @@ items:
 
   - id: REQ-31
     type: requirement
+    status: approved
     path: ~/non-functional/platform
     title: Failures explained, with a way on
     kind: usability
@@ -328,6 +330,7 @@ items:
 
   - id: REQ-33
     type: requirement
+    status: approved
     path: ~/non-functional/platform
     title: Only for this computer
     kind: constraint
@@ -373,6 +376,7 @@ items:
 
   - id: REQ-46
     type: requirement
+    status: approved
     path: ~/functional/users
     title: The user's own account
     kind: functional
@@ -421,10 +425,12 @@ items:
   # ---------------------------------------------------------------- Screens
   - id: SCR-1
     type: screen
+    status: built
     path: ~/screens
     title: Project list
     purpose: Choose the project to work on, create one, or delete one.
     address: /
+    implementation: src/Wreq.Web/Components/Pages/ProjectsPage.razor
 
   - id: SCR-2
     type: screen
@@ -483,23 +489,29 @@ items:
 
   - id: SCR-10
     type: screen
+    status: built
     path: ~/screens
     title: Sign-in page
     purpose: Sign in. Everything else leads here first.
     address: /sign-in
+    implementation: src/Wreq.Web/Components/Pages/SignInPage.razor
 
   - id: SCR-11
     type: screen
+    status: built
     path: ~/screens
     title: Sign in again
     purpose: Go on after the sign-in has ended, without losing what is on the page. It is a box over any other screen.
+    implementation: src/Wreq.Web/Components/Layout/SignInAgain.razor
 
   - id: SCR-12
     type: screen
+    status: built
     path: ~/screens
     title: Account
     purpose: See who is signed in, change the password, and give AI agents access.
     address: /account
+    implementation: src/Wreq.Web/Components/Pages/AccountPage.razor
 
   # ---------------------------------------------------------------- Documents
   - id: DD-1
@@ -519,6 +531,7 @@ items:
 
   - id: AC-2
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/projects
     title: No projects yet
     given: An API without any project
@@ -535,6 +548,7 @@ items:
 
   - id: AC-59
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/projects
     title: Refused key explained
     given: The form for a new project, with a name typed
@@ -543,6 +557,7 @@ items:
 
   - id: AC-60
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/projects
     title: No workflow to choose
     given: An API without any workflow
@@ -551,6 +566,7 @@ items:
 
   - id: AC-61
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/projects
     title: Project deleted after typing its key
     given: The projects WREQ and SHOP
@@ -559,6 +575,7 @@ items:
 
   - id: AC-62
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/projects
     title: Project not deleted without its key
     given: The projects WREQ and SHOP
@@ -909,6 +926,7 @@ items:
 
   - id: AC-41
     type: acceptanceCriterion
+    status: approved
     path: ~/non-functional/platform
     title: Theme remembered
     given: A computer that is set to light, and a user who has switched the UI to dark
@@ -917,6 +935,7 @@ items:
 
   - id: AC-42
     type: acceptanceCriterion
+    status: approved
     path: ~/non-functional/platform
     title: API not running
     given: An API that is not running
@@ -925,6 +944,7 @@ items:
 
   - id: AC-43
     type: acceptanceCriterion
+    status: approved
     path: ~/non-functional/platform
     title: Server of the UI restarted
     given: An open page
@@ -941,6 +961,7 @@ items:
 
   - id: AC-45
     type: acceptanceCriterion
+    status: approved
     path: ~/non-functional/platform
     title: Other host name refused
     given: A running UI
@@ -1023,6 +1044,7 @@ items:
 
   - id: AC-64
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/users
     title: Refused sign-in explained
     given: The sign-in page
@@ -1031,6 +1053,7 @@ items:
 
   - id: AC-65
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/users
     title: Typed text survives the end of the sign-in
     given: A form with text that is not saved yet, and a sign-in that has ended
@@ -1039,6 +1062,7 @@ items:
 
   - id: AC-66
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/users
     title: Signing out ends the sign-in everywhere
     given: A user who is signed in
@@ -1047,6 +1071,7 @@ items:
 
   - id: AC-67
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/users
     title: The browser cannot read the sign-in
     given: A user who has just signed in
@@ -1055,6 +1080,7 @@ items:
 
   - id: AC-68
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/users
     title: Signing in does not lead to another site
     given: A link to the sign-in page that names the page of another site as the next one
@@ -1063,6 +1089,7 @@ items:
 
   - id: AC-69
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/users
     title: Password changed
     given: A user who is signed in on two computers
@@ -1071,6 +1098,7 @@ items:
 
   - id: AC-70
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/users
     title: New token shown once
     given: The account page
@@ -1079,6 +1107,7 @@ items:
 
   - id: AC-71
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/users
     title: Withdrawing a token asks first
     given: A token for an agent

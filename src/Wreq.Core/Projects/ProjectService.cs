@@ -41,9 +41,13 @@ public sealed class ProjectService(
 
         // Nothing happens to the workflow between here and the write, because a stored version is never changed or deleted.
         var added = new NewProject(key!, name!.Trim(), workflow!.Id, time.UtcNow(), author.Id);
-        return await projects.AddAsync(added, ct) is { } id
-            ? new Project(id, added.Key, added.Name, workflow, added.CreatedAtUtc, UserRef.To(author))
-            : new Error(ErrorKind.Conflict, "project.keyTaken", $"There is already a project with the key '{key}'.");
+        if (await projects.AddAsync(added, ct) is { } id)
+        {
+            return new Project(id, added.Key, added.Name, workflow, added.CreatedAtUtc, UserRef.To(author));
+        }
+
+        problems.Add("key", $"There is already a project with the key '{key}'.");
+        return problems.ToError("project.keyTaken", "The project was not created.") with { Kind = ErrorKind.Conflict };
     }
 
     public async Task<Result> DeleteAsync(string key, CancellationToken ct) =>
