@@ -34,13 +34,15 @@ What wreq must do is in `examples/wreq/seed.yaml` and `examples/wreq/requirement
 - `Links` also has the removed ones. Start from `Active` in `LinkRepository`.
 - SQLite compares only the letters A to Z without regard to case, and its `LIKE` does so for paths too. Search texts with `TextSearch.Contains`, and compare paths as a range.
 - A rule that holds for the API and for seeding is there once: `FieldCheck`, `ItemPath`, `LinkCheck`, `NewProjectCheck`. `SeedService` only adds what is special about a file.
+- `SeedWriter` is the opposite of `SeedReader`. It does not know the rules of YAML for quotes: it reads each value again, and takes a form that gives the same. What can be stored has to survive export and seeding, so when an item gets something new, both need it.
+- `ExportFileNames` decides which text gets a file. In a folder with an earlier export, everything stays where it was.
 - What comes from a file is recorded under the user "Seed files" (`SeedAuthor`). Nobody can sign in with it.
 - What belongs together is read in one statement. Between two, somebody can change it.
 - The MCP server (`src/Wreq.Api/Mcp`) is one more way to the same services. `WreqTools` only calls one and hands the result to `ToolText`, or to `ToolAnswer` when it was refused. A refusal says what the agent can do next.
 - The MCP package does not explain wrong arguments, and says nothing about unknown ones. `ToolArguments` does, for every tool, from what the tool declares.
 - Only `get_item` finds an item by its number. Addresses, links and changes use the id (REQ-54).
 - An answer never has an integer id of the database, and never the email address of somebody else. A list is always `{ "items": [...] }`.
-- A file from outside can be anything. `YamlReader` is the only code that knows YAML, and has limits for files that are made to be expensive. `MapReader` reads the result, and notes every problem with its path. What walks through a file must not use recursion without a limit: a stack that is used up ends the program.
+- A file from outside can be anything. `YamlReader` is the only code that reads YAML, and has limits for files that are made to be expensive. `MapReader` reads the result, and notes every problem with its path. What walks through a file must not use recursion without a limit: a stack that is used up ends the program.
 - The API may break its clients for now (ADR-16). Then change `wreq-ui` in the same step.
 - The time comes from `TimeProvider`, through `UtcNow()`, so that tests can set it. Names of times end in `Utc`.
 - Comments say why, not what.

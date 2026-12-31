@@ -62,7 +62,52 @@ public sealed class SeedFolderTests : IDisposable
             var (text, problem) = await _folder.ReadTextAsync(name, Ct);
             Assert.Null(text);
             Assert.Contains("symbolic link", problem);
+            Assert.Contains("symbolic link", (await _folder.WriteTextAsync(name, "Changed", Ct)).Problem);
+            Assert.Equal("Secret", File.ReadAllText(Path.Combine(_root, "secret.md")));
         }
+    }
+
+    [Theory]
+    [InlineData("../secret.md", "outside")]
+    [InlineData("docs/../../secret.md", "outside")]
+    [InlineData("/secret.md", "is no name")]
+    [InlineData("docs", "cannot be written")]
+    [InlineData("docs/a.md/b.md", "cannot be written")]
+    public async Task Nothing_is_written_that_is_no_file_in_the_folder(string name, string problem)
+    {
+        var (isWritten, said) = await _folder.WriteTextAsync(name, "Changed", Ct);
+
+        Assert.False(isWritten);
+        Assert.Contains(problem, said);
+        Assert.Equal("Secret", File.ReadAllText(Path.Combine(_root, "secret.md")));
+    }
+
+    [Fact]
+    public async Task A_file_is_written_only_when_its_text_is_another_one()
+    {
+        Assert.Equal((false, null), await _folder.WriteTextAsync("docs/a.md", "One\nTwo\n", Ct));
+        Assert.Equal("\uFEFFOne\r\nTwo\r\n"u8, File.ReadAllBytes(Path.Combine(_root, "seed/docs/a.md")));
+
+        Assert.Equal((true, null), await _folder.WriteTextAsync("docs/a.md", "Ä\n", Ct));
+        Assert.Equal("Ä\n"u8, File.ReadAllBytes(Path.Combine(_root, "seed/docs/a.md")));
+        Assert.Equal((true, null), await _folder.WriteTextAsync("new/deep/b.md", "B\n", Ct));
+        Assert.Equal(("B\n", null), await _folder.ReadTextAsync("new/deep/b.md", Ct));
+    }
+
+    [Fact]
+    public void Hidden_files_do_not_count()
+    {
+        var path = Path.Combine(_root, "new");
+        var folder = new SeedFolder(path);
+        Assert.Equal((false, null), folder.Look());
+
+        Directory.CreateDirectory(Path.Combine(path, ".git"));
+        Assert.Equal((false, null), folder.Look());
+        Assert.False(folder.Has("seed.yaml"));
+
+        File.WriteAllText(Path.Combine(path, "seed.yaml"), "");
+        Assert.Equal((true, null), folder.Look());
+        Assert.True(folder.Has("seed.yaml"));
     }
 
     public void Dispose() => Directory.Delete(_root, recursive: true);

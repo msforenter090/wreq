@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Wreq.Core.Links;
 using Wreq.Core.Seeding;
 using Wreq.Infrastructure.Items;
 using Wreq.Infrastructure.Links;
@@ -6,7 +7,7 @@ using Wreq.Infrastructure.Projects;
 
 namespace Wreq.Infrastructure.Seeding;
 
-public sealed class SeedRepository(WreqDbContext db) : ISeedRepository
+public sealed class SeedRepository(WreqDbContext db, ILinkRepository links) : ISeedRepository
 {
     public async Task<bool> AddAsync(SeededProject seed, CancellationToken ct)
     {
@@ -67,6 +68,17 @@ public sealed class SeedRepository(WreqDbContext db) : ISeedRepository
 
         await transaction.CommitAsync(ct);
         return true;
+    }
+
+    public async Task<ProjectContent?> ReadAsync(int projectId, CancellationToken ct)
+    {
+        // Nobody can write until the end of the transaction. Otherwise there could be a link to an item that was not read.
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        return await db.Projects.AnyAsync(p => p.Id == projectId, ct)
+            ? new ProjectContent(
+                await ItemRepository.ReadAsync(db.Items.Where(i => i.ProjectId == projectId).OrderBy(i => i.Id), ct),
+                await links.ListAsync(projectId, type: null, itemId: null, ct))
+            : null;
     }
 
     private async Task<int> AddProjectAsync(SeededProject seed, CancellationToken ct)

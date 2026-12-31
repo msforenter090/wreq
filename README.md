@@ -2,7 +2,7 @@
 
 wreq keeps the requirements of a software project under control: what was agreed, how it changed, and what a change affects. It is a small, self-hosted program with an HTTP API and a database in one file. The web UI is a [program of its own](https://github.com/msforenter090/wreq-ui).
 
-**State:** being built. The API works, with users, workflows, projects, items, links, seeding, and an MCP server for AI agents. The web UI follows. What wreq has to do is in [`examples/wreq`](examples/wreq): it describes itself in the form it reads.
+**State:** being built. The API works, with users, workflows, projects, items, links, seed files, and an MCP server for AI agents. The web UI follows. What wreq has to do is in [`examples/wreq`](examples/wreq): it describes itself in the form it reads.
 
 ## What has to be installed
 
@@ -62,6 +62,18 @@ curl "http://localhost:5080/v1/projects/SHOP/links?suspect=true" -H "Authorizati
 
 When the requirement gets a new version, the link is *suspect*: the criterion may not fit any more. It stays so until somebody has read both and sends `PUT /v1/projects/SHOP/links/{id}/review` with the version they have checked.
 
+## Write a project to files
+
+A project can be written to files again, for example to compare and review it with Git, or to load it into another database:
+
+```sh
+dotnet run --project src/Wreq.Api -- export-project WREQ ../../examples/wreq
+```
+
+The folder gets `workflow.yaml`, `seed.yaml` and a Markdown file for the main text of each item, in the form that `seed-workflow` and `seed-data` read. It has to be empty, or have the same project already. Then every text stays in the file where it was, so Git shows only what has really changed. The comment at the start of `seed.yaml` stays too. Other comments in it get lost.
+
+Only the current version of each item is written. Older versions, the history of statuses, who has changed something, and which links are in doubt are only in the database.
+
 ## Let an AI agent read the requirements
 
 wreq is also an MCP server, at http://localhost:5080/mcp. An agent can find and read items through it, but not change anything.
@@ -111,8 +123,9 @@ wreq only answers requests from the same computer, because there is no HTTPS yet
 | `copy-users <older database>` | Takes over users and tokens into a database that was made again. Do this before seeding |
 | `seed-workflow <file>` | Stores a workflow file, unless it is the same as the latest version |
 | `seed-data <file>` | Creates a project with its items and links from a seed file, or fills an empty one. Stores everything or nothing |
+| `export-project <key> <folder>` | Writes a project with its workflow as seed files |
 
-They can be used while the API runs. The exit code is 0 for done, 1 for failed, and 2 for used wrongly or a file that does not exist.
+They can be used while the API runs. The exit code is 0 for done, 1 for failed, and 2 for used wrongly or a file or database that does not exist.
 
 ## Settings
 
@@ -125,7 +138,7 @@ As an environment variable, or with `--` behind the command:
 
 For a backup, stop the API and copy the database file.
 
-When wreq says that the database was made from another data model, it has not changed it. The message says how to make a new one and keep the users. For a database that has only the examples, `scripts/reseed.sh` does all of it, and keeps the old file.
+When wreq says that the database was made from another data model, it has not changed it. The message says how to make a new one and keep the users. What is only in the database has to be exported with the older version of wreq, so do that before an update. For a database that has only the examples, `scripts/reseed.sh` does all of it, and keeps the old file.
 
 ## Tests
 

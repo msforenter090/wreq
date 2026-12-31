@@ -26,7 +26,7 @@ public sealed class FieldCheckTests
             ["title"] = "Search items",
             ["kind"] = "functional",
             ["estimate"] = 5L,
-            ["text"] = "Items can be\r\n**searched**\t",
+            ["text"] = "Items can be\r\r\n**searched**\t",
         });
 
         Assert.Empty(problems);

@@ -1,10 +1,14 @@
+using System.Data.Common;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Wreq.Core.Items;
 using Wreq.Core.Projects;
 using Wreq.Core.Seeding;
 using Wreq.Core.Workflows;
 using Wreq.Infrastructure;
 using Wreq.Infrastructure.Items;
+using Wreq.Infrastructure.Links;
 using Wreq.Infrastructure.Projects;
 using Wreq.Infrastructure.Seeding;
 using Wreq.Infrastructure.Users;
@@ -31,7 +35,7 @@ public sealed class SeedRepositoryTests : IAsyncLifetime
         await _database.AddUserAsync("ana@example.org", "Ana");
         _db = new WreqDbContext((DbContextOptions<WreqDbContext>)new DbContextOptionsBuilder<WreqDbContext>()
             .UseWreqDatabase(_database.ConnectionString).Options);
-        _seeds = new SeedRepository(_db);
+        _seeds = new SeedRepository(_db, new LinkRepository(_db));
         _projects = new ProjectRepository(_db);
         var userId = (await new UserRepository(_db).FindByEmailAsync("ana@example.org", Ct))!.Id;
         var workflow = await new WorkflowRepository(_db).AddAsync(new NewWorkflow("test", 1, "", _now, userId), Ct);
@@ -85,6 +89,23 @@ public sealed class SeedRepositoryTests : IAsyncLifetime
         Assert.Equal((2, 1), (await _db.Items.CountAsync(Ct), await _db.Links.CountAsync(Ct)));
     }
 
+    // Otherwise a link could be exported whose item was not.
+    [Fact]
+    public async Task While_a_project_is_read_nobody_can_change_it()
+    {
+        Assert.True(await _seeds.AddAsync(_seed, Ct));
+        var id = (await _projects.FindAsync("SHOP", Ct))!.Id;
+        var writer = new WriterInBetween(_database);
+        await using var db = new WreqDbContext((DbContextOptions<WreqDbContext>)new DbContextOptionsBuilder<WreqDbContext>()
+            .UseWreqDatabase(_database.ConnectionString).AddInterceptors(writer).Options);
+
+        var content = (await new SeedRepository(db, new LinkRepository(db)).ReadAsync(id, Ct))!;
+
+        Assert.Equal((2, 1), (content.Items.Count, content.Links.Count));
+        Assert.True(writer.WasLockedOut);
+        Assert.Null(await _seeds.ReadAsync(id + 1, Ct));
+    }
+
     public async ValueTask DisposeAsync()
     {
         await _db.DisposeAsync();
@@ -92,4 +113,34 @@ public sealed class SeedRepositoryTests : IAsyncLifetime
     }
 
     private static SeededItem Item(int number) => new(Guid.NewGuid(), "requirement", number, "~", "draft", "draft", _fields);
+
+    /// <summary>Tries to write as soon as the first statement was read.</summary>
+    private sealed class WriterInBetween(Database database) : DbCommandInterceptor
+    {
+        public bool? WasLockedOut { get; private set; }
+
+        public override async ValueTask<DbDataReader> ReaderExecutedAsync(
+            DbCommand command, CommandExecutedEventData eventData, DbDataReader result, CancellationToken cancellationToken = default)
+        {
+            if (WasLockedOut is null)
+            {
+                await using var connection = new SqliteConnection(database.ConnectionString);
+                await connection.OpenAsync(cancellationToken);
+                await using var write = connection.CreateCommand();
+                write.CommandText = "DELETE FROM Links";
+                write.CommandTimeout = 1;
+                try
+                {
+                    await write.ExecuteNonQueryAsync(cancellationToken);
+                    WasLockedOut = false;
+                }
+                catch (SqliteException e) when (e.SqliteErrorCode == 5)
+                {
+                    WasLockedOut = true;
+                }
+            }
+
+            return result;
+        }
+    }
 }

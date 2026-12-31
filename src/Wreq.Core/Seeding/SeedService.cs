@@ -191,7 +191,7 @@ public sealed class SeedService(
         }
 
         var (text, problem) = await folder.ReadTextAsync(name.Value, ct);
-        return (text?.TrimEnd('\n', '\r'), problem);
+        return (text is null ? null : FieldFile.Read(text), problem);
     }
 
     private static List<SeededLink> ReadLinks(SeedFile seed, WorkflowDefinition workflow, Problems problems)

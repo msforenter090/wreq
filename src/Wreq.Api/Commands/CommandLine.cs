@@ -21,6 +21,10 @@ public static class CommandLine
         new("copy-users", ["older database"], "Take over users and tokens, after the database was made again", UserCommands.CopyAsync),
         new("seed-workflow", [File], "Store a workflow file, unless it is the same as the latest version", SeedCommands.SeedWorkflowAsync),
         new("seed-data", [File], "Create a project with its items and links from a seed file", SeedCommands.SeedDataAsync),
+        new("export-project", ["project key", "folder"], "Write a project with its workflow as seed files", SeedCommands.ExportAsync)
+        {
+            NeedsDatabase = true,
+        },
     ];
 
     private delegate Task<Result<string>> Run(IServiceProvider services, ITerminal terminal, string[] values, CancellationToken ct);
@@ -56,6 +60,13 @@ public static class CommandLine
         await using var scope = app.Services.CreateAsyncScope();
         var services = scope.ServiceProvider;
 
+        var database = services.GetRequiredService<DatabaseFile>().Path;
+        if (command.NeedsDatabase && !System.IO.File.Exists(database))
+        {
+            await terminal.Error.WriteLineAsync($"There is no database {database}.");
+            return UsedWrongly;
+        }
+
         var ready = await services.GetRequiredService<DatabaseSetup>().EnsureReadyAsync(ct);
         var result = ready.IsSuccess ? await command.Run(services, terminal, values, ct) : ready.Error;
         if (!result.IsSuccess)
@@ -65,7 +76,7 @@ public static class CommandLine
         }
 
         await terminal.Out.WriteLineAsync(result.Value);
-        await terminal.Out.WriteLineAsync($"Database: {services.GetRequiredService<DatabaseFile>().Path}");
+        await terminal.Out.WriteLineAsync($"Database: {database}");
         return Done;
     }
 
@@ -76,6 +87,9 @@ public static class CommandLine
 
     private sealed record Command(string Name, string[] Values, string Help, Run Run)
     {
+        /// <summary>The command only reads, so a new and empty database would be of no use.</summary>
+        public bool NeedsDatabase { get; init; }
+
         public string Usage => string.Join(' ', [Name, .. Values.Select(value => $"<{value}>")]);
     }
 }

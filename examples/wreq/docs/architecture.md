@@ -36,6 +36,8 @@ The tools of the MCP server take the same way: they call the same services, but 
 
 Seeding does the same for a whole file: it checks everything with the rules that the API has too, and then stores the project in one transaction. What it stores is recorded under a user named "Seed files", with which nobody can sign in.
 
+The export goes the other way: it reads a project at one moment and writes it as seed files. In a folder that has the project already, every text stays in its file, so that Git shows only what has changed.
+
 ## Who is asking
 
 There is one kind of secret besides the password: a token, a long random text. Signing in gives one, and a user can create more for their AI agents. The database has only the hash of each.

@@ -92,6 +92,8 @@ public static class WreqApp
         services.AddScoped<SeedAuthor>();
         services.AddScoped<ISeedRepository, SeedRepository>();
         services.AddScoped<ISeedService, SeedService>();
+        services.AddSingleton<ISeedWriter, SeedWriter>();
+        services.AddScoped<IExportService, ExportService>();
         return builder;
     }
 

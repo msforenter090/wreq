@@ -231,7 +231,7 @@ public sealed class ItemRepository(WreqDbContext db) : IItemRepository
     /// Reads items with everything about their current version in one statement. With several, a change in between could give the
     /// revision of one state and the fields of another.
     /// </summary>
-    private static async Task<IReadOnlyList<Item>> ReadAsync(IQueryable<ItemRow> items, CancellationToken ct)
+    internal static async Task<IReadOnlyList<Item>> ReadAsync(IQueryable<ItemRow> items, CancellationToken ct)
     {
         var rows = await items
             .Select(i => new

@@ -1,9 +1,10 @@
+using System.Text.RegularExpressions;
 using Wreq.Core.Workflows;
 
 namespace Wreq.Core.Items;
 
 /// <summary>Checks the values of the fields of an item against its type.</summary>
-public static class FieldCheck
+public static partial class FieldCheck
 {
     /// <param name="given">A value is a text, a <see cref="long"/> or null. Anything else fits no field.</param>
     /// <param name="reported">Fields that already have a problem, so nothing more is said about them.</param>
@@ -75,7 +76,7 @@ public static class FieldCheck
         string text when HasControlCharacters(text) => (null, "Has characters that cannot be shown."),
 
         // How lines end is no change of the text.
-        string text => (new MarkdownValue(text.Replace("\r\n", "\n")), null),
+        string text => (new MarkdownValue(LineEnd().Replace(text, "\n")), null),
     };
 
     private static (FieldValue?, string?) ReadEnum(object value, IReadOnlyList<string> values) =>
@@ -92,4 +93,8 @@ public static class FieldCheck
     };
 
     private static bool HasControlCharacters(string text) => text.Any(c => char.IsControl(c) && c is not ('\n' or '\r' or '\t'));
+
+    // Also with several \r, so that none is left that would make another line end of it later.
+    [GeneratedRegex(@"\r+\n")]
+    private static partial Regex LineEnd();
 }

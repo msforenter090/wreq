@@ -25,6 +25,10 @@ There is one environment today: the computer of the author. There is no HTTPS, s
 | `WreqApi__BaseUrl` | Where the web UI finds the API | `http://localhost:5080` |
 | `WREQ_TOKEN` | The token with which Claude Code reads the requirements | Claude Code cannot connect to wreq |
 
+### Before an update
+
+Write the projects that are only in the database to files, with `export-project <key> <folder>`. The new version may not be able to read the old database.
+
 ### After an update
 
 When the API says that the database was made from another data model, stop it and run `scripts/reseed.sh`. It replaces the database with a new one from the examples and keeps the old file. Users and tokens are copied to the new one, unless their own tables have changed.

@@ -62,8 +62,9 @@ public sealed class DatabaseSetup(WreqDbContext db, DatabaseFile file)
         $"""
         The database {file.Path} was made from another data model. It was not changed.
         To make it again:
-          1. Rename the file.
-          2. Start wreq once. It makes a new, empty database.
-          3. Take over the users and their tokens with: copy-users <renamed file>
+          1. Save the projects that are only in it with export-project, in the version of wreq that has made it.
+          2. Rename the file.
+          3. Start wreq once. It makes a new, empty database.
+          4. Take over the users and their tokens with: copy-users <renamed file>
         """);
 }

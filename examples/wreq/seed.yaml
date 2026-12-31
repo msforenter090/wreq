@@ -3,6 +3,9 @@
 #   dotnet run --project src/Wreq.Api -- seed-workflow ../../examples/wreq/workflow.yaml
 #   dotnet run --project src/Wreq.Api -- seed-data ../../examples/wreq/seed.yaml
 # or make a new database with both examples, and keep the users: scripts/reseed.sh
+# To write a changed project back to this folder:
+#   dotnet run --project src/Wreq.Api -- export-project WREQ ../../examples/wreq
+# This comment stays then, but not those between the items.
 #
 # project.workflow: { name, version } of a workflow already stored; leave out version for the latest.
 # items: id is the number of the item, with the prefix of its type. Links refer to it, and it is stored. The server gives every
@@ -569,7 +572,8 @@ items:
 
   - id: REQ-57
     type: requirement
-    path: ~/functional/planned/seeding
+    status: approved
+    path: ~/functional/seeding
     title: Export a project to seed files
     kind: functional
     priority: must
@@ -1642,7 +1646,8 @@ items:
 
   - id: AC-112
     type: acceptanceCriterion
-    path: ~/functional/planned/seeding
+    status: approved
+    path: ~/functional/seeding
     title: Exported project seeded again
     given: A project with items in several statuses, with paths and links
     when: An author exports it and seeds the files into a new database
@@ -1650,7 +1655,8 @@ items:
 
   - id: AC-113
     type: acceptanceCriterion
-    path: ~/functional/planned/seeding
+    status: approved
+    path: ~/functional/seeding
     title: Export that changes nothing
     given: A project that was exported
     when: An author exports it again without a change

@@ -45,6 +45,24 @@ internal static class SeedCommands
             : seeded.Error;
     }
 
+    public static async Task<Result<string>> ExportAsync(
+        IServiceProvider services, ITerminal terminal, string[] values, CancellationToken ct)
+    {
+        var folder = Path.GetFullPath(values[1]);
+        var exported = await services.GetRequiredService<IExportService>().ExportAsync(values[0], new SeedFolder(folder), ct);
+        if (!exported.IsSuccess)
+        {
+            return exported.Error;
+        }
+
+        var summary = exported.Value;
+        var text = $"The project {summary.ProjectKey} was exported to {folder}, with {summary.Items} items and {summary.Links} links. "
+            + (summary.WrittenFiles == 0 ? "The files there were already the same." : $"Files written: {summary.WrittenFiles}.");
+        return summary.SuspectLinks == 0
+            ? text
+            : $"{text}\nThe files do not say which links are in doubt. Here there are {summary.SuspectLinks}, so review them before you seed the files.";
+    }
+
     private static async Task<Result<ReadOnlyMemory<byte>>> ReadAsync(string path, CancellationToken ct)
     {
         try

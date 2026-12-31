@@ -17,7 +17,7 @@ An AI coding agent can also create and change items through the MCP server, with
 - The tokens of agents can only read. Some would have to be allowed to write, and the user has to decide which.
 - An edit of a draft replaces the text and keeps no old version, so an agent could overwrite what a person wrote.
 - An agent could set an item to approved, because there are no roles yet.
-- What is only in the database is lost when it is made again from the seed files. An export back to seed files would prevent that.
+- What is only in the database is lost when it is made again from the seed files. Somebody has to export it before.
 
 ## Open questions
 
