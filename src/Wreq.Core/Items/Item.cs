@@ -42,8 +42,7 @@ public sealed record MarkdownValue(string Text) : FieldValue;
 /// <summary>An item together with what the workflow says about its type.</summary>
 public sealed record TypedItem(Item Item, ItemType Type)
 {
-    /// <summary>For people, such as <c>REQ-42</c>. It is no id.</summary>
-    public string Number => $"{Type.Prefix}-{Item.Number}";
+    public string Number => Type.NumberOf(Item.Number);
 
     /// <summary>The type of a stored item always exists, because a project never changes its workflow.</summary>
     public static TypedItem From(Item item, WorkflowDefinition workflow) => new(item, workflow.FindItemType(item.Type)!);

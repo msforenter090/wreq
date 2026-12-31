@@ -1,6 +1,5 @@
 using System.Text.Json;
 using Microsoft.AspNetCore.Http.HttpResults;
-using Microsoft.OpenApi;
 using Wreq.Api.Auth;
 using Wreq.Api.Http;
 using Wreq.Core.Items;
@@ -94,7 +93,12 @@ public sealed record StatusChangeAnswer(int Version, string From, string To, Dat
 
 /// <param name="Type">The name of the item type, or its prefix.</param>
 /// <param name="Path">Without it, the item is at the root <c>~</c>.</param>
-public sealed record CreateItemRequest(string? Type, string? Path, Dictionary<string, JsonElement>? Fields);
+/// <param name="Links">The ids of the items that the new one links to, by the name of the link type.</param>
+public sealed record CreateItemRequest(
+    string? Type,
+    string? Path,
+    Dictionary<string, JsonElement>? Fields,
+    Dictionary<string, IReadOnlyList<string?>?>? Links);
 
 /// <param name="Revision">The revision of the item that this change is based on.</param>
 /// <param name="Path">Without it, the item stays where it is.</param>
@@ -114,15 +118,18 @@ public static class ItemEndpoints
 
         group.MapGet("", SearchAsync)
             .WithSummary("The items of a project, or those that fit all conditions")
-            .AddOpenApiOperationTransformer((operation, _, _) =>
-            {
-                Describe(operation);
-                return Task.CompletedTask;
-            })
+            .WithConditions(
+                "All conditions have to hold. Besides those below, a field can be compared with `REQ:field.kind=functional` "
+                + "for the items of one type, or `*:field.priority=must` for those of all types.",
+                ("q", "Words that all have to be in the title or the Markdown fields, or the number of an item such as `REQ-42`"),
+                ("type", "The name of an item type, or its prefix"),
+                ("kind", "`item` or `document`"),
+                ("path", "Items at this path and below it"),
+                ("status", "The status of the current version"))
             .ProducesProblem(StatusCodes.Status400BadRequest);
 
         group.MapPost("", CreateAsync)
-            .WithSummary("Create an item, which starts in the initial status of its type")
+            .WithSummary("Create an item together with its links. It starts in the initial status of its type")
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status403Forbidden);
 
@@ -151,38 +158,10 @@ public static class ItemEndpoints
             .WithSummary("All changes of the status of an item, oldest first");
     }
 
-    /// <summary>The conditions are read by the service, so the description of the API does not know them by itself.</summary>
-    private static void Describe(OpenApiOperation operation)
-    {
-        operation.Description = "All conditions have to hold. Besides those below, a field can be compared with "
-            + "`REQ:field.kind=functional` for the items of one type, or `*:field.priority=must` for those of all types.";
-        operation.Parameters ??= [];
-        foreach (var (name, description) in new[]
-        {
-            ("q", "Words that all have to be in the title or the Markdown fields, or the number of an item such as `REQ-42`"),
-            ("type", "The name of an item type, or its prefix"),
-            ("kind", "`item` or `document`"),
-            ("path", "Items at this path and below it"),
-            ("status", "The status of the current version"),
-        })
-        {
-            operation.Parameters.Add(new OpenApiParameter
-            {
-                Name = name,
-                In = ParameterLocation.Query,
-                Description = description,
-                Schema = new OpenApiSchema { Type = JsonSchemaType.String },
-            });
-        }
-    }
-
     private static async Task<Results<Ok<ListAnswer<ItemAnswer>>, ProblemHttpResult>> SearchAsync(
         string key, HttpRequest request, IItemService items, CancellationToken ct)
     {
-        var conditions = request.Query
-            .SelectMany(parameter => parameter.Value, (parameter, value) => KeyValuePair.Create(parameter.Key, value ?? ""))
-            .ToList();
-        var result = await items.SearchAsync(key, conditions, ct);
+        var result = await items.SearchAsync(key, request.ReadConditions(), ct);
         return result.IsSuccess
             ? TypedResults.Ok(new ListAnswer<ItemAnswer>([.. result.Value.Select(ItemAnswer.From)]))
             : result.Error.ToAnswer();
@@ -192,7 +171,7 @@ public static class ItemEndpoints
         string key, CreateItemRequest request, HttpContext http, IItemService items, CancellationToken ct)
     {
         var content = new ItemContent(request.Path, ToValues(request.Fields));
-        var result = await items.CreateAsync(key, request.Type, content, http.Caller().User, ct);
+        var result = await items.CreateAsync(key, request.Type, content, request.Links, http.Caller().User, ct);
         return result.IsSuccess
             ? TypedResults.Created($"/v1/projects/{key}/items/{result.Value.Item.PublicId}", ItemAnswer.From(result.Value))
             : result.Error.ToAnswer();

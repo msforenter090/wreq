@@ -61,7 +61,7 @@ Every address starts with `/v1`. The endpoints are mapped in one group, so a ver
 | `ItemVersions` | Each version of an item, with its status, and whether it is still open |
 | `ItemFieldValues` | Each field of a version, in the column for its type |
 | `StatusChanges` | Each change of a status, with who made it and when |
-| `Links` | Each link, also removed ones |
+| `Links` | Each link, also removed ones, with the version of the target it was last reviewed at. Whether it is suspect follows from that, and is not stored |
 | `Users` | Each user, with the hash of the password |
 | `AccessTokens` | Each token, with its hash, the user, and the day it ends |
 

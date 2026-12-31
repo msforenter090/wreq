@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Wreq.Core.Items;
+using Wreq.Core.Links;
 using Wreq.Core.Projects;
 using Wreq.Core.Tests.Users;
 using Wreq.Core.Tests.Workflows;
@@ -28,6 +29,7 @@ public sealed class ItemServiceTests
     private static readonly UserRef _ana = new(Guid.NewGuid(), "Ana");
 
     private readonly IItemRepository _items = Substitute.For<IItemRepository>();
+    private readonly ILinkRepository _links = Substitute.For<ILinkRepository>();
     private readonly User _ben = TestUsers.User();
     private readonly ItemService _service;
 
@@ -42,7 +44,7 @@ public sealed class ItemServiceTests
             .Returns(new Project(5, "SHOP", "Web shop", workflow, _created, _ana));
         workflows.FindAsync("test", 1, Arg.Any<CancellationToken>()).Returns(new WorkflowFile(workflow, Workflow));
         var loader = new ProjectLoader(projects, workflows, new WorkflowDefinitions(TestWorkflows.Reader));
-        _service = new ItemService(loader, _items, new FakeTimeProvider(TestUsers.Now));
+        _service = new ItemService(loader, _items, _links, new FakeTimeProvider(TestUsers.Now));
         _items.AddAsync(default!, default).ReturnsForAnyArgs(new StoredItem(40, 8));
         _items.UpdateAsync(default!, default).ReturnsForAnyArgs(true);
         _items.ChangeStatusAsync(default!, default).ReturnsForAnyArgs(true);
@@ -54,7 +56,7 @@ public sealed class ItemServiceTests
     [InlineData("requirement")]
     public async Task A_new_item_starts_in_the_initial_status_of_its_type(string type)
     {
-        var created = (await _service.CreateAsync("SHOP", type, Content("Search", path: "~/a//b"), _ben, Ct)).Value;
+        var created = (await _service.CreateAsync("SHOP", type, Content("Search", path: "~/a//b"), null, _ben, Ct)).Value;
 
         Assert.Equal("REQ-8", created.Number);
         Assert.Equal((1, "~/a/b"), (created.Item.Revision, created.Item.Path));
@@ -75,7 +77,7 @@ public sealed class ItemServiceTests
 
     [Fact]
     public async Task Without_a_path_a_new_item_is_at_the_root() =>
-        Assert.Equal("~", (await _service.CreateAsync("SHOP", "REQ", Content("Search"), _ben, Ct)).Value.Item.Path);
+        Assert.Equal("~", (await _service.CreateAsync("SHOP", "REQ", Content("Search"), null, _ben, Ct)).Value.Item.Path);
 
     // AC-22, AC-26
     [Theory]
@@ -84,7 +86,7 @@ public sealed class ItemServiceTests
     [InlineData(null, "Search", "~", "type")]
     public async Task An_item_that_is_not_right_is_not_stored(string? type, string title, string path, string places)
     {
-        var result = await _service.CreateAsync("SHOP", type, Content(title, path: path), _ben, Ct);
+        var result = await _service.CreateAsync("SHOP", type, Content(title, path: path), null, _ben, Ct);
 
         Assert.Equal((ErrorKind.Invalid, "item.invalid"), (result.Error!.Kind, result.Error.Code));
         Assert.Equal(places, string.Join(',', result.Error.Problems!.Keys.Order()));
@@ -96,7 +98,7 @@ public sealed class ItemServiceTests
     {
         _items.AddAsync(default!, default).ReturnsForAnyArgs((StoredItem?)null);
 
-        Assert.Equal("project.notFound", (await _service.CreateAsync("SHOP", "REQ", Content("Search"), _ben, Ct)).Error?.Code);
+        Assert.Equal("project.notFound", (await _service.CreateAsync("SHOP", "REQ", Content("Search"), null, _ben, Ct)).Error?.Code);
     }
 
     // AC-45, AC-23, AC-44
@@ -270,7 +272,7 @@ public sealed class ItemServiceTests
     {
         Assert.Equal("project.notFound", (await _service.SearchAsync("NONE", [], Ct)).Error?.Code);
         Assert.Equal("project.notFound", (await _service.GetAsync("NONE", "x", Ct)).Error?.Code);
-        Assert.Equal("project.notFound", (await _service.CreateAsync("NONE", "REQ", Content("x"), _ben, Ct)).Error?.Code);
+        Assert.Equal("project.notFound", (await _service.CreateAsync("NONE", "REQ", Content("x"), null, _ben, Ct)).Error?.Code);
     }
 
     [Theory]

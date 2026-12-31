@@ -205,7 +205,7 @@ public sealed class ItemTests : IAsyncLifetime
         Assert.Empty((await _ana.GetAsync("/v1/projects/OTHER/items")).GetProperty("items").EnumerateArray());
     }
 
-    // AC-78, AC-79 and AC-80, so far without links
+    // AC-78, AC-79, AC-80
     [Fact]
     public async Task A_deleted_project_leaves_nothing_behind()
     {

@@ -5,12 +5,14 @@ using Wreq.Api.Endpoints;
 using Wreq.Api.Http;
 using Wreq.Core.Files;
 using Wreq.Core.Items;
+using Wreq.Core.Links;
 using Wreq.Core.Projects;
 using Wreq.Core.Users;
 using Wreq.Core.Workflows;
 using Wreq.Infrastructure;
 using Wreq.Infrastructure.Files;
 using Wreq.Infrastructure.Items;
+using Wreq.Infrastructure.Links;
 using Wreq.Infrastructure.Projects;
 using Wreq.Infrastructure.Users;
 using Wreq.Infrastructure.Workflows;
@@ -79,6 +81,8 @@ public static class WreqApp
         services.AddScoped<IProjectService, ProjectService>();
         services.AddScoped<IItemRepository, ItemRepository>();
         services.AddScoped<IItemService, ItemService>();
+        services.AddScoped<ILinkRepository, LinkRepository>();
+        services.AddScoped<ILinkService, LinkService>();
         return builder;
     }
 
@@ -125,5 +129,6 @@ public static class WreqApp
         v1.MapWorkflows();
         v1.MapProjects();
         v1.MapItems();
+        v1.MapLinks();
     }
 }

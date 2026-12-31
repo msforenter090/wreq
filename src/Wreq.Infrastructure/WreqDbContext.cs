@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Wreq.Core.Users;
 using Wreq.Infrastructure.Items;
+using Wreq.Infrastructure.Links;
 using Wreq.Infrastructure.Projects;
 using Wreq.Infrastructure.Workflows;
 
@@ -24,6 +25,8 @@ public sealed class WreqDbContext(DbContextOptions<WreqDbContext> options) : DbC
     public DbSet<ItemFieldValueRow> ItemFieldValues => Set<ItemFieldValueRow>();
 
     public DbSet<StatusChangeRow> StatusChanges => Set<StatusChangeRow>();
+
+    public DbSet<LinkRow> Links => Set<LinkRow>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder builder) =>
         builder.Properties<DateTime>().HaveConversion<UtcMilliseconds>();
@@ -97,6 +100,28 @@ public sealed class WreqDbContext(DbContextOptions<WreqDbContext> options) : DbC
                 .HasForeignKey(c => new { c.ItemId, c.Version })
                 .OnDelete(DeleteBehavior.Cascade);
             change.HasOne(c => c.ChangedBy).WithMany().HasForeignKey(c => c.ChangedById).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        builder.Entity<LinkRow>(link =>
+        {
+            link.HasIndex(l => l.PublicId).IsUnique();
+
+            // Only one active link of a type between two items, also when two requests arrive at the same moment.
+            link.HasIndex(l => new { l.FromItemId, l.ToItemId, l.Type }).IsUnique().HasFilter("RemovedAtUtc IS NULL");
+
+            // The one above does not have the removed links. Without this one, deleting an item would look through all links.
+            link.HasIndex(l => l.FromItemId);
+            link.HasOne(l => l.From).WithMany().HasForeignKey(l => l.FromItemId).OnDelete(DeleteBehavior.Cascade);
+            link.HasOne(l => l.To).WithMany().HasForeignKey(l => l.ToItemId).OnDelete(DeleteBehavior.Cascade);
+            link.HasOne(l => l.CreatedBy).WithMany().HasForeignKey(l => l.CreatedById).OnDelete(DeleteBehavior.Restrict);
+            link.HasOne(l => l.ReviewedBy).WithMany().HasForeignKey(l => l.ReviewedById).OnDelete(DeleteBehavior.Restrict);
+            link.HasOne<User>().WithMany().HasForeignKey(l => l.RemovedById).OnDelete(DeleteBehavior.Restrict);
+            link.ToTable(table =>
+            {
+                table.HasCheckConstraint("CK_Links_Items", "FromItemId <> ToItemId");
+                table.HasCheckConstraint("CK_Links_Reviewed", "(ReviewedAtUtc IS NULL) = (ReviewedById IS NULL)");
+                table.HasCheckConstraint("CK_Links_Removed", "(RemovedAtUtc IS NULL) = (RemovedById IS NULL)");
+            });
         });
 
         TextSearch.Declare(builder);

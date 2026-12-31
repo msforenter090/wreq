@@ -1,4 +1,5 @@
 using System.Globalization;
+using Wreq.Core.Links;
 using Wreq.Core.Projects;
 using Wreq.Core.Users;
 
@@ -17,7 +18,14 @@ public interface IItemService
     Task<Result<TypedItem>> GetAsync(string projectKey, string id, CancellationToken ct);
 
     /// <param name="type">The name of the type, or its prefix.</param>
-    Task<Result<TypedItem>> CreateAsync(string projectKey, string? type, ItemContent content, User author, CancellationToken ct);
+    /// <param name="itemLinks">The ids of the items that the new one links to, by the name of the link type.</param>
+    Task<Result<TypedItem>> CreateAsync(
+        string projectKey,
+        string? type,
+        ItemContent content,
+        IReadOnlyDictionary<string, IReadOnlyList<string?>?>? itemLinks,
+        User author,
+        CancellationToken ct);
 
     /// <summary>Replaces all fields. This starts a new version, unless the current one is still open.</summary>
     Task<Result<TypedItem>> UpdateAsync(
@@ -33,7 +41,8 @@ public interface IItemService
     Task<Result<IReadOnlyList<StatusChange>>> ListStatusChangesAsync(string projectKey, string id, CancellationToken ct);
 }
 
-public sealed class ItemService(ProjectLoader projects, IItemRepository items, TimeProvider time) : IItemService
+public sealed class ItemService(ProjectLoader projects, IItemRepository items, ILinkRepository links, TimeProvider time)
+    : IItemService
 {
     public async Task<Result<IReadOnlyList<TypedItem>>> SearchAsync(
         string projectKey, IReadOnlyList<KeyValuePair<string, string>> conditions, CancellationToken ct)
@@ -70,7 +79,12 @@ public sealed class ItemService(ProjectLoader projects, IItemRepository items, T
     }
 
     public async Task<Result<TypedItem>> CreateAsync(
-        string projectKey, string? type, ItemContent content, User author, CancellationToken ct)
+        string projectKey,
+        string? type,
+        ItemContent content,
+        IReadOnlyDictionary<string, IReadOnlyList<string?>?>? itemLinks,
+        User author,
+        CancellationToken ct)
     {
         var loaded = await projects.LoadAsync(projectKey, ct);
         if (!loaded.IsSuccess)
@@ -89,13 +103,22 @@ public sealed class ItemService(ProjectLoader projects, IItemRepository items, T
         }
 
         var fields = FieldCheck.Read(content.Fields, itemType, problems);
+        var newLinks = await NewItemLinks.ReadAsync(itemLinks, itemType, workflow, project.Id, links, problems, ct);
         if (problems.Any)
         {
             return NotStored(problems);
         }
 
         var added = new NewItem(
-            project.Id, Guid.NewGuid(), itemType.Name, path!, itemType.InitialStatus, fields, time.UtcNow(), author.Id);
+            project.Id,
+            Guid.NewGuid(),
+            itemType.Name,
+            path!,
+            itemType.InitialStatus,
+            fields,
+            newLinks,
+            time.UtcNow(),
+            author.Id);
         if (await items.AddAsync(added, ct) is not { } stored)
         {
             return ProjectLoader.NotFound(projectKey);

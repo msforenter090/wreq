@@ -1,3 +1,5 @@
+using Wreq.Core.Links;
+
 namespace Wreq.Core.Items;
 
 public interface IItemRepository
@@ -7,7 +9,7 @@ public interface IItemRepository
 
     Task<Item?> FindAsync(int projectId, Guid publicId, CancellationToken ct);
 
-    /// <summary>Stores a new item with its first version, and gives it the next number of its type.</summary>
+    /// <summary>Stores a new item with its first version and its links, and gives it the next number of its type.</summary>
     /// <returns>Null when the project does not exist any more.</returns>
     Task<StoredItem?> AddAsync(NewItem item, CancellationToken ct);
 
@@ -35,6 +37,7 @@ public sealed record NewItem(
     string Path,
     string Status,
     IReadOnlyDictionary<string, FieldValue> Fields,
+    IReadOnlyList<NewItemLink> Links,
     DateTime CreatedAtUtc,
     int CreatedById);
 

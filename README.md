@@ -2,7 +2,7 @@
 
 wreq keeps the requirements of a software project under control: what was agreed, how it changed, and what a change affects. It is a small, self-hosted program with an HTTP API and a database in one file. The web UI is a [program of its own](https://github.com/msforenter090/wreq-ui).
 
-**State:** being built. Users, signing in, tokens for AI agents, workflows, projects and items work. Links, seeding and the MCP server follow. What wreq has to do is in [`examples/wreq`](examples/wreq): it describes itself in the form it will read.
+**State:** being built. Users, signing in, tokens for AI agents, workflows, projects, items and links work. Seeding and the MCP server follow. What wreq has to do is in [`examples/wreq`](examples/wreq): it describes itself in the form it will read.
 
 ## What has to be installed
 
@@ -39,6 +39,17 @@ curl "http://localhost:5080/v1/projects/SHOP/items?q=order&status=draft" -H "Aut
 ```
 
 A change of an item says which `revision` it is based on, so that nobody overwrites the change of somebody else.
+
+Items are linked with the link types of the workflow. In this one, an acceptance criterion has to verify a requirement, so it is created together with that link. With the `id` of the requirement in `REQUIREMENT`:
+
+```sh
+curl http://localhost:5080/v1/projects/SHOP/items -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{ "type": "AC", "links": { "verifies": ["'$REQUIREMENT'"] }, "fields": { "title": "Order cancelled",
+        "given": "An order that was not sent", "when": "The customer cancels it", "then": "It is not sent" } }'
+curl "http://localhost:5080/v1/projects/SHOP/links?suspect=true" -H "Authorization: Bearer $TOKEN"
+```
+
+When the requirement gets a new version, the link is *suspect*: the criterion may not fit any more. It stays so until somebody has read both and sends `PUT /v1/projects/SHOP/links/{id}/review` with the version they have checked.
 
 wreq only answers requests from the same computer, because there is no HTTPS yet: on a network, passwords and tokens could be read on their way.
 

@@ -7,6 +7,13 @@ public sealed record WorkflowDefinition(string Name, IReadOnlyList<ItemType> Ite
     public ItemType? FindItemType(string nameOrPrefix) =>
         ItemTypes.FirstOrDefault(type => type.Name == nameOrPrefix || type.Prefix == nameOrPrefix);
 
+    public LinkType? FindLinkType(string name) => LinkTypes.FirstOrDefault(type => type.Name == name);
+
+    public string DescribeMissingLinkType(string name) => LinkTypes.Count == 0
+        ? $"There is no link type '{name}'. The workflow has none."
+        : $"There is no link type '{name}'. Possible: "
+            + $"{string.Join(", ", LinkTypes.Select(type => $"{type.Name} (from {type.From} to {type.To})"))}.";
+
     public string DescribeMissingType(string nameOrPrefix) =>
         $"There is no item type '{nameOrPrefix}'. Possible: "
         + $"{string.Join(", ", ItemTypes.Select(type => $"{type.Name} ({type.Prefix})"))}.";
@@ -24,7 +31,11 @@ public sealed record ItemType(
     string Prefix,
     IReadOnlyList<Field> Fields,
     IReadOnlyList<string> Statuses,
-    string InitialStatus);
+    string InitialStatus)
+{
+    /// <summary>The number of an item for people, such as <c>REQ-42</c>. It is no id.</summary>
+    public string NumberOf(int number) => $"{Prefix}-{number}";
+}
 
 public enum FieldType
 {

@@ -34,7 +34,7 @@ public sealed class ItemRepositoryTests : IAsyncLifetime
         _userId = (await new UserRepository(_db).FindByEmailAsync("ana@example.org", Ct))!.Id;
         var workflow = await new WorkflowRepository(_db).AddAsync(new NewWorkflow("test", 1, "", _now, _userId), Ct);
         _projectId = (await new ProjectRepository(_db).AddAsync(new NewProject("SHOP", "Web shop", workflow!.Value, _now, _userId), Ct))!.Value;
-        _item = new NewItem(_projectId, Guid.NewGuid(), "requirement", "~", "draft", _fields, _now, _userId);
+        _item = new NewItem(_projectId, Guid.NewGuid(), "requirement", "~", "draft", _fields, [], _now, _userId);
     }
 
     // AC-51

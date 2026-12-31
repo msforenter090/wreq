@@ -30,6 +30,8 @@ What wreq must do is in `examples/wreq/seed.yaml` and `examples/wreq/requirement
 - **Every check before a write needs a second one in the repository**, in the transaction or as a constraint. A transaction takes the write lock when it starts, so what is checked inside it stays true.
 - An endpoint is closed until it says otherwise: it needs a token, and an agent can only send GET. `EveryEndpointTests` goes through all endpoints. A new exception has to be added there on purpose.
 - An item is overwritten only while its version is open, which means that it has never left its initial status. The status alone does not say so. Use `IsOpen`.
+- Whether a link is suspect follows from two versions (`TypedLink.IsSuspect`). It is never stored, so it cannot be wrong.
+- `Links` also has the removed ones. Start from `Active` in `LinkRepository`.
 - SQLite compares only the letters A to Z without regard to case, and its `LIKE` does so for paths too. Search texts with `TextSearch.Contains`, and compare paths as a range.
 - What belongs together is read in one statement. Between two, somebody can change it.
 - An answer never has an integer id of the database, and never the email address of somebody else. A list is always `{ "items": [...] }`.

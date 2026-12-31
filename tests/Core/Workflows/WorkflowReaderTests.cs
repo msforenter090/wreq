@@ -110,6 +110,8 @@ public sealed class WorkflowReaderTests
     [InlineData("from: testPlan", "from: plan", "linkTypes.checks.from")]
     [InlineData("from: testPlan, ", "", "linkTypes.checks.from")]
     [InlineData("suspectOnChange: true", "suspectOnChanges: true", "linkTypes.checks.suspectOnChanges")]
+
+    // AC-55
     [InlineData("from: requirement, to: requirement", "from: requirement, to: requirement, required: true", "linkTypes.derivesFrom")]
     [InlineData("from: requirement, to: requirement", "from: requirement, to: testPlan, required: true",
         "linkTypes.checks", "linkTypes.derivesFrom")]

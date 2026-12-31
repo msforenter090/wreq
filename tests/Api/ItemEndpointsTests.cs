@@ -82,10 +82,10 @@ public sealed class ItemEndpointsTests : IClassFixture<ApiHost>
     [Fact]
     public async Task An_item_is_created_with_the_values_of_the_request()
     {
-        _api.Items.CreateAsync(default!, default, default!, default!, default).ReturnsForAnyArgs(_item);
+        _api.Items.CreateAsync(default!, default, default!, default, default!, default).ReturnsForAnyArgs(_item);
 
         var answer = await SendAsync(HttpMethod.Post, Items, """
-            { "type": "REQ", "path": "~/a", "fields": { "title": "x", "estimate": 5, "none": null, "half": 1.5, "flag": true } }
+            { "type": "REQ", "path": "~/a", "fields": { "title": "x", "estimate": 5, "none": null, "half": 1.5, "flag": true }, "links": { "verifies": ["a", null] } }
             """);
 
         await answer.ReadAsync(HttpStatusCode.Created);
@@ -99,6 +99,7 @@ public sealed class ItemEndpointsTests : IClassFixture<ApiHost>
                 && c.Fields["none"] == null
                 && c.Fields["half"] is JsonElement
                 && c.Fields["flag"] is JsonElement),
+            Arg.Is<IReadOnlyDictionary<string, IReadOnlyList<string?>?>?>(links => links!["verifies"]!.SequenceEqual(new[] { "a", null })),
             _api.Ana.User,
             Arg.Any<CancellationToken>());
     }
@@ -106,14 +107,14 @@ public sealed class ItemEndpointsTests : IClassFixture<ApiHost>
     [Fact]
     public async Task What_is_missing_in_a_request_is_left_to_the_service()
     {
-        _api.Items.CreateAsync(default!, default, default!, default!, default).ReturnsForAnyArgs(_item);
+        _api.Items.CreateAsync(default!, default, default!, default, default!, default).ReturnsForAnyArgs(_item);
         _api.Items.UpdateAsync(default!, default!, default, default!, default!, default).ReturnsForAnyArgs(_item);
 
         await SendAsync(HttpMethod.Post, Items, "{}");
         await SendAsync(HttpMethod.Put, $"{Items}/some-id", "{}");
 
         var nothing = new ItemContent(null, null);
-        await _api.Items.Received(1).CreateAsync("SHOP", null, nothing, _api.Ana.User, Arg.Any<CancellationToken>());
+        await _api.Items.Received(1).CreateAsync("SHOP", null, nothing, null, _api.Ana.User, Arg.Any<CancellationToken>());
         await _api.Items.Received(1).UpdateAsync("SHOP", "some-id", null, nothing, _api.Ana.User, Arg.Any<CancellationToken>());
     }
 
@@ -163,12 +164,12 @@ public sealed class ItemEndpointsTests : IClassFixture<ApiHost>
     [Fact]
     public async Task Half_a_character_is_no_text()
     {
-        _api.Items.CreateAsync(default!, default, default!, default!, default).ReturnsForAnyArgs(_item);
+        _api.Items.CreateAsync(default!, default, default!, default, default!, default).ReturnsForAnyArgs(_item);
 
         await SendAsync(HttpMethod.Post, Items, """{ "type": "REQ", "fields": { "title": "\ud800" } }""");
 
         await _api.Items.Received(1).CreateAsync(
-            "SHOP", "REQ", Arg.Is<ItemContent>(c => c.Fields!["title"] is JsonElement), _api.Ana.User, Arg.Any<CancellationToken>());
+            "SHOP", "REQ", Arg.Is<ItemContent>(c => c.Fields!["title"] is JsonElement), null, _api.Ana.User, Arg.Any<CancellationToken>());
     }
 
     // AC-28

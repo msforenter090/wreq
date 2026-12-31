@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Wreq.Core.Items;
 using Wreq.Core.Users;
+using Wreq.Infrastructure.Links;
 
 namespace Wreq.Infrastructure.Items;
 
@@ -93,6 +94,16 @@ public sealed class ItemRepository(WreqDbContext db) : IItemRepository
             ],
         };
         db.Items.Add(row);
+        db.Links.AddRange(item.Links.Select(link => new LinkRow
+        {
+            PublicId = link.PublicId,
+            Type = link.Type,
+            From = row,
+            ToItemId = link.ToItemId,
+            ReviewedVersion = link.ReviewedVersion,
+            CreatedAtUtc = item.CreatedAtUtc,
+            CreatedById = item.CreatedById,
+        }));
         await db.SaveChangesAsync(ct);
         db.ChangeTracker.Clear();
         await transaction.CommitAsync(ct);
