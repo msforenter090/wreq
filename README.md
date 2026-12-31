@@ -2,7 +2,7 @@
 
 wreq keeps the requirements of a software project under control: what was agreed, how it changed, and what a change affects. It is a small, self-hosted program with an HTTP API and a database in one file. The web UI is a [program of its own](https://github.com/msforenter090/wreq-ui).
 
-**State:** being built. The API works, with users, workflows, projects, items, links, seed files, and an MCP server for AI agents. The web UI can sign in and manage projects so far. What wreq has to do is in [`examples/wreq`](examples/wreq): it describes itself in the form it reads.
+**State:** being built. The API works, with users, workflows, projects, items, links, seed files, and an MCP server for AI agents. The web UI can sign in, manage projects and show one as a map so far. What wreq has to do is in [`examples/wreq`](examples/wreq): it describes itself in the form it reads.
 
 ## What has to be installed
 

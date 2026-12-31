@@ -12,3 +12,6 @@ A project can be seen as a map. On top are the item types of its workflow with t
 | Third | Behavioural tests, which link to criteria |
 
 Which columns there are follows from the workflow of the project.
+
+- An item that links to several others is beside each of them, and names the others there.
+- An item that links to nothing is in the row of its path, in the column of its type.

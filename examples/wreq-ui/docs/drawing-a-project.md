@@ -4,11 +4,11 @@ The map and the 3D view draw the same items and links in two ways. Both decide *
 |---|---|---|
 | Decides what to draw | `Map/MapLayout.cs` | `Graph/GraphData.cs` |
 | Draws | `MapView.razor`, with HTML and SVG | `GraphView.razor.js`, with WebGL |
-| Places the items | `MapLayout`, to the pixel | The library, with forces between the dots |
+| Places the items | The browser, with the styles in `app.css` | The library, with forces between the dots |
 
 ## Columns
 
-The column of an item type is its distance from the start of the chain. A type that links to nothing is in column 0, and one that links to it in column 1:
+The column of an item type is the longest way from it to a type that links to nothing. Such a type is in column 0, and one that links to it in column 1:
 
 ```
 column 0        column 1                  column 2
@@ -16,16 +16,20 @@ Requirement <── Acceptance criterion <── Behavioral test
             <── Screen
 ```
 
-Links within one item type do not count. If the link types form a circle, a type that was already visited is skipped.
+So all lines between two types lead to the left, also when a type links to several others. Links within one item type do not count.
+
+If the link types form a circle, one of them cannot lead to the left. Links that every item needs count first, then those that lead to a type that is earlier in the workflow file. A link that would close the circle does not count. Among the types on top its arrow points to the right, and at an item a label names its target.
 
 ## The map
 
-1. The item types that take part in links are placed on top.
-2. Items that link to nothing in an earlier column are grouped by path.
+1. The item types that take part in links are placed on top. This is `TypeDiagram`, and the only part that is placed to the pixel.
+2. Items that link to nothing in an earlier column are grouped by path. A path whose items are all beside others has no row.
 3. An open item has the items that link to it on its right.
 4. Items that derive from each other are indented like a tree, and get no arrows.
 
-What is open is kept in `MapState`, apart from the layout. After every click the whole layout is computed again. That is simple, and fast enough for a few hundred items.
+Where an item belongs is decided once, when the project was read (`ProjectMap`). What is open is kept in `MapState`. From both, `MapLayout` says after every click again what there is to draw. That is simple, and fast enough for a few hundred items.
+
+The height of a box follows from its title, which only the browser knows. So the lines are borders in the styles: each item draws the piece that leads to it.
 
 ## The 3D view
 
