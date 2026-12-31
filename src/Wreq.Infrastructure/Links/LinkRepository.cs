@@ -2,6 +2,7 @@ using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using Wreq.Core.Links;
 using Wreq.Core.Users;
+using Wreq.Core.Workflows;
 
 namespace Wreq.Infrastructure.Links;
 
@@ -16,6 +17,10 @@ public sealed class LinkRepository(WreqDbContext db) : ILinkRepository
             l.From.PublicId,
             l.From.Type,
             l.From.Number,
+            l.From.Versions
+                .Where(v => v.Version == l.From.CurrentVersion)
+                .SelectMany(v => v.Fields)
+                .Single(f => f.Field == ItemType.TitleField).TextValue!,
             l.From.CurrentVersion,
             l.From.Versions.Single(v => v.Version == l.From.CurrentVersion).Status,
             l.From.Revision),
@@ -24,6 +29,10 @@ public sealed class LinkRepository(WreqDbContext db) : ILinkRepository
             l.To.PublicId,
             l.To.Type,
             l.To.Number,
+            l.To.Versions
+                .Where(v => v.Version == l.To.CurrentVersion)
+                .SelectMany(v => v.Fields)
+                .Single(f => f.Field == ItemType.TitleField).TextValue!,
             l.To.CurrentVersion,
             l.To.Versions.Single(v => v.Version == l.To.CurrentVersion).Status,
             l.To.Revision),
@@ -57,6 +66,10 @@ public sealed class LinkRepository(WreqDbContext db) : ILinkRepository
             i.PublicId,
             i.Type,
             i.Number,
+            i.Versions
+                .Where(v => v.Version == i.CurrentVersion)
+                .SelectMany(v => v.Fields)
+                .Single(f => f.Field == ItemType.TitleField).TextValue!,
             i.CurrentVersion,
             i.Versions.Single(v => v.Version == i.CurrentVersion).Status,
             i.Revision))

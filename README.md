@@ -2,7 +2,7 @@
 
 wreq keeps the requirements of a software project under control: what was agreed, how it changed, and what a change affects. It is a small, self-hosted program with an HTTP API and a database in one file. The web UI is a [program of its own](https://github.com/msforenter090/wreq-ui).
 
-**State:** being built. Users, signing in, tokens for AI agents, workflows, projects, items, links and seeding work. The MCP server follows. What wreq has to do is in [`examples/wreq`](examples/wreq): it describes itself in the form it reads.
+**State:** being built. The API works, with users, workflows, projects, items, links, seeding, and an MCP server for AI agents. The web UI follows. What wreq has to do is in [`examples/wreq`](examples/wreq): it describes itself in the form it reads.
 
 ## What has to be installed
 
@@ -61,6 +61,42 @@ curl "http://localhost:5080/v1/projects/SHOP/links?suspect=true" -H "Authorizati
 ```
 
 When the requirement gets a new version, the link is *suspect*: the criterion may not fit any more. It stays so until somebody has read both and sends `PUT /v1/projects/SHOP/links/{id}/review` with the version they have checked.
+
+## Let an AI agent read the requirements
+
+wreq is also an MCP server, at http://localhost:5080/mcp. An agent can find and read items through it, but not change anything.
+
+1. Create a token for the agent, with the token of your sign-in in `TOKEN`. The new one is in the answer, and is shown only this once. It ends after 90 days, or after the number of `days` you send along.
+
+   ```sh
+   curl http://localhost:5080/v1/account/tokens -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+     -d '{ "name": "Claude Code on my laptop" }'
+   ```
+
+2. Put it in the environment variable `WREQ_TOKEN`.
+3. Tell the agent where wreq is. For Claude Code, this is the file `.mcp.json` in the folder of your project. It has no secret in it, so it can be committed:
+
+   ```json
+   {
+     "mcpServers": {
+       "wreq": {
+         "type": "http",
+         "url": "http://localhost:5080/mcp",
+         "headers": { "Authorization": "Bearer ${WREQ_TOKEN}" }
+       }
+     }
+   }
+   ```
+
+| Tool | Gives |
+|---|---|
+| `list_projects` | All projects with their key and workflow |
+| `describe_project` | The item types with their fields, the link types, and the paths with their number of items |
+| `search_items` | Items by words, type, path or status, at most 50 |
+| `get_item` | One item in full with its links, by its number or id, or an older version of it. A requirement comes with its acceptance criteria |
+| `list_suspect_links` | The links that a change has put in doubt |
+
+## Only on this computer
 
 wreq only answers requests from the same computer, because there is no HTTPS yet: on a network, passwords and tokens could be read on their way.
 

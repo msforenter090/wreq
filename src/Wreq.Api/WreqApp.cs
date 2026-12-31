@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Wreq.Api.Auth;
 using Wreq.Api.Endpoints;
 using Wreq.Api.Http;
+using Wreq.Api.Mcp;
 using Wreq.Core.Files;
 using Wreq.Core.Items;
 using Wreq.Core.Links;
@@ -84,6 +85,7 @@ public static class WreqApp
         services.AddScoped<IProjectService, ProjectService>();
         services.AddScoped<IItemRepository, ItemRepository>();
         services.AddScoped<IItemService, ItemService>();
+        services.AddScoped<IItemReader, ItemReader>();
         services.AddScoped<ILinkRepository, LinkRepository>();
         services.AddScoped<ILinkService, LinkService>();
         services.AddSingleton<SeedReader>();
@@ -114,6 +116,7 @@ public static class WreqApp
         builder.Services.AddWreqErrors();
         builder.Services.AddWreqAuthentication();
         builder.Services.AddWreqOpenApi();
+        builder.Services.AddWreqMcp();
     }
 
     private static void UseWebServer(WebApplication app)
@@ -137,5 +140,6 @@ public static class WreqApp
         v1.MapProjects();
         v1.MapItems();
         v1.MapLinks();
+        app.MapWreqMcp();
     }
 }

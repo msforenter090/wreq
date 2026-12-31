@@ -114,7 +114,8 @@ public static partial class ItemQuery
             .Select(word => new SearchWord(word, ReadItemNumber(word, workflow)))];
     }
 
-    private static ItemNumber? ReadItemNumber(string word, WorkflowDefinition workflow) =>
+    /// <summary>Reads a number that people use, such as <c>REQ-42</c> or <c>req-42</c>. Null when it is none.</summary>
+    internal static ItemNumber? ReadItemNumber(string word, WorkflowDefinition workflow) =>
         Number().Match(word) is { Success: true } match
         && workflow.ItemTypes.FirstOrDefault(
             type => type.Prefix.Equals(match.Groups["prefix"].Value, StringComparison.OrdinalIgnoreCase)) is { } type

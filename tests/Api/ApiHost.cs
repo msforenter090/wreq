@@ -34,6 +34,8 @@ public sealed class ApiHost : WebApplicationFactory<Program>
 
     public IItemService Items { get; } = Substitute.For<IItemService>();
 
+    public IItemReader Reader { get; } = Substitute.For<IItemReader>();
+
     public ILinkService Links { get; } = Substitute.For<ILinkService>();
 
     public Caller Ana { get; } = CallerWith(TokenKind.SignIn);
@@ -59,6 +61,7 @@ public sealed class ApiHost : WebApplicationFactory<Program>
             services.AddSingleton(Workflows);
             services.AddSingleton(Projects);
             services.AddSingleton(Items);
+            services.AddSingleton(Reader);
             services.AddSingleton(Links);
         });
     }

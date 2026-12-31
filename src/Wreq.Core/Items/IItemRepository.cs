@@ -9,6 +9,14 @@ public interface IItemRepository
 
     Task<Item?> FindAsync(int projectId, Guid publicId, CancellationToken ct);
 
+    Task<Item?> FindByNumberAsync(int projectId, ItemNumber number, CancellationToken ct);
+
+    /// <summary>Those of the items that exist in the project, ordered by type and number.</summary>
+    Task<IReadOnlyList<Item>> ListAsync(int projectId, IReadOnlyCollection<int> itemIds, CancellationToken ct);
+
+    /// <summary>The paths that have items, in alphabetical order.</summary>
+    Task<IReadOnlyList<PathCount>> CountByPathAsync(int projectId, CancellationToken ct);
+
     Task<bool> HasAnyAsync(int projectId, CancellationToken ct);
 
     /// <summary>Stores a new item with its first version and its links, and gives it the next number of its type.</summary>

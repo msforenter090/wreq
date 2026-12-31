@@ -33,6 +33,9 @@ public sealed record ItemType(
     IReadOnlyList<string> Statuses,
     string InitialStatus)
 {
+    /// <summary>The field that every item type has: a required string.</summary>
+    public const string TitleField = "title";
+
     /// <summary>The number of an item for people, such as <c>REQ-42</c>. It is no id.</summary>
     public string NumberOf(int number) => $"{Prefix}-{number}";
 }

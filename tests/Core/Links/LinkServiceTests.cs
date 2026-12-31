@@ -252,7 +252,7 @@ public sealed class LinkServiceTests
 
     internal static LinkEnd End(
         int id, string type, int number, int version = 1, string status = "draft", int revision = 1) =>
-        new(id, Guid.NewGuid(), type, number, version, status, revision);
+        new(id, Guid.NewGuid(), type, number, $"Title of {id}", version, status, revision);
 
     private Task<Result<TypedLink>> CreateAsync(string type, LinkEnd from, LinkEnd to) =>
         _service.CreateAsync("SHOP", type, from.PublicId.ToString(), to.PublicId.ToString(), _ben, Ct);

@@ -1,14 +1,13 @@
 using Microsoft.EntityFrameworkCore;
 using Wreq.Core.Items;
 using Wreq.Core.Users;
+using Wreq.Core.Workflows;
 using Wreq.Infrastructure.Links;
 
 namespace Wreq.Infrastructure.Items;
 
 public sealed class ItemRepository(WreqDbContext db) : IItemRepository
 {
-    private const string Title = "title";
-
     public async Task<IReadOnlyList<Item>> SearchAsync(int projectId, ItemFilter filter, CancellationToken ct)
     {
         var items = db.Items.Where(i => i.ProjectId == projectId && filter.Types.Contains(i.Type));
@@ -45,7 +44,7 @@ public sealed class ItemRepository(WreqDbContext db) : IItemRepository
                 || db.ItemFieldValues.Any(f =>
                     f.ItemId == i.Id
                     && f.Version == i.CurrentVersion
-                    && (f.Field == Title || f.MarkdownValue != null)
+                    && (f.Field == ItemType.TitleField || f.MarkdownValue != null)
                     && TextSearch.Contains(f.TextValue ?? f.MarkdownValue, word.Text)));
         }
 
@@ -54,6 +53,26 @@ public sealed class ItemRepository(WreqDbContext db) : IItemRepository
 
     public async Task<Item?> FindAsync(int projectId, Guid publicId, CancellationToken ct) =>
         (await ReadAsync(db.Items.Where(i => i.ProjectId == projectId && i.PublicId == publicId), ct)).SingleOrDefault();
+
+    public async Task<Item?> FindByNumberAsync(int projectId, ItemNumber number, CancellationToken ct) =>
+        (await ReadAsync(
+            db.Items.Where(i => i.ProjectId == projectId && i.Type == number.Type && i.Number == number.Number), ct)).SingleOrDefault();
+
+    public Task<IReadOnlyList<Item>> ListAsync(int projectId, IReadOnlyCollection<int> itemIds, CancellationToken ct) => ReadAsync(
+
+        // As one parameter, because there can be more of them than a statement can have.
+        db.Items
+            .Where(i => i.ProjectId == projectId && EF.Parameter(itemIds).Contains(i.Id))
+            .OrderBy(i => i.Type)
+            .ThenBy(i => i.Number),
+        ct);
+
+    public async Task<IReadOnlyList<PathCount>> CountByPathAsync(int projectId, CancellationToken ct) => await db.Items
+        .Where(i => i.ProjectId == projectId)
+        .GroupBy(i => i.Path)
+        .OrderBy(group => group.Key)
+        .Select(group => new PathCount(group.Key, group.Count()))
+        .ToListAsync(ct);
 
     public Task<bool> HasAnyAsync(int projectId, CancellationToken ct) => db.Items.AnyAsync(i => i.ProjectId == projectId, ct);
 

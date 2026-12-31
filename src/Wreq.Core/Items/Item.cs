@@ -19,7 +19,12 @@ public sealed record Item(
     DateTime CreatedAtUtc,
     UserRef CreatedBy,
     DateTime UpdatedAtUtc,
-    UserRef UpdatedBy);
+    UserRef UpdatedBy)
+{
+    public string Title => TitleIn(Fields);
+
+    public static string TitleIn(IReadOnlyDictionary<string, FieldValue> fields) => ((TextValue)fields[ItemType.TitleField]).Text;
+}
 
 /// <param name="IsOpen">
 /// The version has never left its initial status, so a change overwrites it. The status alone does not say so: an item that was

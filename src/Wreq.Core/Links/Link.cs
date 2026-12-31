@@ -20,7 +20,8 @@ public sealed record Link(
     UserRef? ReviewedBy);
 
 /// <summary>One of the two items of a link, with its current version.</summary>
-public sealed record LinkEnd(int ItemId, Guid PublicId, string Type, int Number, int Version, string Status, int Revision);
+public sealed record LinkEnd(
+    int ItemId, Guid PublicId, string Type, int Number, string Title, int Version, string Status, int Revision);
 
 /// <summary>A link together with what the workflow says about it.</summary>
 public sealed record TypedLink(Link Link, LinkType Type, ItemType FromType, ItemType ToType)

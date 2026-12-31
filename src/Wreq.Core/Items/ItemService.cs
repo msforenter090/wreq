@@ -75,7 +75,7 @@ public sealed class ItemService(ProjectLoader projects, IItemRepository items, I
         var (project, workflow) = loaded.Value;
         return Guid.TryParse(id, out var publicId) && await items.FindAsync(project.Id, publicId, ct) is { } item
             ? TypedItem.From(item, workflow)
-            : new Error(ErrorKind.NotFound, "item.notFound", $"There is no item '{id}' in the project '{projectKey}'.");
+            : NotFound(projectKey, id);
     }
 
     public async Task<Result<TypedItem>> CreateAsync(
@@ -276,7 +276,7 @@ public sealed class ItemService(ProjectLoader projects, IItemRepository items, I
         return int.TryParse(version, NumberStyles.None, CultureInfo.InvariantCulture, out var number)
             && await items.FindVersionAsync(found.Value.Item.Id, number, ct) is { } stored
             ? new TypedVersion(stored.Version, stored.Fields, found.Value.Type)
-            : new Error(ErrorKind.NotFound, "item.versionNotFound", $"{found.Value.Number} has no version {version}.");
+            : VersionNotFound(found.Value, version);
     }
 
     public async Task<Result<IReadOnlyList<StatusChange>>> ListStatusChangesAsync(
@@ -285,6 +285,14 @@ public sealed class ItemService(ProjectLoader projects, IItemRepository items, I
         var found = await GetAsync(projectKey, id, ct);
         return found.IsSuccess ? (await items.ListStatusChangesAsync(found.Value.Item.Id, ct)).ToList() : found.Error;
     }
+
+    internal static Error NotFound(string projectKey, string id) =>
+        new(ErrorKind.NotFound, "item.notFound", $"There is no item '{id}' in the project '{projectKey}'.");
+
+    internal static Error VersionNotFound(TypedItem item, string version) => new(
+        ErrorKind.NotFound,
+        "item.versionNotFound",
+        $"{item.Number} has no version {version}. Its current version is {item.Item.Version.Version}.");
 
     private static void CheckRevision(int? revision, Problems problems)
     {

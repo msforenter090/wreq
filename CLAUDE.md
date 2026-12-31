@@ -23,7 +23,7 @@ What wreq must do is in `examples/wreq/seed.yaml` and `examples/wreq/requirement
 |---|---|---|
 | `src/Wreq.Core` | The rules: services, and interfaces for what they need | Nothing, not even a package |
 | `src/Wreq.Infrastructure` | EF Core with SQLite, repositories, creating the database | Core |
-| `src/Wreq.Api` | Endpoints, signing in, commands. `WreqApp.cs` puts it all together | Both |
+| `src/Wreq.Api` | Endpoints, the MCP server, signing in, commands. `WreqApp.cs` puts it all together | Both |
 
 - An expected failure is a `Result` with an `Error` and a code. Exceptions are only for bugs.
 - Collect all `Problems` and report them at once, each with its place.
@@ -36,6 +36,9 @@ What wreq must do is in `examples/wreq/seed.yaml` and `examples/wreq/requirement
 - A rule that holds for the API and for seeding is there once: `FieldCheck`, `ItemPath`, `LinkCheck`, `NewProjectCheck`. `SeedService` only adds what is special about a file.
 - What comes from a file is recorded under the user "Seed files" (`SeedAuthor`). Nobody can sign in with it.
 - What belongs together is read in one statement. Between two, somebody can change it.
+- The MCP server (`src/Wreq.Api/Mcp`) is one more way to the same services. `WreqTools` only calls one and hands the result to `ToolText`, or to `ToolAnswer` when it was refused. A refusal says what the agent can do next.
+- The MCP package does not explain wrong arguments, and says nothing about unknown ones. `ToolArguments` does, for every tool, from what the tool declares.
+- Only `get_item` finds an item by its number. Addresses, links and changes use the id (REQ-54).
 - An answer never has an integer id of the database, and never the email address of somebody else. A list is always `{ "items": [...] }`.
 - A file from outside can be anything. `YamlReader` is the only code that knows YAML, and has limits for files that are made to be expensive. `MapReader` reads the result, and notes every problem with its path. What walks through a file must not use recursion without a limit: a stack that is used up ends the program.
 - The API may break its clients for now (ADR-16). Then change `wreq-ui` in the same step.

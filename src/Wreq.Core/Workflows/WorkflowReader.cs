@@ -113,7 +113,7 @@ public sealed partial class WorkflowReader(IYamlReader yaml)
     private static void CheckTitle(List<Field> fields, string path, Problems problems)
     {
         // A title that is there but not right has said so already, unless it is only of another type or optional.
-        if (fields.Find(field => field.Name == "title") is not { Type: FieldType.String, IsRequired: true })
+        if (fields.Find(field => field.Name == ItemType.TitleField) is not { Type: FieldType.String, IsRequired: true })
         {
             problems.Add($"{path}.title", "Every item type needs this field, as { type: string, required: true }.");
         }

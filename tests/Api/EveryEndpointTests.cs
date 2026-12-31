@@ -12,7 +12,7 @@ public sealed class EveryEndpointTests(ApiHost api) : IClassFixture<ApiHost>
     private static readonly string[] _open = ["GET /openapi/{documentName}.json", "POST /v1/sign-in"];
 
     // What an agent may send although it is no GET, because it only reads.
-    private static readonly string[] _openToAgents = ["POST /v1/workflows/validate"];
+    private static readonly string[] _openToAgents = ["POST /mcp", "POST /v1/workflows/validate"];
 
     private static readonly string[] _closedToAgents = ["GET /v1/account", "GET /v1/account/tokens"];
 

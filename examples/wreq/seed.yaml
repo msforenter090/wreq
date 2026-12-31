@@ -269,6 +269,7 @@ items:
 
   - id: REQ-54
     type: requirement
+    status: approved
     path: ~/functional/items
     title: Items have a number that people can use
     kind: functional
@@ -454,6 +455,7 @@ items:
   # ---------------------------------------------------------------- Requirements: agents
   - id: REQ-44
     type: requirement
+    status: approved
     path: ~/functional/agents
     title: AI agents read the requirements
     kind: functional
@@ -474,6 +476,7 @@ items:
   # ---------------------------------------------------------------- Requirements: users
   - id: REQ-42
     type: requirement
+    status: approved
     path: ~/functional/users
     title: Users
     kind: functional
@@ -1052,6 +1055,7 @@ items:
 
   - id: AC-106
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/items
     title: New item gets the next number
     given: A project whose highest requirement is REQ-7
@@ -1060,6 +1064,7 @@ items:
 
   - id: AC-107
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/items
     title: Numbers are counted for each item type
     given: A project with requirements up to REQ-7 and no acceptance criterion
@@ -1068,6 +1073,7 @@ items:
 
   - id: AC-108
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/items
     title: Item found by its number
     given: A project with the requirements REQ-7 and REQ-70
@@ -1446,6 +1452,7 @@ items:
   # ---------------------------------------------------------------- Acceptance criteria: agents
   - id: AC-81
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/agents
     title: Agent finds a requirement by words
     given: A requirement with the title Delete a project
@@ -1454,6 +1461,7 @@ items:
 
   - id: AC-82
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/agents
     title: Requirement read with its acceptance criteria
     given: A requirement that an acceptance criterion verifies, and that derives from another requirement
@@ -1462,6 +1470,7 @@ items:
 
   - id: AC-83
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/agents
     title: Long search result cut
     given: 51 items that match a search
@@ -1470,6 +1479,7 @@ items:
 
   - id: AC-84
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/agents
     title: Agent sees what a change put in doubt
     given: An acceptance criterion that verifies an approved requirement
@@ -1478,6 +1488,7 @@ items:
 
   - id: AC-85
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/agents
     title: Agent reads an older version
     given: An item with two versions
@@ -1486,6 +1497,7 @@ items:
 
   - id: AC-86
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/agents
     title: Refused call explains itself
     given: A project without an item REQ-42
@@ -1494,6 +1506,7 @@ items:
 
   - id: AC-87
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/agents
     title: Agents can only read
     given: The MCP server
@@ -1529,6 +1542,7 @@ items:
 
   - id: AC-117
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/agents
     title: Agent reads an item by its number
     given: A project with the requirement REQ-7
@@ -1538,6 +1552,7 @@ items:
   # ---------------------------------------------------------------- Acceptance criteria: users
   - id: AC-91
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/users
     title: Nothing without signing in
     given: A running API with a project
@@ -1546,6 +1561,7 @@ items:
 
   - id: AC-92
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/users
     title: Changes name the user
     given: A user named Ana who has signed in
@@ -1554,6 +1570,7 @@ items:
 
   - id: AC-93
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/users
     title: Inactive user is out at once
     given: A user who is signed in and has a token for an agent
@@ -1562,6 +1579,7 @@ items:
 
   - id: AC-94
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/users
     title: New password ends the sign-ins
     given: A user who is signed in on two computers
@@ -1570,6 +1588,7 @@ items:
 
   - id: AC-95
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/users
     title: Unused sign-in ends
     given: A sign-in that was last used 14 days ago
@@ -1578,6 +1597,7 @@ items:
 
   - id: AC-96
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/users
     title: Users survive making the database again
     given: A database with a user, and a changed data model for items
