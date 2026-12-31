@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Wreq.Api/Wreq.Api.csproj" />
+    <Project Path="src/Wreq.Core/Wreq.Core.csproj" />
+    <Project Path="src/Wreq.Infrastructure/Wreq.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Api/Wreq.Api.Tests.csproj" />
+    <Project Path="tests/Core/Wreq.Core.Tests.csproj" />
+    <Project Path="tests/Integration/Wreq.Integration.Tests.csproj" />
+  </Folder>
+</Solution>

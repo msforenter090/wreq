@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+    <PackageReference Include="Swashbuckle.AspNetCore.SwaggerUI" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Wreq.Core/Wreq.Core.csproj" />
+    <ProjectReference Include="../Wreq.Infrastructure/Wreq.Infrastructure.csproj" />
+  </ItemGroup>
+</Project>
