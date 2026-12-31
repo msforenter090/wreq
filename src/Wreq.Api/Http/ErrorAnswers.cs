@@ -57,9 +57,12 @@ public static class ErrorAnswers
         // Otherwise a request that cannot be read gets an empty answer in production, and an exception during development.
         services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = true);
 
-        // A field that does not exist is a typing mistake. Ignoring it would lose what was meant.
+        // A field that does not exist, or that is there twice, is a mistake. Ignoring it would lose what was meant.
         services.ConfigureHttpJsonOptions(options =>
-            options.SerializerOptions.UnmappedMemberHandling = System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow);
+        {
+            options.SerializerOptions.UnmappedMemberHandling = System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow;
+            options.SerializerOptions.AllowDuplicateProperties = false;
+        });
     }
 
     public static void UseWreqErrors(this WebApplication app)

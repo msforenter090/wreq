@@ -1,0 +1,285 @@
+using System.Globalization;
+using Wreq.Core.Projects;
+using Wreq.Core.Users;
+
+namespace Wreq.Core.Items;
+
+/// <param name="Path">Null for the root of the project, or in an update for the path it has.</param>
+/// <param name="Fields">A value is a text, a <see cref="long"/> or null. Anything else is refused.</param>
+public sealed record ItemContent(string? Path, IReadOnlyDictionary<string, object?>? Fields);
+
+public interface IItemService
+{
+    /// <param name="conditions">Names and values, such as <c>type</c> and <c>REQ</c>. See <see cref="ItemQuery"/>.</param>
+    Task<Result<IReadOnlyList<TypedItem>>> SearchAsync(
+        string projectKey, IReadOnlyList<KeyValuePair<string, string>> conditions, CancellationToken ct);
+
+    Task<Result<TypedItem>> GetAsync(string projectKey, string id, CancellationToken ct);
+
+    /// <param name="type">The name of the type, or its prefix.</param>
+    Task<Result<TypedItem>> CreateAsync(string projectKey, string? type, ItemContent content, User author, CancellationToken ct);
+
+    /// <summary>Replaces all fields. This starts a new version, unless the current one is still open.</summary>
+    Task<Result<TypedItem>> UpdateAsync(
+        string projectKey, string id, int? revision, ItemContent content, User author, CancellationToken ct);
+
+    Task<Result<TypedItem>> ChangeStatusAsync(
+        string projectKey, string id, int? revision, string? status, User author, CancellationToken ct);
+
+    Task<Result<IReadOnlyList<ItemVersion>>> ListVersionsAsync(string projectKey, string id, CancellationToken ct);
+
+    Task<Result<TypedVersion>> GetVersionAsync(string projectKey, string id, string version, CancellationToken ct);
+
+    Task<Result<IReadOnlyList<StatusChange>>> ListStatusChangesAsync(string projectKey, string id, CancellationToken ct);
+}
+
+public sealed class ItemService(ProjectLoader projects, IItemRepository items, TimeProvider time) : IItemService
+{
+    public async Task<Result<IReadOnlyList<TypedItem>>> SearchAsync(
+        string projectKey, IReadOnlyList<KeyValuePair<string, string>> conditions, CancellationToken ct)
+    {
+        var loaded = await projects.LoadAsync(projectKey, ct);
+        if (!loaded.IsSuccess)
+        {
+            return loaded.Error;
+        }
+
+        var (project, workflow) = loaded.Value;
+        var filter = ItemQuery.Read(conditions, workflow);
+        if (!filter.IsSuccess)
+        {
+            return filter.Error;
+        }
+
+        var found = await items.SearchAsync(project.Id, filter.Value, ct);
+        return found.Select(item => TypedItem.From(item, workflow)).ToList();
+    }
+
+    public async Task<Result<TypedItem>> GetAsync(string projectKey, string id, CancellationToken ct)
+    {
+        var loaded = await projects.LoadAsync(projectKey, ct);
+        if (!loaded.IsSuccess)
+        {
+            return loaded.Error;
+        }
+
+        var (project, workflow) = loaded.Value;
+        return Guid.TryParse(id, out var publicId) && await items.FindAsync(project.Id, publicId, ct) is { } item
+            ? TypedItem.From(item, workflow)
+            : new Error(ErrorKind.NotFound, "item.notFound", $"There is no item '{id}' in the project '{projectKey}'.");
+    }
+
+    public async Task<Result<TypedItem>> CreateAsync(
+        string projectKey, string? type, ItemContent content, User author, CancellationToken ct)
+    {
+        var loaded = await projects.LoadAsync(projectKey, ct);
+        if (!loaded.IsSuccess)
+        {
+            return loaded.Error;
+        }
+
+        var (project, workflow) = loaded.Value;
+        var problems = new Problems();
+        var path = content.Path is null ? ItemPath.Root : ItemPath.Read(content.Path, "path", problems);
+        var itemType = type is null ? null : workflow.FindItemType(type);
+        if (itemType is null)
+        {
+            problems.Add("type", type is null ? "Required." : workflow.DescribeMissingType(type));
+            return NotStored(problems);
+        }
+
+        var fields = FieldCheck.Read(content.Fields, itemType, problems);
+        if (problems.Any)
+        {
+            return NotStored(problems);
+        }
+
+        var added = new NewItem(
+            project.Id, Guid.NewGuid(), itemType.Name, path!, itemType.InitialStatus, fields, time.UtcNow(), author.Id);
+        if (await items.AddAsync(added, ct) is not { } stored)
+        {
+            return ProjectLoader.NotFound(projectKey);
+        }
+
+        var by = UserRef.To(author);
+        var version = new ItemVersion(1, added.Status, IsOpen: true, added.CreatedAtUtc, by);
+        return new TypedItem(
+            new Item(
+                stored.Id,
+                added.PublicId,
+                added.Type,
+                stored.Number,
+                added.Path,
+                Revision: 1,
+                version,
+                fields,
+                added.CreatedAtUtc,
+                by,
+                added.CreatedAtUtc,
+                by),
+            itemType);
+    }
+
+    public async Task<Result<TypedItem>> UpdateAsync(
+        string projectKey, string id, int? revision, ItemContent content, User author, CancellationToken ct)
+    {
+        var found = await GetAsync(projectKey, id, ct);
+        if (!found.IsSuccess)
+        {
+            return found.Error;
+        }
+
+        var (item, type) = found.Value;
+        var problems = new Problems();
+        CheckRevision(revision, problems);
+        var path = content.Path is null ? item.Path : ItemPath.Read(content.Path, "path", problems);
+        var fields = FieldCheck.Read(content.Fields, type, problems);
+        if (problems.Any)
+        {
+            return NotStored(problems);
+        }
+
+        if (item.Revision != revision)
+        {
+            return Stale(item, revision);
+        }
+
+        var hasNewFields = !FieldCheck.AreSame(fields, item.Fields);
+        if (!hasNewFields && path == item.Path)
+        {
+            return found;
+        }
+
+        var now = time.UtcNow();
+        var by = UserRef.To(author);
+        var version = hasNewFields && !item.Version.IsOpen
+            ? new ItemVersion(item.Version.Version + 1, type.InitialStatus, IsOpen: true, now, by)
+            : item.Version;
+        var update = new ItemUpdate(
+            item.Id,
+            item.Revision,
+            path!,
+            version.Version,
+            version == item.Version ? null : version.Status,
+            hasNewFields ? fields : null,
+            now,
+            author.Id);
+
+        // The repository looks at the revision again while it writes, so everything that was read above still holds then.
+        return await items.UpdateAsync(update, ct)
+            ? new TypedItem(
+                item with
+                {
+                    Path = update.Path,
+                    Revision = item.Revision + 1,
+                    Version = version,
+                    Fields = fields,
+                    UpdatedAtUtc = now,
+                    UpdatedBy = by,
+                },
+                type)
+            : ChangedMeanwhile();
+    }
+
+    public async Task<Result<TypedItem>> ChangeStatusAsync(
+        string projectKey, string id, int? revision, string? status, User author, CancellationToken ct)
+    {
+        var found = await GetAsync(projectKey, id, ct);
+        if (!found.IsSuccess)
+        {
+            return found.Error;
+        }
+
+        var (item, type) = found.Value;
+        var problems = new Problems();
+        CheckRevision(revision, problems);
+        if (string.IsNullOrWhiteSpace(status))
+        {
+            problems.Add("status", "Required.");
+        }
+        else if (!type.Statuses.Contains(status))
+        {
+            problems.Add(
+                "status", $"The item type '{type.Name}' has no status '{status}'. It has: {string.Join(", ", type.Statuses)}.");
+        }
+
+        if (problems.Any)
+        {
+            return NotStored(problems);
+        }
+
+        if (item.Revision != revision)
+        {
+            return Stale(item, revision);
+        }
+
+        if (item.Version.Status == status)
+        {
+            return found;
+        }
+
+        var now = time.UtcNow();
+        var update = new ItemStatusUpdate(
+            item.Id, item.Revision, item.Version.Version, item.Version.Status, status!, now, author.Id);
+        return await items.ChangeStatusAsync(update, ct)
+            ? new TypedItem(
+                item with
+                {
+                    Revision = item.Revision + 1,
+
+                    // An open version is in its initial status, so any change of the status leaves it.
+                    Version = item.Version with { Status = update.To, IsOpen = false },
+                    UpdatedAtUtc = now,
+                    UpdatedBy = UserRef.To(author),
+                },
+                type)
+            : ChangedMeanwhile();
+    }
+
+    public async Task<Result<IReadOnlyList<ItemVersion>>> ListVersionsAsync(string projectKey, string id, CancellationToken ct)
+    {
+        var found = await GetAsync(projectKey, id, ct);
+        return found.IsSuccess ? (await items.ListVersionsAsync(found.Value.Item.Id, ct)).ToList() : found.Error;
+    }
+
+    public async Task<Result<TypedVersion>> GetVersionAsync(string projectKey, string id, string version, CancellationToken ct)
+    {
+        var found = await GetAsync(projectKey, id, ct);
+        if (!found.IsSuccess)
+        {
+            return found.Error;
+        }
+
+        return int.TryParse(version, NumberStyles.None, CultureInfo.InvariantCulture, out var number)
+            && await items.FindVersionAsync(found.Value.Item.Id, number, ct) is { } stored
+            ? new TypedVersion(stored.Version, stored.Fields, found.Value.Type)
+            : new Error(ErrorKind.NotFound, "item.versionNotFound", $"{found.Value.Number} has no version {version}.");
+    }
+
+    public async Task<Result<IReadOnlyList<StatusChange>>> ListStatusChangesAsync(
+        string projectKey, string id, CancellationToken ct)
+    {
+        var found = await GetAsync(projectKey, id, ct);
+        return found.IsSuccess ? (await items.ListStatusChangesAsync(found.Value.Item.Id, ct)).ToList() : found.Error;
+    }
+
+    private static void CheckRevision(int? revision, Problems problems)
+    {
+        if (revision is null)
+        {
+            problems.Add("revision", "Required. It is the revision of the item that this change is based on.");
+        }
+    }
+
+    private static Error NotStored(Problems problems) => problems.ToError("item.invalid", "The item was not stored.");
+
+    private static Error Stale(Item item, int? revision) => new(
+        ErrorKind.Conflict,
+        "item.staleRevision",
+        $"The item is at revision {item.Revision}, and this change is based on revision {revision}. Read it again, then decide.");
+
+    private static Error ChangedMeanwhile() => new(
+        ErrorKind.Conflict,
+        "item.concurrentUpdate",
+        "The item was changed at the same moment. Read it again, then decide.");
+}

@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Wreq.Core.Users;
+using Wreq.Infrastructure.Items;
 using Wreq.Infrastructure.Projects;
 using Wreq.Infrastructure.Workflows;
 
@@ -15,6 +16,14 @@ public sealed class WreqDbContext(DbContextOptions<WreqDbContext> options) : DbC
     public DbSet<WorkflowRow> Workflows => Set<WorkflowRow>();
 
     public DbSet<ProjectRow> Projects => Set<ProjectRow>();
+
+    public DbSet<ItemRow> Items => Set<ItemRow>();
+
+    public DbSet<ItemVersionRow> ItemVersions => Set<ItemVersionRow>();
+
+    public DbSet<ItemFieldValueRow> ItemFieldValues => Set<ItemFieldValueRow>();
+
+    public DbSet<StatusChangeRow> StatusChanges => Set<StatusChangeRow>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder builder) =>
         builder.Properties<DateTime>().HaveConversion<UtcMilliseconds>();
@@ -51,6 +60,46 @@ public sealed class WreqDbContext(DbContextOptions<WreqDbContext> options) : DbC
             project.HasOne(p => p.Workflow).WithMany().HasForeignKey(p => p.WorkflowId).OnDelete(DeleteBehavior.Restrict);
             project.HasOne(p => p.CreatedBy).WithMany().HasForeignKey(p => p.CreatedById).OnDelete(DeleteBehavior.Restrict);
         });
+
+        // Everything in a project is deleted with it.
+        builder.Entity<ItemRow>(item =>
+        {
+            item.HasIndex(i => i.PublicId).IsUnique();
+            item.HasIndex(i => new { i.ProjectId, i.Type, i.Number }).IsUnique();
+            item.HasOne<ProjectRow>().WithMany().HasForeignKey(i => i.ProjectId).OnDelete(DeleteBehavior.Cascade);
+            item.HasOne(i => i.CreatedBy).WithMany().HasForeignKey(i => i.CreatedById).OnDelete(DeleteBehavior.Restrict);
+            item.HasOne(i => i.UpdatedBy).WithMany().HasForeignKey(i => i.UpdatedById).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        builder.Entity<ItemVersionRow>(version =>
+        {
+            version.HasKey(v => new { v.ItemId, v.Version });
+            version.HasOne<ItemRow>().WithMany(i => i.Versions).HasForeignKey(v => v.ItemId).OnDelete(DeleteBehavior.Cascade);
+            version.HasOne(v => v.CreatedBy).WithMany().HasForeignKey(v => v.CreatedById).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        builder.Entity<ItemFieldValueRow>(value =>
+        {
+            value.HasKey(f => new { f.ItemId, f.Version, f.Field });
+            value.HasOne<ItemVersionRow>()
+                .WithMany(v => v.Fields)
+                .HasForeignKey(f => new { f.ItemId, f.Version })
+                .OnDelete(DeleteBehavior.Cascade);
+            value.ToTable(table => table.HasCheckConstraint(
+                "CK_ItemFieldValues_OneValue",
+                "(TextValue IS NOT NULL) + (IntegerValue IS NOT NULL) + (MarkdownValue IS NOT NULL) = 1"));
+        });
+
+        builder.Entity<StatusChangeRow>(change =>
+        {
+            change.HasOne<ItemVersionRow>()
+                .WithMany()
+                .HasForeignKey(c => new { c.ItemId, c.Version })
+                .OnDelete(DeleteBehavior.Cascade);
+            change.HasOne(c => c.ChangedBy).WithMany().HasForeignKey(c => c.ChangedById).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        TextSearch.Declare(builder);
     }
 
     /// <summary>Times are stored as whole numbers: milliseconds since 1970, always in UTC.</summary>

@@ -22,15 +22,12 @@ public interface IProjectService
 }
 
 public sealed class ProjectService(
-    IProjectRepository projects,
-    IWorkflowRepository workflows,
-    WorkflowDefinitions definitions,
-    TimeProvider time) : IProjectService
+    IProjectRepository projects, IWorkflowRepository workflows, ProjectLoader loader, TimeProvider time) : IProjectService
 {
     public Task<IReadOnlyList<Project>> ListAsync(CancellationToken ct) => projects.ListAsync(ct);
 
     public async Task<Result<Project>> GetAsync(string key, CancellationToken ct) =>
-        await projects.FindAsync(key, ct) is { } project ? project : NotFound(key);
+        await projects.FindAsync(key, ct) is { } project ? project : ProjectLoader.NotFound(key);
 
     public async Task<Result<Project>> CreateAsync(
         string? key, string? name, string? workflowName, int? workflowVersion, User author, CancellationToken ct)
@@ -60,17 +57,12 @@ public sealed class ProjectService(
     }
 
     public async Task<Result> DeleteAsync(string key, CancellationToken ct) =>
-        await projects.DeleteAsync(key, ct) ? Result.Success : NotFound(key);
+        await projects.DeleteAsync(key, ct) ? Result.Success : ProjectLoader.NotFound(key);
 
     public async Task<Result<DefinedWorkflow>> GetWorkflowAsync(string key, CancellationToken ct)
     {
-        if (await projects.FindAsync(key, ct) is not { } project)
-        {
-            return NotFound(key);
-        }
-
-        var stored = await workflows.FindAsync(project.Workflow.Name, project.Workflow.Version, ct);
-        return new DefinedWorkflow(project.Workflow, definitions.Of(stored!));
+        var loaded = await loader.LoadAsync(key, ct);
+        return loaded.IsSuccess ? new DefinedWorkflow(loaded.Value.Project.Workflow, loaded.Value.Workflow) : loaded.Error;
     }
 
     public async Task<Result<IReadOnlyList<ItemType>>> ListItemTypesAsync(string key, string? kind, CancellationToken ct)
@@ -118,7 +110,4 @@ public sealed class ProjectService(
 
         return null;
     }
-
-    private static Error NotFound(string key) =>
-        new(ErrorKind.NotFound, "project.notFound", $"Project '{key}' does not exist.");
 }

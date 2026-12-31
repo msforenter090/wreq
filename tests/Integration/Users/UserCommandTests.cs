@@ -77,7 +77,7 @@ public sealed class UserCommandTests : IDisposable
             agent = await server.CreateAgentTokenAsync(signIn);
         }
 
-        await _database.ExecuteAsync("CREATE TABLE Items (Id INTEGER)");
+        await _database.ExecuteAsync("CREATE TABLE Another (Id INTEGER)");
         var older = _database.PathOf("older.db");
         File.Move(_database.Path, older);
 

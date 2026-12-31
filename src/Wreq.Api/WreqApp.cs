@@ -4,11 +4,13 @@ using Wreq.Api.Auth;
 using Wreq.Api.Endpoints;
 using Wreq.Api.Http;
 using Wreq.Core.Files;
+using Wreq.Core.Items;
 using Wreq.Core.Projects;
 using Wreq.Core.Users;
 using Wreq.Core.Workflows;
 using Wreq.Infrastructure;
 using Wreq.Infrastructure.Files;
+using Wreq.Infrastructure.Items;
 using Wreq.Infrastructure.Projects;
 using Wreq.Infrastructure.Users;
 using Wreq.Infrastructure.Workflows;
@@ -57,7 +59,7 @@ public static class WreqApp
             provider.GetRequiredService<IConfiguration>().GetConnectionString("Wreq") ?? "Data Source=wreq.db",
             provider.GetRequiredService<IWebHostEnvironment>().ContentRootPath));
         services.AddDbContext<WreqDbContext>((provider, options) =>
-            options.UseSqlite(provider.GetRequiredService<DatabaseFile>().ConnectionString));
+            options.UseWreqDatabase(provider.GetRequiredService<DatabaseFile>().ConnectionString));
         services.AddScoped<DatabaseSetup>();
         services.AddScoped<UserCopy>();
         services.AddScoped<IUserRepository, UserRepository>();
@@ -73,7 +75,10 @@ public static class WreqApp
         services.AddScoped<IWorkflowRepository, WorkflowRepository>();
         services.AddScoped<IWorkflowService, WorkflowService>();
         services.AddScoped<IProjectRepository, ProjectRepository>();
+        services.AddScoped<ProjectLoader>();
         services.AddScoped<IProjectService, ProjectService>();
+        services.AddScoped<IItemRepository, ItemRepository>();
+        services.AddScoped<IItemService, ItemService>();
         return builder;
     }
 
@@ -119,5 +124,6 @@ public static class WreqApp
         v1.MapAccount();
         v1.MapWorkflows();
         v1.MapProjects();
+        v1.MapItems();
     }
 }

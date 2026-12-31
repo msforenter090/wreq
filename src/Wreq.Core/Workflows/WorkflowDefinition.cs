@@ -1,7 +1,16 @@
 namespace Wreq.Core.Workflows;
 
 /// <summary>What a workflow file declares. Everything is in the order of the file.</summary>
-public sealed record WorkflowDefinition(string Name, IReadOnlyList<ItemType> ItemTypes, IReadOnlyList<LinkType> LinkTypes);
+public sealed record WorkflowDefinition(string Name, IReadOnlyList<ItemType> ItemTypes, IReadOnlyList<LinkType> LinkTypes)
+{
+    /// <summary>A name starts with a lowercase letter, and a prefix has only uppercase ones, so they cannot be mixed up.</summary>
+    public ItemType? FindItemType(string nameOrPrefix) =>
+        ItemTypes.FirstOrDefault(type => type.Name == nameOrPrefix || type.Prefix == nameOrPrefix);
+
+    public string DescribeMissingType(string nameOrPrefix) =>
+        $"There is no item type '{nameOrPrefix}'. Possible: "
+        + $"{string.Join(", ", ItemTypes.Select(type => $"{type.Name} ({type.Prefix})"))}.";
+}
 
 public enum ItemKind
 {

@@ -65,6 +65,7 @@ items:
 
   - id: REQ-10
     type: requirement
+    status: approved
     path: ~/functional/workflows
     title: Statuses per item type
     kind: functional
@@ -83,6 +84,7 @@ items:
 
   - id: REQ-12
     type: requirement
+    status: approved
     path: ~/functional/workflows
     title: Field types
     kind: functional
@@ -178,6 +180,7 @@ items:
   # ---------------------------------------------------------------- Requirements: items
   - id: REQ-18
     type: requirement
+    status: approved
     path: ~/functional/items
     title: Create items checked against the workflow
     kind: functional
@@ -186,6 +189,7 @@ items:
 
   - id: REQ-19
     type: requirement
+    status: approved
     path: ~/functional/items
     title: Read and update an item
     kind: functional
@@ -203,6 +207,7 @@ items:
 
   - id: REQ-21
     type: requirement
+    status: approved
     path: ~/functional/items
     title: Virtual item paths
     kind: functional
@@ -212,6 +217,7 @@ items:
 
   - id: REQ-22
     type: requirement
+    status: approved
     path: ~/functional/items
     title: Search items
     kind: functional
@@ -220,6 +226,7 @@ items:
 
   - id: REQ-23
     type: requirement
+    status: approved
     path: ~/non-functional/items
     title: Field values can be queried
     kind: constraint
@@ -238,6 +245,7 @@ items:
 
   - id: REQ-3
     type: requirement
+    status: approved
     path: ~/functional/items
     title: Optimistic concurrency on edits
     kind: functional
@@ -247,6 +255,7 @@ items:
 
   - id: REQ-34
     type: requirement
+    status: approved
     path: ~/functional/items
     title: Change the status of an item
     kind: functional
@@ -621,6 +630,7 @@ items:
 
   - id: AC-11
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/workflows
     title: Initial status must be declared
     given: A workflow file with an item type whose initial status is not one of its own statuses
@@ -637,6 +647,7 @@ items:
 
   - id: AC-13
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/workflows
     title: Field values outside the declared type rejected
     given: An item type with an enum field and a whole number field with minimum 0
@@ -778,6 +789,7 @@ items:
   # ---------------------------------------------------------------- Acceptance criteria: items
   - id: AC-21
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/items
     title: New item starts in its initial status
     given: A project whose workflow gives requirements the initial status draft
@@ -786,6 +798,7 @@ items:
 
   - id: AC-22
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/items
     title: Item with missing or unknown fields rejected
     given: An item type with a required title
@@ -794,6 +807,7 @@ items:
 
   - id: AC-23
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/items
     title: Update replaces the fields and keeps the path
     given: A requirement at path `~/requirements` with a rationale
@@ -810,6 +824,7 @@ items:
 
   - id: AC-25
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/items
     title: Path is normalised
     given: A project
@@ -818,6 +833,7 @@ items:
 
   - id: AC-26
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/items
     title: Invalid path rejected
     given: A project
@@ -826,6 +842,7 @@ items:
 
   - id: AC-27
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/items
     title: Search by path includes everything below it
     given: Items at `~/req`, `~/req/functional` and `~/requirements`
@@ -834,6 +851,7 @@ items:
 
   - id: AC-28
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/items
     title: Search by field value of one type
     given: Functional requirements, non-functional requirements and acceptance criteria
@@ -842,6 +860,7 @@ items:
 
   - id: AC-29
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/items
     title: Search by field value across all types
     given: Several item types with a field of the same name
@@ -850,6 +869,7 @@ items:
 
   - id: AC-30
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/items
     title: Search on a Markdown field rejected
     given: A requirement type with the Markdown field text
@@ -858,6 +878,7 @@ items:
 
   - id: AC-31
     type: acceptanceCriterion
+    status: approved
     path: ~/non-functional/items
     title: One stored value per field
     given: An item with a string, a whole number and a Markdown field
@@ -874,6 +895,7 @@ items:
 
   - id: AC-4
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/items
     title: Stale update rejected
     given: A requirement at revision 3
@@ -906,6 +928,7 @@ items:
 
   - id: AC-47
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/items
     title: Status changed
     given: A requirement at version 1 with status draft
@@ -914,6 +937,7 @@ items:
 
   - id: AC-48
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/items
     title: Unknown status rejected
     given: A requirement type without a status named done
@@ -922,6 +946,7 @@ items:
 
   - id: AC-50
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/items
     title: Second edit of the same draft rejected
     given: Two authors have read the same draft requirement
@@ -930,6 +955,7 @@ items:
 
   - id: AC-51
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/items
     title: Stale status change rejected
     given: An author has read a requirement, and it was edited afterwards
@@ -954,6 +980,7 @@ items:
 
   - id: AC-65
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/items
     title: Update without a revision rejected
     given: A requirement
@@ -962,6 +989,7 @@ items:
 
   - id: AC-66
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/items
     title: All search conditions must hold
     given: A constraint with estimate 5 and a functional requirement with estimate 3
@@ -970,6 +998,7 @@ items:
 
   - id: AC-67
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/items
     title: Search sees only the current version
     given: A requirement whose title was changed in version 2
@@ -978,6 +1007,7 @@ items:
 
   - id: AC-89
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/items
     title: Search by words
     given: A requirement with the title Delete a project, whose text contains Übersicht
@@ -986,6 +1016,7 @@ items:
 
   - id: AC-90
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/items
     title: Search by status
     given: An approved requirement and a requirement in draft

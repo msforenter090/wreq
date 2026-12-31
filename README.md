@@ -2,7 +2,7 @@
 
 wreq keeps the requirements of a software project under control: what was agreed, how it changed, and what a change affects. It is a small, self-hosted program with an HTTP API and a database in one file. The web UI is a [program of its own](https://github.com/msforenter090/wreq-ui).
 
-**State:** being built. Users, signing in, tokens for AI agents, workflows and projects work. Items, links, seeding and the MCP server follow. What wreq has to do is in [`examples/wreq`](examples/wreq): it describes itself in the form it will read.
+**State:** being built. Users, signing in, tokens for AI agents, workflows, projects and items work. Links, seeding and the MCP server follow. What wreq has to do is in [`examples/wreq`](examples/wreq): it describes itself in the form it will read.
 
 ## What has to be installed
 
@@ -29,6 +29,16 @@ curl http://localhost:5080/v1/projects -H "Authorization: Bearer $TOKEN" \
 ```
 
 A changed file becomes the next version of the workflow. A project keeps the version it was created with.
+
+Then the project can be filled with items, and searched:
+
+```sh
+curl http://localhost:5080/v1/projects/SHOP/items -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{ "type": "REQ", "path": "~/orders", "fields": { "title": "Cancel an order", "kind": "functional", "text": "Until it is sent." } }'
+curl "http://localhost:5080/v1/projects/SHOP/items?q=order&status=draft" -H "Authorization: Bearer $TOKEN"
+```
+
+A change of an item says which `revision` it is based on, so that nobody overwrites the change of somebody else.
 
 wreq only answers requests from the same computer, because there is no HTTPS yet: on a network, passwords and tokens could be read on their way.
 

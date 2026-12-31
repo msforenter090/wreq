@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
+using Wreq.Core.Items;
 using Wreq.Core.Projects;
 using Wreq.Core.Users;
 using Wreq.Core.Workflows;
@@ -30,6 +31,8 @@ public sealed class ApiHost : WebApplicationFactory<Program>
 
     public IProjectService Projects { get; } = Substitute.For<IProjectService>();
 
+    public IItemService Items { get; } = Substitute.For<IItemService>();
+
     public Caller Ana { get; } = CallerWith(TokenKind.SignIn);
 
     public Caller Agent { get; } = CallerWith(TokenKind.Agent);
@@ -52,6 +55,7 @@ public sealed class ApiHost : WebApplicationFactory<Program>
             services.AddSingleton(Account);
             services.AddSingleton(Workflows);
             services.AddSingleton(Projects);
+            services.AddSingleton(Items);
         });
     }
 

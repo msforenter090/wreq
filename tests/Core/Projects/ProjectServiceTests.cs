@@ -24,7 +24,10 @@ public sealed class ProjectServiceTests
         _first = new WorkflowVersion(11, "small", 1, TestUsers.Now, UserRef.To(_ana));
         _second = _first with { Id = 12, Version = 2 };
         _service = new ProjectService(
-            _projects, _workflows, new WorkflowDefinitions(TestWorkflows.Reader), new FakeTimeProvider(TestUsers.Now));
+            _projects,
+            _workflows,
+            new ProjectLoader(_projects, _workflows, new WorkflowDefinitions(TestWorkflows.Reader)),
+            new FakeTimeProvider(TestUsers.Now));
         _workflows.FindAsync("small", 1, Arg.Any<CancellationToken>()).Returns(new WorkflowFile(_first, TestWorkflows.Small));
         var changed = new WorkflowFile(_second, TestWorkflows.Small.Replace("requirement:", "story:"));
         _workflows.FindAsync("small", 2, Arg.Any<CancellationToken>()).Returns(changed);
