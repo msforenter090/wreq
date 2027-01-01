@@ -134,6 +134,7 @@ items:
 
   - id: REQ-11
     type: requirement
+    status: approved
     path: ~/functional/items
     title: Suspect links stand out
     kind: functional
@@ -383,6 +384,7 @@ items:
   # ---------------------------------------------------------------- Requirements: review and history
   - id: REQ-35
     type: requirement
+    status: approved
     path: ~/functional/review
     title: Review suspect links
     kind: functional
@@ -532,10 +534,12 @@ items:
 
   - id: SCR-8
     type: screen
+    status: built
     path: ~/screens
     title: Review
     purpose: See what changed since the suspect links were last reviewed, and confirm those that still fit.
-    address: /projects/{key}/review?item={id}
+    address: /projects/{key}/review?item={id}&link={id}
+    implementation: src/Wreq.Web/Components/Pages/ReviewView.razor
 
   - id: SCR-9
     type: screen
@@ -1121,6 +1125,7 @@ items:
   # ---------------------------------------------------------------- Acceptance criteria: review and history
   - id: AC-47
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/review
     title: Suspect links listed
     given: A project with three suspect links
@@ -1129,6 +1134,7 @@ items:
 
   - id: AC-48
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/review
     title: Change since the last review shown
     given: A link that was reviewed at version 1 of a requirement whose text is different in version 2
@@ -1137,6 +1143,7 @@ items:
 
   - id: AC-49
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/review
     title: Link confirmed as valid
     given: A suspect link to a requirement whose current version is approved
@@ -1145,6 +1152,7 @@ items:
 
   - id: AC-50
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/review
     title: Link to a draft cannot be confirmed yet
     given: A suspect link to a requirement whose current version is a draft
@@ -1162,6 +1170,7 @@ items:
 
   - id: AC-56
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/review
     title: Change made during the review
     given: A suspect link in the review, whose target gets another version while it is on the screen
