@@ -65,6 +65,18 @@ public sealed class ProjectEndpointsTests : IClassFixture<ApiHost>
     }
 
     // AC-42
+    // AC-103
+    [Fact]
+    public async Task An_address_does_not_exist_without_the_version()
+    {
+        _api.Projects.ListAsync(Arg.Any<CancellationToken>()).Returns([_shop]);
+
+        var json = await (await _api.Client().GetAsync("/v1/projects", Ct)).ReadAsync(HttpStatusCode.OK);
+
+        Assert.Equal("SHOP", Assert.Single(json.GetProperty("items").EnumerateArray()).GetProperty("key").GetString());
+        await (await _api.Client().GetAsync("/projects", Ct)).ReadProblemAsync(HttpStatusCode.NotFound, "address.notFound");
+    }
+
     [Fact]
     public async Task A_project_that_does_not_exist_has_a_code()
     {

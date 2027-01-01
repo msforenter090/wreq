@@ -172,6 +172,7 @@ items:
   # ---------------------------------------------------------------- Requirements: details
   - id: REQ-15
     type: requirement
+    status: approved
     path: ~/functional/details
     title: Details beside every view
     kind: functional
@@ -317,6 +318,7 @@ items:
 
   - id: REQ-28
     type: requirement
+    status: approved
     path: ~/non-functional/platform
     title: Any workflow can be shown
     kind: constraint
@@ -390,6 +392,7 @@ items:
 
   - id: REQ-36
     type: requirement
+    status: approved
     path: ~/functional/history
     title: Version history
     kind: functional
@@ -503,10 +506,12 @@ items:
 
   - id: SCR-5
     type: screen
+    status: built
     path: ~/screens
     title: Details panel
     purpose: Read the selected item, follow and change its links, and change its status. It is beside every other view.
     address: "?item={id} in every view"
+    implementation: src/Wreq.Web/Components/Shared/ItemDetails.razor
 
   - id: SCR-6
     type: screen
@@ -534,10 +539,12 @@ items:
 
   - id: SCR-9
     type: screen
+    status: built
     path: ~/screens
     title: History
     purpose: See all versions of an item and who approved them, compare two of them, or read an old one.
-    address: /projects/{key}/history?item={id}&from={version}&to={version}
+    address: /projects/{key}/history?item={id}&from={version}&to={version}, or &version={version} to read one
+    implementation: src/Wreq.Web/Components/Pages/HistoryView.razor
 
   - id: SCR-10
     type: screen
@@ -1041,6 +1048,7 @@ items:
 
   - id: AC-39
     type: acceptanceCriterion
+    status: approved
     path: ~/non-functional/platform
     title: Project on an unknown workflow
     given: A workflow with other item types, fields and link types than those of wreq itself
@@ -1145,6 +1153,7 @@ items:
 
   - id: AC-51
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/history
     title: Two versions compared
     given: A requirement with three versions
@@ -1161,6 +1170,7 @@ items:
 
   - id: AC-57
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/history
     title: Old version read in full
     given: A requirement with three versions
@@ -1169,6 +1179,7 @@ items:
 
   - id: AC-76
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/history
     title: Approval shown in the history
     given: A requirement that Ana approved at version 1, and that is a draft at version 2 now
