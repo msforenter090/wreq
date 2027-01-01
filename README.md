@@ -4,6 +4,18 @@ wreq keeps the requirements of a software project under control: what was agreed
 
 **State:** being built. The API works, with users, workflows, projects, items, links, seed files, and an MCP server for AI agents. The web UI can sign in, manage projects, show their items as a map, a list or a tree in 3D, and change the status of an item so far. What wreq has to do is in [`examples/wreq`](examples/wreq): it describes itself in the form it reads.
 
+## This branch
+
+`main-v2` is the second version of wreq, written again from the beginning. It came to be like this:
+
+1. The first version is on the branch `main`. An AI agent built it together with the author, one step at a time. The requirements and decisions for it were kept in wreq itself.
+2. On 31 December 2026 a second agent was asked to build wreq and its web UI again. It was a trial: how does a new agent do when it starts with better conditions? It worked from what was written in wreq, which was the requirements, the decisions and the advice of the first agent, and from written answers to its questions. It was told not to look at the code of the first version. The requirements were corrected first, and the API was allowed to change.
+3. The second agent worked in repositories of its own. On 1 January 2027 its commits were copied to this one, one by one, on top of the first commit of `main`.
+
+**The main branches are never merged into one another.** `main` is version 1, `main-v2` is version 2, and a next one would be `main-v3`. They have only the first commit in common, and are different programs for the same purpose.
+
+A change of this version starts from `main-v2` and goes back to `main-v2`. GitHub suggests `main` for a pull request, so choose `main-v2` as its base. The branch `main-v2` of [wreq-ui](https://github.com/msforenter090/wreq-ui/tree/main-v2) belongs to this one.
+
 ## What has to be installed
 
 - .NET 11 SDK, with the ASP.NET Core runtime
