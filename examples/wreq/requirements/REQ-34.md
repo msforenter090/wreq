@@ -6,8 +6,8 @@ The status of the current version of an item can be changed to any status the wo
 
 ## What a status says
 
-wreq itself only looks at whether an item is in its initial status. What the others mean is up to each project.
+wreq itself only looks at two things: whether an item is in its initial status, and whether its status is an obsolete one, with which it can be removed. What the others mean is up to each project.
 
 In this project, `approved` says that the authors agree on the text. The approval by a client is something else: it belongs to a baseline, and is a planned requirement of its own.
 
-Two more things are planned: an order of the statuses, and what it means when an item no longer counts.
+Two more things are planned: an order of the statuses, and what else it means when an item is obsolete.

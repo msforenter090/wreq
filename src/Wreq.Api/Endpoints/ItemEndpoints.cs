@@ -148,6 +148,12 @@ public static class ItemEndpoints
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status409Conflict);
 
+        group.MapDelete("/{id}", RemoveAsync)
+            .WithSummary("Remove an obsolete item with its links. Say which `revision` of the item this is based on")
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
         group.MapGet("/{id}/versions", ListVersionsAsync)
             .WithSummary("All versions of an item, oldest first");
 
@@ -189,6 +195,13 @@ public static class ItemEndpoints
     private static async Task<Results<Ok<ItemAnswer>, ProblemHttpResult>> ChangeStatusAsync(
         string key, string id, ChangeStatusRequest request, HttpContext http, IItemService items, CancellationToken ct) =>
         ToAnswer(await items.ChangeStatusAsync(key, id, request.Revision, request.Status, http.Caller().User, ct));
+
+    private static async Task<Results<NoContent, ProblemHttpResult>> RemoveAsync(
+        string key, string id, int? revision, HttpContext http, IItemService items, CancellationToken ct)
+    {
+        var result = await items.RemoveAsync(key, id, revision, http.Caller().User, ct);
+        return result.IsSuccess ? TypedResults.NoContent() : result.Error.ToAnswer();
+    }
 
     private static async Task<Results<Ok<ListAnswer<ItemVersionAnswer>>, ProblemHttpResult>> ListVersionsAsync(
         string key, string id, IItemService items, CancellationToken ct)

@@ -306,6 +306,16 @@ items:
     text: { file: requirements/REQ-41.md }
     rationale: A document is too long to write in a narrow panel, or to check by switching back and forth.
 
+  - id: REQ-47
+    type: requirement
+    status: approved
+    path: ~/functional/editing
+    title: Remove an obsolete item
+    kind: functional
+    priority: should
+    text: { file: requirements/REQ-47.md }
+    rationale: Nothing brings a removed item back, so it takes two steps, and the page says first what goes with it.
+
   # ---------------------------------------------------------------- Requirements: platform
   - id: REQ-27
     type: requirement
@@ -442,15 +452,6 @@ items:
     text: { file: requirements/REQ-45.md }
     rationale: A button that always ends in an error is worse than no button. The API still checks every action.
 
-  - id: REQ-47
-    type: requirement
-    path: ~/functional/planned/editing
-    title: Delete an item
-    kind: functional
-    priority: should
-    text: { file: requirements/REQ-47.md }
-    rationale: Needs deleting in the API first.
-
   - id: REQ-38
     type: requirement
     path: ~/functional/planned/baselines
@@ -511,7 +512,7 @@ items:
     status: built
     path: ~/screens
     title: Details panel
-    purpose: Read the selected item, follow and change its links, and change its status. It is beside every other view.
+    purpose: Read the selected item, follow and change its links, change its status, and remove it when it is obsolete. It is beside every other view.
     address: "?item={id} in every view"
     implementation: src/Wreq.Web/Components/Shared/ItemDetails.razor
 
@@ -1040,6 +1041,42 @@ items:
     when: The user makes the form wide, and then narrow again
     then: The map was hidden and is back, and the typed title is still there
 
+  - id: AC-77
+    type: acceptanceCriterion
+    status: approved
+    path: ~/functional/editing
+    title: Obsolete item removed
+    given: An obsolete requirement with two links, selected on the map
+    when: The user chooses to remove it, and confirms
+    then: The page said before that two links go with it. Now the requirement is not on the map any more, and no item is selected
+
+  - id: AC-78
+    type: acceptanceCriterion
+    status: approved
+    path: ~/functional/editing
+    title: Only an obsolete item can be removed
+    given: An approved requirement
+    when: The user selects it
+    then: The details do not offer to remove it
+
+  - id: AC-79
+    type: acceptanceCriterion
+    status: approved
+    path: ~/functional/editing
+    title: Item that another one needs stays
+    given: An obsolete requirement, and the acceptance criterion AC-2 that verifies only this one
+    when: The user removes the requirement and confirms
+    then: The page names AC-2 and explains why the requirement has to stay, and it is still there
+
+  - id: AC-80
+    type: acceptanceCriterion
+    status: approved
+    path: ~/functional/editing
+    title: Item changed before it is removed
+    given: An obsolete requirement that somebody else sets back to draft while the page asks whether to remove it
+    when: The user confirms
+    then: The requirement stays, the page says that it was changed, and its details show the status draft
+
   # ---------------------------------------------------------------- Acceptance criteria: platform
   - id: AC-38
     type: acceptanceCriterion
@@ -1360,6 +1397,7 @@ links:
   - { type: implements, from: SCR-5, to: REQ-17 }
   - { type: implements, from: SCR-5, to: REQ-24 }
   - { type: implements, from: SCR-5, to: REQ-25 }
+  - { type: implements, from: SCR-5, to: REQ-47 }
   - { type: implements, from: SCR-6, to: REQ-18 }
   - { type: implements, from: SCR-6, to: REQ-19 }
   - { type: implements, from: SCR-6, to: REQ-20 }
@@ -1436,6 +1474,10 @@ links:
   - { type: verifies, from: AC-56, to: REQ-35 }
   - { type: verifies, from: AC-57, to: REQ-36 }
   - { type: verifies, from: AC-76, to: REQ-36 }
+  - { type: verifies, from: AC-77, to: REQ-47 }
+  - { type: verifies, from: AC-78, to: REQ-47 }
+  - { type: verifies, from: AC-79, to: REQ-47 }
+  - { type: verifies, from: AC-80, to: REQ-47 }
   - { type: verifies, from: AC-58, to: REQ-42 }
   - { type: verifies, from: AC-59, to: REQ-42 }
   - { type: verifies, from: AC-60, to: REQ-42 }

@@ -25,13 +25,15 @@ public enum ItemKind
     Document,
 }
 
+/// <param name="ObsoleteStatuses">Those that say that an item no longer counts. Only then can it be removed.</param>
 public sealed record ItemType(
     string Name,
     ItemKind Kind,
     string Prefix,
     IReadOnlyList<Field> Fields,
     IReadOnlyList<string> Statuses,
-    string InitialStatus)
+    string InitialStatus,
+    IReadOnlyList<string> ObsoleteStatuses)
 {
     /// <summary>The field that every item type has: a required string.</summary>
     public const string TitleField = "title";

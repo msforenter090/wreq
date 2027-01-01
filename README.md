@@ -2,7 +2,7 @@
 
 wreq keeps the requirements of a software project under control: what was agreed, how it changed, and what a change affects. It is a small, self-hosted program with an HTTP API and a database in one file. The web UI is a [program of its own](https://github.com/msforenter090/wreq-ui).
 
-**State:** being built. The API works, with users, workflows, projects, items, links, seed files, and an MCP server for AI agents. The web UI can sign in, manage projects, show their items as a map, a list or a tree in 3D, and change the status of an item so far. What wreq has to do is in [`examples/wreq`](examples/wreq): it describes itself in the form it reads.
+**State:** being built. The API works, with users, workflows, projects, items, links, seed files, and an MCP server for AI agents. In the web UI, projects, items and links can be managed too. What wreq has to do is in [`examples/wreq`](examples/wreq): it describes itself in the form it reads.
 
 ## This branch
 
@@ -76,6 +76,14 @@ curl "http://localhost:5080/v1/projects/SHOP/links?suspect=true" -H "Authorizati
 
 When the requirement gets a new version, the link is *suspect*: the criterion may not fit any more. It stays so until somebody has read both and sends `PUT /v1/projects/SHOP/links/{id}/review` with the version they have checked.
 
+An item that is no longer needed first gets a status that means *obsolete*. The workflow file says which ones do, in `obsoleteStatuses`. Then it can be removed, with its links, and the request says the `revision` too:
+
+```sh
+curl -X DELETE "http://localhost:5080/v1/projects/SHOP/items/$REQUIREMENT?revision=4" -H "Authorization: Bearer $TOKEN"
+```
+
+When another item needs it, such as an acceptance criterion that verifies only this requirement, the answer names that item, and nothing is removed. A removed item stays in the database, but nothing shows it or brings it back.
+
 ## Write a project to files
 
 A project can be written to files again, for example to compare and review it with Git, or to load it into another database:
@@ -86,7 +94,7 @@ dotnet run --project src/Wreq.Api -- export-project WREQ ../../examples/wreq
 
 The folder gets `workflow.yaml`, `seed.yaml` and a Markdown file for the main text of each item, in the form that `seed-workflow` and `seed-data` read. It has to be empty, or have the same project already. Then every text stays in the file where it was, so Git shows only what has really changed. The comment at the start of `seed.yaml` stays too. Other comments in it get lost.
 
-Only the current version of each item is written. Older versions, the history of statuses, who has changed something, and which links are in doubt are only in the database.
+Only the current version of each item is written. Removed items, older versions, the history of statuses, who has changed something, and which links are in doubt are only in the database.
 
 ## Let an AI agent read the requirements
 

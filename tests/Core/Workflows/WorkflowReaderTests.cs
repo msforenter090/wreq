@@ -15,8 +15,9 @@ public sealed class WorkflowReaderTests
               title: { type: string, required: true }
               kind: { type: enum, values: [functional, non-functional], required: true }
               estimate: { type: integer, min: -1, max: 9223372036854775807 }
-            statuses: [draft, in-review]
+            statuses: [draft, in-review, dropped]
             initialStatus: in-review
+            obsoleteStatuses: [dropped]
           testPlan:
             kind: document
             prefix: TP
@@ -40,7 +41,9 @@ public sealed class WorkflowReaderTests
 
         var requirement = workflow.ItemTypes[0];
         Assert.Equal((ItemKind.Item, "REQ", "in-review"), (requirement.Kind, requirement.Prefix, requirement.InitialStatus));
-        Assert.Equal(["draft", "in-review"], requirement.Statuses);
+        Assert.Equal(["draft", "in-review", "dropped"], requirement.Statuses);
+        Assert.Equal(["dropped"], requirement.ObsoleteStatuses);
+        Assert.Empty(workflow.ItemTypes[1].ObsoleteStatuses);
         Assert.Equal(["title", "kind", "estimate"], requirement.Fields.Select(field => field.Name));
         Assert.Equal((FieldType.String, true), (requirement.Fields[0].Type, requirement.Fields[0].IsRequired));
         Assert.Equal(FieldType.Enum, requirement.Fields[1].Type);
@@ -107,6 +110,13 @@ public sealed class WorkflowReaderTests
     [InlineData("statuses: [draft]", "statuses: []", "itemTypes.testPlan.statuses", "itemTypes.testPlan.initialStatus")]
     [InlineData("statuses: [draft]", "statuses: [draft, draft, In Review]",
         "itemTypes.testPlan.statuses[1]", "itemTypes.testPlan.statuses[2]")]
+
+    // AC-124
+    [InlineData("obsoleteStatuses: [dropped]", "obsoleteStatuses: [draft, gone]", "itemTypes.requirement.obsoleteStatuses[1]")]
+    [InlineData("obsoleteStatuses: [dropped]", "obsoleteStatuses: [dropped, in-review]", "itemTypes.requirement.obsoleteStatuses[1]")]
+    [InlineData("obsoleteStatuses: [dropped]", "obsoleteStatuses: [dropped, dropped]", "itemTypes.requirement.obsoleteStatuses[1]")]
+    [InlineData("obsoleteStatuses: [dropped]", "obsoleteStatuses: dropped", "itemTypes.requirement.obsoleteStatuses")]
+    [InlineData("    statuses: [draft, in-review, dropped]\n", "", "itemTypes.requirement.statuses")]
     [InlineData("from: testPlan", "from: plan", "linkTypes.checks.from")]
     [InlineData("from: testPlan, ", "", "linkTypes.checks.from")]
     [InlineData("suspectOnChange: true", "suspectOnChanges: true", "linkTypes.checks.suspectOnChanges")]

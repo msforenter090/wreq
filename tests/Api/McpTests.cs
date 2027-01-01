@@ -32,7 +32,8 @@ public sealed class McpTests : IClassFixture<ApiHost>, IAsyncLifetime
             new Field("text", FieldType.Markdown, IsRequired: false, [], null, null),
         ],
         ["draft", "approved"],
-        "draft");
+        "draft",
+        []);
 
     private static readonly ItemType _criterion = new(
         "acceptanceCriterion",
@@ -43,7 +44,8 @@ public sealed class McpTests : IClassFixture<ApiHost>, IAsyncLifetime
             new Field("then", FieldType.Markdown, IsRequired: true, [], null, null),
         ],
         ["draft", "approved"],
-        "draft");
+        "draft",
+        []);
 
     private static readonly LinkType _verifies = new(
         "verifies", "acceptanceCriterion", "requirement", SuspectOnChange: true, IsRequired: true);
@@ -129,7 +131,7 @@ public sealed class McpTests : IClassFixture<ApiHost>, IAsyncLifetime
     [Fact]
     public async Task A_project_is_described_with_what_can_be_searched_for()
     {
-        var document = new ItemType("testPlan", ItemKind.Document, "TP", [], ["draft"], "draft");
+        var document = new ItemType("testPlan", ItemKind.Document, "TP", [], ["draft"], "draft", []);
         _api.Projects.GetWorkflowAsync("SHOP", Arg.Any<CancellationToken>()).Returns(new DefinedWorkflow(
             new WorkflowVersion(4712, "wreq", 3, _now, _ana),
             new WorkflowDefinition("wreq", [_requirement, document], [_verifies, _derivesFrom])));

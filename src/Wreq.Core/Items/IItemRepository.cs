@@ -2,6 +2,7 @@ using Wreq.Core.Links;
 
 namespace Wreq.Core.Items;
 
+/// <summary>Only knows items that were not removed. The others are kept, but nothing reads them yet.</summary>
 public interface IItemRepository
 {
     /// <summary>The items whose current version fits, ordered by type and number.</summary>
@@ -17,10 +18,11 @@ public interface IItemRepository
     /// <summary>The paths that have items, in alphabetical order.</summary>
     Task<IReadOnlyList<PathCount>> CountByPathAsync(int projectId, CancellationToken ct);
 
+    /// <summary>Whether the project has items, or had some that were removed. Their numbers are taken too.</summary>
     Task<bool> HasAnyAsync(int projectId, CancellationToken ct);
 
     /// <summary>Stores a new item with its first version and its links, and gives it the next number of its type.</summary>
-    /// <returns>Null when the project does not exist any more.</returns>
+    /// <returns>Null when the project or an item at the end of a link does not exist any more. Then nothing is stored.</returns>
     Task<StoredItem?> AddAsync(NewItem item, CancellationToken ct);
 
     /// <returns>False when the item is not at this revision any more. Then nothing is stored.</returns>
@@ -29,6 +31,9 @@ public interface IItemRepository
     /// <summary>Changes the status of the current version, and adds the change to the history.</summary>
     /// <returns>False when the item is not at this revision any more. Then nothing is stored.</returns>
     Task<bool> ChangeStatusAsync(ItemStatusUpdate update, CancellationToken ct);
+
+    /// <summary>Marks the item and all its links as removed.</summary>
+    Task<ItemRemoval> RemoveAsync(RemovedItem item, CancellationToken ct);
 
     /// <summary>All versions, oldest first.</summary>
     Task<IReadOnlyList<ItemVersion>> ListVersionsAsync(int itemId, CancellationToken ct);
@@ -71,6 +76,18 @@ public sealed record ItemUpdate(
 /// <param name="Revision">The revision that the change is based on.</param>
 public sealed record ItemStatusUpdate(
     int ItemId, int Revision, int Version, string From, string To, DateTime ChangedAtUtc, int ChangedById);
+
+/// <param name="Revision">The revision that the removal is based on.</param>
+/// <param name="RequiredLinkTypes">Link types of which an item at the start always needs one, and that can lead to this item.</param>
+public sealed record RemovedItem(
+    int ItemId, int Revision, IReadOnlyList<string> RequiredLinkTypes, DateTime RemovedAtUtc, int RemovedById);
+
+/// <param name="IsRemoved">When this is false, nothing was stored.</param>
+/// <param name="NeededBy">
+/// The items that would lose their last link of a required type, ordered by type and number. When nothing was stored and there are
+/// none, the item is not at this revision any more.
+/// </param>
+public sealed record ItemRemoval(bool IsRemoved, IReadOnlyList<ItemNumber> NeededBy);
 
 /// <summary>What to search for. Everything has to hold.</summary>
 /// <param name="Types">The names of the types that can match.</param>

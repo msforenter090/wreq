@@ -3,6 +3,7 @@ using Wreq.Core.Users;
 
 namespace Wreq.Infrastructure.Items;
 
+/// <summary>An item, also after it was removed.</summary>
 public sealed class ItemRow
 {
     public int Id { get; init; }
@@ -32,6 +33,10 @@ public sealed class ItemRow
     public required int UpdatedById { get; init; }
 
     public User UpdatedBy { get; init; } = null!;
+
+    public DateTime? RemovedAtUtc { get; init; }
+
+    public int? RemovedById { get; init; }
 
     public List<ItemVersionRow> Versions { get; init; } = [];
 

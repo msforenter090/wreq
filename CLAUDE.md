@@ -39,7 +39,8 @@ What wreq must do is in `examples/wreq/seed.yaml` and `examples/wreq/requirement
 - An endpoint is closed until it says otherwise: it needs a token, and an agent can only send GET. `EveryEndpointTests` goes through all endpoints. A new exception has to be added there on purpose.
 - An item is overwritten only while its version is open, which means that it has never left its initial status. The status alone does not say so. Use `IsOpen`.
 - Whether a link is suspect follows from two versions (`TypedLink.IsSuspect`). It is never stored, so it cannot be wrong.
-- `Links` also has the removed ones. Start from `Active` in `LinkRepository`.
+- `Items` and `Links` also have the removed ones. Start from `ActiveItems` and `ActiveLinks`, except for what has to know the removed ones too, such as the next number.
+- Names of statuses are never in the code. Which ones let an item be removed is in the workflow (`ObsoleteStatuses`).
 - SQLite compares only the letters A to Z without regard to case, and its `LIKE` does so for paths too. Search texts with `TextSearch.Contains`, and compare paths as a range.
 - A rule that holds for the API and for seeding is there once: `FieldCheck`, `ItemPath`, `LinkCheck`, `NewProjectCheck`. `SeedService` only adds what is special about a file.
 - `SeedWriter` is the opposite of `SeedReader`. It does not know the rules of YAML for quotes: it reads each value again, and takes a form that gives the same. What can be stored has to survive export and seeding, so when an item gets something new, both need it.

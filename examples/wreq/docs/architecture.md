@@ -61,7 +61,7 @@ Every address starts with `/v1`. The endpoints are mapped in one group, so a ver
 |---|---|
 | `Workflows` | Each version of each workflow file |
 | `Projects` | Each project, with the workflow version it is pinned to |
-| `Items` | Each item, with its current version and its revision |
+| `Items` | Each item, also removed ones, with its current version and its revision |
 | `ItemVersions` | Each version of an item, with its status, and whether it is still open |
 | `ItemFieldValues` | Each field of a version, in the column for its type |
 | `StatusChanges` | Each change of a status, with who made it and when |
@@ -78,7 +78,7 @@ Every item has a revision that goes up with each change. A change says which rev
 - Workflow versions
 - Versions of an item, once it has left its initial status
 - Changes of a status
-- Links: a removed one is only marked
+- Items and links: a removed one is only marked. So the number of an item is never used again
 - Users: they are made inactive, because old versions name them
 
 The one exception is deleting a whole project: that removes its items with all versions and changes of their status, and its links, but no workflow version.

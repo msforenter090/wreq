@@ -5,7 +5,7 @@ The API checks for every request whether the role of the user allows it.
 | Read items, their versions and links | Yes | Yes | Yes |
 | Create and change items, their path and status | | Yes | |
 | Add and remove links, review suspect links | | Yes | |
-| Delete items | | Yes | |
+| Remove obsolete items | | Yes | |
 | Make a baseline | | Yes | |
 | Comment on a baseline | Yes | Yes | |
 | Approve or reject a baseline | Yes | | |
@@ -17,7 +17,7 @@ The API checks for every request whether the role of the user allows it.
 - The API decides. That a client such as the web UI does not offer an action is only a help for the user.
 - An administrator who also writes requirements gets the role of author in that project.
 
-Some of these actions do not exist yet: deleting items, baselines and approvals are requirements of their own.
+Some of these actions do not exist yet: baselines and approvals are requirements of their own.
 
 ## Open questions
 

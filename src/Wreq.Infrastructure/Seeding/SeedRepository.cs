@@ -76,7 +76,7 @@ public sealed class SeedRepository(WreqDbContext db, ILinkRepository links) : IS
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         return await db.Projects.AnyAsync(p => p.Id == projectId, ct)
             ? new ProjectContent(
-                await ItemRepository.ReadAsync(db.Items.Where(i => i.ProjectId == projectId).OrderBy(i => i.Id), ct),
+                await ItemRepository.ReadAsync(db.ActiveItems.Where(i => i.ProjectId == projectId).OrderBy(i => i.Id), ct),
                 await links.ListAsync(projectId, type: null, itemId: null, ct))
             : null;
     }

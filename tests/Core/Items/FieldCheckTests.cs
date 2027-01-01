@@ -16,7 +16,8 @@ public sealed class FieldCheckTests
             new Field("text", FieldType.Markdown, false, [], null, null),
         ],
         ["draft"],
-        "draft");
+        "draft",
+        []);
 
     [Fact]
     public void Each_value_is_read_as_the_type_of_its_field()

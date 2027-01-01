@@ -36,8 +36,8 @@ public sealed class LinkEndpointsTests : IClassFixture<ApiHost>
                 null,
                 null),
             new LinkType("verifies", "acceptanceCriterion", "requirement", SuspectOnChange: true, IsRequired: true),
-            new ItemType("acceptanceCriterion", ItemKind.Item, "AC", [], ["draft"], "draft"),
-            new ItemType("requirement", ItemKind.Item, "REQ", [], ["draft"], "draft"));
+            new ItemType("acceptanceCriterion", ItemKind.Item, "AC", [], ["draft"], "draft", []),
+            new ItemType("requirement", ItemKind.Item, "REQ", [], ["draft"], "draft", []));
     }
 
     // AC-24

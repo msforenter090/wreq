@@ -66,6 +66,20 @@ public sealed class SeedRepositoryTests : IAsyncLifetime
         Assert.Equal(1, await _db.Items.CountAsync(Ct));
     }
 
+    // AC-124
+    [Fact]
+    public async Task A_project_whose_only_item_was_removed_is_left_alone()
+    {
+        var id = (await _projects.AddAsync(_seed.Project, Ct))!.Value;
+        var items = new ItemRepository(_db);
+        var item = await items.AddAsync(
+            new NewItem(id, Guid.NewGuid(), "requirement", "~", "draft", _fields, [], _now, _seed.Project.CreatedById), Ct);
+        Assert.True((await items.RemoveAsync(new(item!.Id, 1, [], _now, _seed.Project.CreatedById), Ct)).IsRemoved);
+
+        Assert.False(await _seeds.AddAsync(_seed with { ExistingId = id }, Ct));
+        Assert.Equal(1, await _db.Items.CountAsync(Ct));
+    }
+
     [Fact]
     public async Task A_project_that_was_deleted_meanwhile_is_not_made_again()
     {

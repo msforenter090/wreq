@@ -10,7 +10,7 @@ public sealed class ItemRepository(WreqDbContext db) : IItemRepository
 {
     public async Task<IReadOnlyList<Item>> SearchAsync(int projectId, ItemFilter filter, CancellationToken ct)
     {
-        var items = db.Items.Where(i => i.ProjectId == projectId && filter.Types.Contains(i.Type));
+        var items = db.ActiveItems.Where(i => i.ProjectId == projectId && filter.Types.Contains(i.Type));
 
         if (filter.Path is { } path)
         {
@@ -52,22 +52,22 @@ public sealed class ItemRepository(WreqDbContext db) : IItemRepository
     }
 
     public async Task<Item?> FindAsync(int projectId, Guid publicId, CancellationToken ct) =>
-        (await ReadAsync(db.Items.Where(i => i.ProjectId == projectId && i.PublicId == publicId), ct)).SingleOrDefault();
+        (await ReadAsync(db.ActiveItems.Where(i => i.ProjectId == projectId && i.PublicId == publicId), ct)).SingleOrDefault();
 
     public async Task<Item?> FindByNumberAsync(int projectId, ItemNumber number, CancellationToken ct) =>
         (await ReadAsync(
-            db.Items.Where(i => i.ProjectId == projectId && i.Type == number.Type && i.Number == number.Number), ct)).SingleOrDefault();
+            db.ActiveItems.Where(i => i.ProjectId == projectId && i.Type == number.Type && i.Number == number.Number), ct)).SingleOrDefault();
 
     public Task<IReadOnlyList<Item>> ListAsync(int projectId, IReadOnlyCollection<int> itemIds, CancellationToken ct) => ReadAsync(
 
         // As one parameter, because there can be more of them than a statement can have.
-        db.Items
+        db.ActiveItems
             .Where(i => i.ProjectId == projectId && EF.Parameter(itemIds).Contains(i.Id))
             .OrderBy(i => i.Type)
             .ThenBy(i => i.Number),
         ct);
 
-    public async Task<IReadOnlyList<PathCount>> CountByPathAsync(int projectId, CancellationToken ct) => await db.Items
+    public async Task<IReadOnlyList<PathCount>> CountByPathAsync(int projectId, CancellationToken ct) => await db.ActiveItems
         .Where(i => i.ProjectId == projectId)
         .GroupBy(i => i.Path)
         .OrderBy(group => group.Key)
@@ -78,13 +78,17 @@ public sealed class ItemRepository(WreqDbContext db) : IItemRepository
 
     public async Task<StoredItem?> AddAsync(NewItem item, CancellationToken ct)
     {
-        // The transaction has the write lock from its start. So the project stays, and nobody else takes the number.
+        // The transaction has the write lock from its start. So the project and the linked items stay, and nobody else takes the
+        // number.
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
-        if (!await db.Projects.AnyAsync(p => p.Id == item.ProjectId, ct))
+        var targets = item.Links.Select(link => link.ToItemId).Distinct().ToList();
+        if (!await db.Projects.AnyAsync(p => p.Id == item.ProjectId, ct)
+            || await db.ActiveItems.CountAsync(i => EF.Parameter(targets).Contains(i.Id), ct) < targets.Count)
         {
             return null;
         }
 
+        // Also of the removed ones, because a number is never used again.
         var highest = await db.Items
             .Where(i => i.ProjectId == item.ProjectId && i.Type == item.Type)
             .MaxAsync(i => (int?)i.Number, ct) ?? 0;
@@ -119,7 +123,7 @@ public sealed class ItemRepository(WreqDbContext db) : IItemRepository
     public async Task<bool> UpdateAsync(ItemUpdate update, CancellationToken ct)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
-        var changed = await db.Items
+        var changed = await db.ActiveItems
             .Where(i => i.Id == update.ItemId && i.Revision == update.Revision)
             .ExecuteUpdateAsync(
                 item => item
@@ -165,7 +169,7 @@ public sealed class ItemRepository(WreqDbContext db) : IItemRepository
     public async Task<bool> ChangeStatusAsync(ItemStatusUpdate update, CancellationToken ct)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
-        var changed = await db.Items
+        var changed = await db.ActiveItems
             .Where(i => i.Id == update.ItemId && i.Revision == update.Revision)
             .ExecuteUpdateAsync(
                 item => item
@@ -195,6 +199,49 @@ public sealed class ItemRepository(WreqDbContext db) : IItemRepository
         db.ChangeTracker.Clear();
         await transaction.CommitAsync(ct);
         return true;
+    }
+
+    public async Task<ItemRemoval> RemoveAsync(RemovedItem item, CancellationToken ct)
+    {
+        // The transaction has the write lock from its start, so no link can be added or removed until the end. When it is not
+        // committed, everything stays as it was.
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        var removed = await db.ActiveItems
+            .Where(i => i.Id == item.ItemId && i.Revision == item.Revision)
+            .ExecuteUpdateAsync(
+                row => row
+                    .SetProperty(i => i.RemovedAtUtc, item.RemovedAtUtc)
+                    .SetProperty(i => i.RemovedById, item.RemovedById),
+                ct);
+        if (removed == 0)
+        {
+            return new ItemRemoval(false, []);
+        }
+
+        var links = db.ActiveLinks.Where(l => l.FromItemId == item.ItemId || l.ToItemId == item.ItemId);
+        var neededBy = await links
+            .Where(l => l.ToItemId == item.ItemId
+                && item.RequiredLinkTypes.Contains(l.Type)
+                && !db.ActiveLinks.Any(other => other.Type == l.Type
+                    && other.FromItemId == l.FromItemId
+                    && other.ToItemId != item.ItemId))
+            .Select(l => new { l.From.Type, l.From.Number })
+            .Distinct()
+            .OrderBy(from => from.Type)
+            .ThenBy(from => from.Number)
+            .ToListAsync(ct);
+        if (neededBy.Count > 0)
+        {
+            return new ItemRemoval(false, [.. neededBy.Select(from => new ItemNumber(from.Type, from.Number))]);
+        }
+
+        await links.ExecuteUpdateAsync(
+            row => row
+                .SetProperty(l => l.RemovedAtUtc, item.RemovedAtUtc)
+                .SetProperty(l => l.RemovedById, item.RemovedById),
+            ct);
+        await transaction.CommitAsync(ct);
+        return new ItemRemoval(true, []);
     }
 
     public async Task<IReadOnlyList<ItemVersion>> ListVersionsAsync(int itemId, CancellationToken ct) => await db.ItemVersions

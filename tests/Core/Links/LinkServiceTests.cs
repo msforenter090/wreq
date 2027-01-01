@@ -126,7 +126,8 @@ public sealed class LinkServiceTests
 
         var error = (await CreateAsync("verifies", _criterion, _requirement)).Error!;
         Assert.Equal((ErrorKind.Conflict, "link.exists"), (error.Kind, error.Code));
-        Assert.Equal("project.notFound", (await CreateAsync("verifies", _criterion, _requirement)).Error?.Code);
+        error = (await CreateAsync("verifies", _criterion, _requirement)).Error!;
+        Assert.Equal((ErrorKind.Conflict, "link.itemGone"), (error.Kind, error.Code));
     }
 
     // AC-2: suspect is decided by the target, and only for link types that say so

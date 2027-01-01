@@ -24,7 +24,8 @@ public sealed class ApiUser(HttpClient http)
     public async Task<JsonElement> PutAsync(string address, object body, HttpStatusCode expected = HttpStatusCode.OK) =>
         await ReadAsync(await http.PutAsJsonAsync(address, body, Ct), expected);
 
-    public async Task DeleteAsync(string address) => await ReadAsync(await http.DeleteAsync(address, Ct), HttpStatusCode.NoContent);
+    public async Task<JsonElement> DeleteAsync(string address, HttpStatusCode expected = HttpStatusCode.NoContent) =>
+        await ReadAsync(await http.DeleteAsync(address, Ct), expected);
 
     public async Task UploadWorkflowAsync(string file) => await ReadAsync(
         await http.PostAsync("/v1/workflows", new StringContent(file, Encoding.UTF8, "application/yaml"), Ct), HttpStatusCode.Created);

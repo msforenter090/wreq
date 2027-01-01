@@ -21,8 +21,18 @@ public sealed class ItemServiceTests
             fields:
               title: { type: string, required: true }
               rationale: { type: markdown }
-            statuses: [draft, approved]
+            statuses: [draft, approved, dropped, replaced]
             initialStatus: draft
+            obsoleteStatuses: [dropped, replaced]
+          acceptanceCriterion:
+            prefix: AC
+            fields: { title: { type: string, required: true } }
+            statuses: [draft]
+            initialStatus: draft
+        linkTypes:
+          verifies: { from: acceptanceCriterion, to: requirement, required: true }
+          mentions: { from: acceptanceCriterion, to: requirement }
+          derivesFrom: { from: requirement, to: requirement }
         """;
 
     private static readonly DateTime _created = TestUsers.Now.AddDays(-7);
@@ -48,6 +58,7 @@ public sealed class ItemServiceTests
         _items.AddAsync(default!, default).ReturnsForAnyArgs(new StoredItem(40, 8));
         _items.UpdateAsync(default!, default).ReturnsForAnyArgs(true);
         _items.ChangeStatusAsync(default!, default).ReturnsForAnyArgs(true);
+        _items.RemoveAsync(default!, default).ReturnsForAnyArgs(new ItemRemoval(true, []));
     }
 
     // AC-21, AC-92, AC-106
@@ -252,6 +263,101 @@ public sealed class ItemServiceTests
         await _items.DidNotReceiveWithAnyArgs().ChangeStatusAsync(default!, default);
     }
 
+    // AC-118
+    [Theory]
+    [InlineData("dropped")]
+    [InlineData("replaced")]
+    public async Task An_obsolete_item_is_removed(string status)
+    {
+        var id = Stored(version: 2, status, isOpen: false);
+
+        Assert.True((await _service.RemoveAsync("SHOP", id, 3, _ben, Ct)).IsSuccess);
+
+        // Of the link types, only the one that a criterion always needs can keep the item here.
+        await _items.Received(1).RemoveAsync(
+            Arg.Is<RemovedItem>(r => r.ItemId == 40
+                && r.Revision == 3
+                && r.RequiredLinkTypes.SequenceEqual(new[] { "verifies" })
+                && r.RemovedAtUtc == TestUsers.Now
+                && r.RemovedById == _ben.Id),
+            Arg.Any<CancellationToken>());
+    }
+
+    // AC-119
+    [Theory]
+    [InlineData("draft")]
+    [InlineData("approved")]
+    public async Task An_item_that_is_not_obsolete_stays(string status)
+    {
+        var id = Stored(version: 1, status, isOpen: status == "draft");
+
+        var error = (await _service.RemoveAsync("SHOP", id, 3, _ben, Ct)).Error!;
+
+        Assert.Equal((ErrorKind.Conflict, "item.notObsolete"), (error.Kind, error.Code));
+        Assert.Equal($"REQ-8 has the status '{status}'. It can only be removed with one of these: dropped, replaced.", error.Message);
+        await _items.DidNotReceiveWithAnyArgs().RemoveAsync(default!, default);
+    }
+
+    // AC-119
+    [Fact]
+    public async Task Without_obsolete_statuses_in_the_workflow_an_item_stays()
+    {
+        var item = Item(1, "draft", isOpen: false) with { Type = "acceptanceCriterion" };
+        _items.FindAsync(5, item.PublicId, Arg.Any<CancellationToken>()).Returns(item);
+
+        var error = (await _service.RemoveAsync("SHOP", item.PublicId.ToString(), 3, _ben, Ct)).Error!;
+
+        Assert.Equal("item.notObsolete", error.Code);
+        Assert.Contains("The workflow does not say with which status", error.Message);
+        await _items.DidNotReceiveWithAnyArgs().RemoveAsync(default!, default);
+    }
+
+    // AC-121
+    [Theory]
+    [InlineData(new[] { 3 }, "REQ-8 has to stay, because AC-3 needs its link to it. Link it to another item first, or remove it too.")]
+    [InlineData(new[] { 3, 12 },
+        "REQ-8 has to stay, because AC-3, AC-12 need their links to it. Link them to another item first, or remove them too.")]
+    public async Task An_item_that_others_need_stays_and_they_are_named(int[] criteria, string message)
+    {
+        var id = Stored(version: 1, "dropped", isOpen: false);
+        _items.RemoveAsync(default!, default).ReturnsForAnyArgs(
+            new ItemRemoval(false, [.. criteria.Select(number => new ItemNumber("acceptanceCriterion", number))]));
+
+        var error = (await _service.RemoveAsync("SHOP", id, 3, _ben, Ct)).Error!;
+
+        Assert.Equal((ErrorKind.Conflict, "item.needed", message), (error.Kind, error.Code, error.Message));
+    }
+
+    // AC-123
+    [Fact]
+    public async Task Removing_needs_the_current_revision()
+    {
+        var id = Stored(version: 1, "dropped", isOpen: false);
+
+        Assert.Equal(["revision"], (await _service.RemoveAsync("SHOP", id, null, _ben, Ct)).Error!.Problems!.Keys);
+        Assert.Equal("item.staleRevision", (await _service.RemoveAsync("SHOP", id, 2, _ben, Ct)).Error?.Code);
+        await _items.DidNotReceiveWithAnyArgs().RemoveAsync(default!, default);
+
+        _items.RemoveAsync(default!, default).ReturnsForAnyArgs(new ItemRemoval(false, []));
+        Assert.Equal("item.concurrentUpdate", (await _service.RemoveAsync("SHOP", id, 3, _ben, Ct)).Error?.Code);
+    }
+
+    // AC-125
+    [Fact]
+    public async Task A_new_item_whose_target_was_removed_meanwhile_is_a_conflict()
+    {
+        var target = new LinkEnd(41, Guid.NewGuid(), "requirement", 9, "Old", 1, "dropped", 1);
+        _links.FindEndsAsync(5, default!, default).ReturnsForAnyArgs([target]);
+        _items.AddAsync(default!, default).ReturnsForAnyArgs((StoredItem?)null);
+
+        var links = new Dictionary<string, IReadOnlyList<string?>?> { ["verifies"] = [target.PublicId.ToString()] };
+        var content = new ItemContent(null, new Dictionary<string, object?> { ["title"] = "Checks" });
+        var error = (await _service.CreateAsync("SHOP", "AC", content, links, _ben, Ct)).Error!;
+
+        Assert.Equal((ErrorKind.Conflict, "link.itemGone"), (error.Kind, error.Code));
+        Assert.Equal("project.notFound", (await _service.CreateAsync("SHOP", "REQ", Content("x"), null, _ben, Ct)).Error?.Code);
+    }
+
     [Theory]
     [InlineData("REQ-8")]
     [InlineData("7f0c4e0e-6d0a-4b8e-9a53-0b9e2f0f5a11")]
@@ -262,6 +368,7 @@ public sealed class ItemServiceTests
         Assert.Equal("item.notFound", (await _service.GetAsync("SHOP", id, Ct)).Error?.Code);
         Assert.Equal("item.notFound", (await _service.UpdateAsync("SHOP", id, 1, Content("x"), _ben, Ct)).Error?.Code);
         Assert.Equal("item.notFound", (await _service.ChangeStatusAsync("SHOP", id, 1, "draft", _ben, Ct)).Error?.Code);
+        Assert.Equal("item.notFound", (await _service.RemoveAsync("SHOP", id, 1, _ben, Ct)).Error?.Code);
         Assert.Equal("item.notFound", (await _service.ListVersionsAsync("SHOP", id, Ct)).Error?.Code);
         Assert.Equal("item.notFound", (await _service.GetVersionAsync("SHOP", id, "1", Ct)).Error?.Code);
         Assert.Equal("item.notFound", (await _service.ListStatusChangesAsync("SHOP", id, Ct)).Error?.Code);
@@ -272,6 +379,7 @@ public sealed class ItemServiceTests
     {
         Assert.Equal("project.notFound", (await _service.SearchAsync("NONE", [], Ct)).Error?.Code);
         Assert.Equal("project.notFound", (await _service.GetAsync("NONE", "x", Ct)).Error?.Code);
+        Assert.Equal("project.notFound", (await _service.RemoveAsync("NONE", "x", 1, _ben, Ct)).Error?.Code);
         Assert.Equal("project.notFound", (await _service.CreateAsync("NONE", "REQ", Content("x"), null, _ben, Ct)).Error?.Code);
     }
 

@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Wreq.Core.Items;
+using Wreq.Core.Links;
 using Wreq.Core.Projects;
 using Wreq.Core.Workflows;
 using Wreq.Infrastructure;
@@ -71,6 +72,55 @@ public sealed class ItemRepositoryTests : IAsyncLifetime
         await new ProjectRepository(_db).DeleteAsync("SHOP", Ct);
 
         Assert.Null(await _items.AddAsync(_item, Ct));
+    }
+
+    // AC-123
+    [Fact]
+    public async Task A_removal_that_overlooks_a_change_is_not_stored()
+    {
+        var id = (await _items.AddAsync(_item, Ct))!.Id;
+        Assert.True(await _items.ChangeStatusAsync(new(id, 1, 1, "obsolete", "draft", _now, _userId), Ct));
+
+        var removal = await _items.RemoveAsync(new(id, 1, [], _now, _userId), Ct);
+
+        Assert.Equal((false, 0), (removal.IsRemoved, removal.NeededBy.Count));
+        Assert.NotNull(await _items.FindAsync(_projectId, _item.PublicId, Ct));
+    }
+
+    // AC-118
+    [Fact]
+    public async Task An_item_that_was_removed_meanwhile_stays_as_it_was()
+    {
+        var id = (await _items.AddAsync(_item, Ct))!.Id;
+        Assert.True((await _items.RemoveAsync(new(id, 1, [], _now, _userId), Ct)).IsRemoved);
+
+        Assert.False(await _items.UpdateAsync(new(id, 1, "~/new", 1, null, _fields, _now, _userId), Ct));
+        Assert.False(await _items.ChangeStatusAsync(new(id, 1, 1, "draft", "approved", _now, _userId), Ct));
+        Assert.False((await _items.RemoveAsync(new(id, 1, [], _now.AddDays(1), _userId), Ct)).IsRemoved);
+
+        var stored = await _db.Items.AsNoTracking().SingleAsync(Ct);
+        Assert.Equal(("~", 1, _now), (stored.Path, stored.Revision, stored.RemovedAtUtc));
+        Assert.Empty(await _items.ListAsync(_projectId, [id], Ct));
+        Assert.Empty(await _items.CountByPathAsync(_projectId, Ct));
+        Assert.Null(await _items.FindByNumberAsync(_projectId, new ItemNumber("requirement", 1), Ct));
+    }
+
+    // AC-125
+    [Fact]
+    public async Task A_new_item_that_links_to_one_removed_meanwhile_is_not_stored()
+    {
+        var gone = (await _items.AddAsync(_item, Ct))!.Id;
+        var stays = (await _items.AddAsync(_item with { PublicId = Guid.NewGuid() }, Ct))!.Id;
+        await _items.RemoveAsync(new(gone, 1, [], _now, _userId), Ct);
+        NewItem LinkedTo(params int[] targets) => _item with
+        {
+            PublicId = Guid.NewGuid(),
+            Links = [.. targets.Select(target => new NewItemLink(Guid.NewGuid(), $"to-{target}", target, 1))],
+        };
+
+        Assert.Null(await _items.AddAsync(LinkedTo(stays, gone), Ct));
+        Assert.NotNull(await _items.AddAsync(LinkedTo(stays), Ct));
+        Assert.Equal(1, await _db.Links.CountAsync(Ct));
     }
 
     public async ValueTask DisposeAsync()

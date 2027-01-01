@@ -4,6 +4,7 @@
 #
 # Rules (schema version 2):
 # - every item type has its own statuses and initial status
+# - obsoleteStatuses (optional): the statuses that say that an item no longer counts. Only with one of them can it be removed
 # - every item type needs a field  title: { type: string, required: true }
 # - field types: string, markdown, enum (with values), integer (whole numbers, 64-bit; optional min and max,
 #   with min <= max). values is only allowed on enum fields, min and max only on integer fields
@@ -36,6 +37,7 @@ itemTypes:
       rationale: { type: markdown }
     statuses: [draft, in-review, approved, obsolete]
     initialStatus: draft
+    obsoleteStatuses: [obsolete]
 
   acceptanceCriterion:
     prefix: AC
@@ -46,6 +48,7 @@ itemTypes:
       then:  { type: markdown, required: true }
     statuses: [draft, in-review, approved, obsolete]
     initialStatus: draft
+    obsoleteStatuses: [obsolete]
 
   # Describes a test; whether it passes is recorded per run, not as a status.
   behavioralTest:
@@ -59,6 +62,7 @@ itemTypes:
       implementation: { type: string }   # the test in the code, e.g. tests/Core/Projects/ProjectServiceTests.cs::Name
     statuses: [draft, ready, automated, obsolete]
     initialStatus: draft
+    obsoleteStatuses: [obsolete]
 
   # Documents: free-standing Markdown documents; the content is in the field text.
   testStrategy:
@@ -69,6 +73,7 @@ itemTypes:
       text:  { type: markdown, required: true }
     statuses: [draft, in-review, approved, obsolete]
     initialStatus: draft
+    obsoleteStatuses: [obsolete]
 
   testPlan:
     kind: document
@@ -78,6 +83,7 @@ itemTypes:
       text:  { type: markdown, required: true }
     statuses: [draft, in-review, approved, obsolete]
     initialStatus: draft
+    obsoleteStatuses: [obsolete]
 
   # Results of one test run, written up as a document.
   testReport:
@@ -90,6 +96,7 @@ itemTypes:
       environment: { type: string }   # where the tests ran, e.g. local, ci, staging
     statuses: [draft, final, obsolete]
     initialStatus: draft
+    obsoleteStatuses: [obsolete]
 
   # What the product is for, for whom, and what is out of scope; usually one per project.
   visionAndScope:
@@ -100,6 +107,7 @@ itemTypes:
       text:  { type: markdown, required: true }
     statuses: [draft, in-review, approved, obsolete]
     initialStatus: draft
+    obsoleteStatuses: [obsolete]
 
   # Architecture or detailed design of a part of the system.
   designDocument:
@@ -110,6 +118,7 @@ itemTypes:
       text:  { type: markdown, required: true }
     statuses: [draft, in-review, approved, obsolete]
     initialStatus: draft
+    obsoleteStatuses: [obsolete]
 
   # The environments (dev, test, staging, production): how to access them, how to set them up
   # (databases, filling them with data, where the binaries come from) and how to deploy to them.
@@ -123,6 +132,7 @@ itemTypes:
       text:  { type: markdown, required: true }
     statuses: [draft, in-review, approved, obsolete]
     initialStatus: draft
+    obsoleteStatuses: [obsolete]
 
   # Architecture decision record (ADR): one decision, why it was made and what follows from it.
   decision:
@@ -135,6 +145,7 @@ itemTypes:
       alternatives: { type: markdown }
     statuses: [proposed, accepted, rejected, deprecated, superseded]
     initialStatus: proposed
+    obsoleteStatuses: [rejected, deprecated, superseded]
 
 linkTypes:
   verifies:    { from: acceptanceCriterion, to: requirement, suspectOnChange: true, required: true }

@@ -96,7 +96,8 @@ public sealed class SeedService(
             return new Error(
                 ErrorKind.Conflict,
                 "seed.projectNotEmpty",
-                $"The project '{project.Key}' already has items. Only an empty project can be filled. Nothing was stored.");
+                $"The project '{project.Key}' already has items, or had some. Only a project that never had any can be filled. "
+                + "Nothing was stored.");
         }
 
         return project.Workflow.Id == wanted.Id

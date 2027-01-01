@@ -290,6 +290,16 @@ items:
     text: { file: requirements/REQ-55.md }
     rationale: Who approved version 2, and when, is a central question for a tool about requirements. The approval by clients builds on it.
 
+  - id: REQ-40
+    type: requirement
+    status: approved
+    path: ~/functional/items
+    title: Remove an obsolete item
+    kind: functional
+    priority: should
+    text: { file: requirements/REQ-40.md }
+    rationale: What was dropped should not be in the way for ever. Because an item has to be obsolete first, one wrong click does not lose it.
+
   # ---------------------------------------------------------------- Requirements: links
   - id: REQ-24
     type: requirement
@@ -534,15 +544,6 @@ items:
     priority: should
     text: { file: requirements/REQ-35.md }
     rationale: Today the versions of an item form a straight line. How branches are named, chosen as current and merged is still to be decided.
-
-  - id: REQ-40
-    type: requirement
-    path: ~/functional/planned/items
-    title: Delete items
-    kind: functional
-    priority: should
-    text: { file: requirements/REQ-40.md }
-    rationale: Until then an item can only be set to a status such as obsolete. What happens to its versions and links is still to be decided.
 
   - id: REQ-41
     type: requirement
@@ -808,6 +809,15 @@ items:
     given: A workflow with versions 1 and 2
     when: A client reads version 1
     then: Its item types, fields, statuses and link types are returned, as they are in version 1
+
+  - id: AC-124
+    type: acceptanceCriterion
+    status: approved
+    path: ~/functional/workflows
+    title: Obsolete statuses checked
+    given: A workflow file with an item type whose `obsoleteStatuses` has its initial status, or one it does not declare
+    when: An author uploads it
+    then: The API responds 400 with an error at the place of that status
 
   # ---------------------------------------------------------------- Acceptance criteria: projects
   - id: AC-5
@@ -1179,6 +1189,69 @@ items:
     given: A requirement that was approved by Ana
     when: Ben sets it back to draft
     then: Its history has both changes, the one of Ana first
+
+  - id: AC-118
+    type: acceptanceCriterion
+    status: approved
+    path: ~/functional/items
+    title: Removed item is gone but kept
+    given: An obsolete requirement REQ-2 with two versions
+    when: Ana removes it
+    then: The API responds 204, and the item is not found any more by its id, its number, a search or in an export. The database still has its versions and the history of its status, and that Ana removed it and when
+
+  - id: AC-119
+    type: acceptanceCriterion
+    status: approved
+    path: ~/functional/items
+    title: Item that is not obsolete stays
+    given: A requirement with the status approved
+    when: An author removes it
+    then: The API responds 409 with the code `item.notObsolete` and names the statuses with which it could be removed, and nothing has changed
+
+  - id: AC-120
+    type: acceptanceCriterion
+    status: approved
+    path: ~/functional/items
+    title: Links go with the item
+    given: An obsolete requirement REQ-2, from which REQ-3 is derived
+    when: An author removes REQ-2
+    then: The link is not shown any more, and REQ-3 is as it was
+
+  - id: AC-121
+    type: acceptanceCriterion
+    status: approved
+    path: ~/functional/items
+    title: Item that another one needs stays
+    given: An obsolete requirement, and an acceptance criterion AC-2 that verifies only this one
+    when: An author removes the requirement
+    then: The API responds 409 with the code `item.needed` and names AC-2, and nothing was removed
+
+  - id: AC-122
+    type: acceptanceCriterion
+    status: approved
+    path: ~/functional/items
+    title: Number of a removed item stays taken
+    given: A project whose last requirement REQ-2 was removed
+    when: An author creates a requirement
+    then: It gets the number REQ-3
+
+  - id: AC-123
+    type: acceptanceCriterion
+    status: approved
+    path: ~/functional/items
+    title: Removal based on an older state refused
+    given: An obsolete requirement that was set back to draft since Ben has read it
+    when: Ben removes it
+    then: The API responds 409 with the code `item.staleRevision`, and the item stays
+
+  - id: AC-125
+    type: acceptanceCriterion
+    status: approved
+    path: ~/functional/items
+    title: No link to a removed item
+    given: An obsolete requirement
+    when: One author removes it at the same moment as another one links a new acceptance criterion to it
+    then: Only one of the two is stored, and the other is refused
 
   # ---------------------------------------------------------------- Acceptance criteria: links
   - id: AC-32
@@ -2053,8 +2126,17 @@ links:
   - { type: verifies, from: AC-115, to: REQ-29 }
   - { type: verifies, from: AC-116, to: REQ-29 }
   - { type: verifies, from: AC-117, to: REQ-44 }
+  - { type: verifies, from: AC-118, to: REQ-40 }
+  - { type: verifies, from: AC-119, to: REQ-40 }
+  - { type: verifies, from: AC-120, to: REQ-40 }
+  - { type: verifies, from: AC-121, to: REQ-40 }
+  - { type: verifies, from: AC-122, to: REQ-40 }
+  - { type: verifies, from: AC-123, to: REQ-40 }
+  - { type: verifies, from: AC-124, to: REQ-10 }
+  - { type: verifies, from: AC-125, to: REQ-40 }
   - { type: derivesFrom, from: REQ-54, to: REQ-18 }
   - { type: derivesFrom, from: REQ-55, to: REQ-34 }
+  - { type: derivesFrom, from: REQ-40, to: REQ-34 }
   - { type: derivesFrom, from: REQ-57, to: REQ-29 }
   - { type: derivesFrom, from: REQ-53, to: REQ-59 }
   - { type: derivesFrom, from: REQ-58, to: REQ-4 }

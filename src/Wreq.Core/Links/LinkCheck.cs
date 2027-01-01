@@ -37,6 +37,12 @@ public static class LinkCheck
     public static string DescribeMissing(LinkType required) =>
         $"Required. The item type '{required.From}' needs at least one link to an item of the type '{required.To}'.";
 
+    /// <summary>An item was still there when the link was checked, and is not any more now that it is stored.</summary>
+    public static Error EndIsGone() => new(
+        ErrorKind.Conflict,
+        "link.itemGone",
+        "Nothing was stored, because an item that was to be linked was removed at the same moment.");
+
     public static string DescribeWrongType(string expected, LinkedItem item) =>
         $"Has to be of the type '{expected}', but {item.Number} is of the type '{item.Type}'.";
 }

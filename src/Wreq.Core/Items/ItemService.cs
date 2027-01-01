@@ -34,6 +34,9 @@ public interface IItemService
     Task<Result<TypedItem>> ChangeStatusAsync(
         string projectKey, string id, int? revision, string? status, User author, CancellationToken ct);
 
+    /// <summary>Removes an obsolete item with its links. Nothing shows it any more, but it is kept in the database.</summary>
+    Task<Result> RemoveAsync(string projectKey, string id, int? revision, User author, CancellationToken ct);
+
     Task<Result<IReadOnlyList<ItemVersion>>> ListVersionsAsync(string projectKey, string id, CancellationToken ct);
 
     Task<Result<TypedVersion>> GetVersionAsync(string projectKey, string id, string version, CancellationToken ct);
@@ -72,10 +75,7 @@ public sealed class ItemService(ProjectLoader projects, IItemRepository items, I
             return loaded.Error;
         }
 
-        var (project, workflow) = loaded.Value;
-        return Guid.TryParse(id, out var publicId) && await items.FindAsync(project.Id, publicId, ct) is { } item
-            ? TypedItem.From(item, workflow)
-            : NotFound(projectKey, id);
+        return await FindAsync(loaded.Value, id, ct) is { } item ? item : NotFound(projectKey, id);
     }
 
     public async Task<Result<TypedItem>> CreateAsync(
@@ -121,7 +121,7 @@ public sealed class ItemService(ProjectLoader projects, IItemRepository items, I
             author.Id);
         if (await items.AddAsync(added, ct) is not { } stored)
         {
-            return ProjectLoader.NotFound(projectKey);
+            return newLinks.Count == 0 ? ProjectLoader.NotFound(projectKey) : LinkCheck.EndIsGone();
         }
 
         var by = UserRef.To(author);
@@ -259,6 +259,50 @@ public sealed class ItemService(ProjectLoader projects, IItemRepository items, I
             : ChangedMeanwhile();
     }
 
+    public async Task<Result> RemoveAsync(string projectKey, string id, int? revision, User author, CancellationToken ct)
+    {
+        var loaded = await projects.LoadAsync(projectKey, ct);
+        if (!loaded.IsSuccess)
+        {
+            return loaded.Error;
+        }
+
+        if (await FindAsync(loaded.Value, id, ct) is not { } found)
+        {
+            return NotFound(projectKey, id);
+        }
+
+        var (item, type) = found;
+        var problems = new Problems();
+        CheckRevision(revision, problems);
+        if (problems.Any)
+        {
+            return problems.ToError("item.invalid", "The item was not removed.");
+        }
+
+        if (item.Revision != revision)
+        {
+            return Stale(item, revision);
+        }
+
+        if (!type.ObsoleteStatuses.Contains(item.Version.Status))
+        {
+            return NotObsolete(found);
+        }
+
+        var workflow = loaded.Value.Workflow;
+        var required = workflow.LinkTypes.Where(link => link.IsRequired).Select(link => link.Name);
+        var removal = await items.RemoveAsync(
+            new RemovedItem(item.Id, item.Revision, [.. required], time.UtcNow(), author.Id), ct);
+        return removal switch
+        {
+            { IsRemoved: true } => Result.Success,
+            { NeededBy: [] } => ChangedMeanwhile(),
+            _ => Needed(
+                found, [.. removal.NeededBy.Select(other => workflow.FindItemType(other.Type)!.NumberOf(other.Number))]),
+        };
+    }
+
     public async Task<Result<IReadOnlyList<ItemVersion>>> ListVersionsAsync(string projectKey, string id, CancellationToken ct)
     {
         var found = await GetAsync(projectKey, id, ct);
@@ -294,6 +338,11 @@ public sealed class ItemService(ProjectLoader projects, IItemRepository items, I
         "item.versionNotFound",
         $"{item.Number} has no version {version}. Its current version is {item.Item.Version.Version}.");
 
+    private async Task<TypedItem?> FindAsync(LoadedProject loaded, string id, CancellationToken ct) =>
+        Guid.TryParse(id, out var publicId) && await items.FindAsync(loaded.Project.Id, publicId, ct) is { } item
+            ? TypedItem.From(item, loaded.Workflow)
+            : null;
+
     private static void CheckRevision(int? revision, Problems problems)
     {
         if (revision is null)
@@ -303,6 +352,21 @@ public sealed class ItemService(ProjectLoader projects, IItemRepository items, I
     }
 
     private static Error NotStored(Problems problems) => problems.ToError("item.invalid", "The item was not stored.");
+
+    private static Error NotObsolete(TypedItem item) => new(
+        ErrorKind.Conflict,
+        "item.notObsolete",
+        $"{item.Number} has the status '{item.Item.Version.Status}'. "
+        + (item.Type.ObsoleteStatuses.Count == 0
+            ? $"The workflow does not say with which status an item of the type '{item.Type.Name}' can be removed."
+            : $"It can only be removed with one of these: {string.Join(", ", item.Type.ObsoleteStatuses)}."));
+
+    private static Error Needed(TypedItem item, IReadOnlyList<string> others) => new(
+        ErrorKind.Conflict,
+        "item.needed",
+        $"{item.Number} has to stay, because {string.Join(", ", others)} "
+        + (others.Count == 1 ? "needs its link to it. Link it" : "need their links to it. Link them")
+        + $" to another item first, or remove {(others.Count == 1 ? "it" : "them")} too.");
 
     private static Error Stale(Item item, int? revision) => new(
         ErrorKind.Conflict,

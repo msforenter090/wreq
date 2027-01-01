@@ -70,7 +70,7 @@ public sealed partial class WorkflowReader(IYamlReader yaml)
         CheckName(name, CamelCase(), path, "camelCase: letters and digits, starting with a lowercase letter", problems);
         if (MapReader.For(node, path, problems) is not { } type)
         {
-            return new ItemType(name, ItemKind.Item, "", [], [], "");
+            return new ItemType(name, ItemKind.Item, "", [], [], "", []);
         }
 
         var kind = type.Text("kind");
@@ -105,9 +105,18 @@ public sealed partial class WorkflowReader(IYamlReader yaml)
             problems.Add(type.PathOf("initialStatus"), $"'{initial}' is not one of the statuses of this item type.");
         }
 
+        var obsolete = type.Texts("obsoleteStatuses") ?? [];
+        CheckObsoleteStatuses(obsolete, statuses, initial, type.PathOf("obsoleteStatuses"), problems);
+
         type.RefuseUnknownKeys();
         return new ItemType(
-            name, kind == "document" ? ItemKind.Document : ItemKind.Item, prefix ?? "", fields, statuses ?? [], initial ?? "");
+            name,
+            kind == "document" ? ItemKind.Document : ItemKind.Item,
+            prefix ?? "",
+            fields,
+            statuses ?? [],
+            initial ?? "",
+            obsolete);
     }
 
     private static void CheckTitle(List<Field> fields, string path, Problems problems)
@@ -133,6 +142,27 @@ public sealed partial class WorkflowReader(IYamlReader yaml)
             if (!seen.Add(statuses[i]))
             {
                 problems.Add($"{path}[{i}]", $"'{statuses[i]}' is there twice.");
+            }
+        }
+    }
+
+    private static void CheckObsoleteStatuses(
+        IReadOnlyList<string> obsolete, IReadOnlyList<string>? statuses, string? initial, string path, Problems problems)
+    {
+        var seen = new HashSet<string>();
+        for (var i = 0; i < obsolete.Count; i++)
+        {
+            if (!seen.Add(obsolete[i]))
+            {
+                problems.Add($"{path}[{i}]", $"'{obsolete[i]}' is there twice.");
+            }
+            else if (obsolete[i] == initial)
+            {
+                problems.Add($"{path}[{i}]", $"'{initial}' is the initial status, and a new item cannot be obsolete.");
+            }
+            else if (statuses?.Contains(obsolete[i]) == false)
+            {
+                problems.Add($"{path}[{i}]", $"'{obsolete[i]}' is not one of the statuses of this item type.");
             }
         }
     }

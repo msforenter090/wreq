@@ -119,7 +119,7 @@ public sealed class ProjectEndpointsTests : IClassFixture<ApiHost>
     [InlineData("?kind=", "")]
     public async Task Item_types_are_listed_for_a_kind(string query, string? kind)
     {
-        IReadOnlyList<ItemType> types = [new("testPlan", ItemKind.Document, "TP", [], ["draft"], "draft")];
+        IReadOnlyList<ItemType> types = [new("testPlan", ItemKind.Document, "TP", [], ["draft"], "draft", [])];
         _api.Projects.ListItemTypesAsync(default!, default, default).ReturnsForAnyArgs(Task.FromResult<Result<IReadOnlyList<ItemType>>>(types.ToList()));
 
         var json = await (await _api.Client().GetAsync($"/v1/projects/SHOP/item-types{query}", Ct)).ReadAsync(HttpStatusCode.OK);

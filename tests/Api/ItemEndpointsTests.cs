@@ -54,7 +54,8 @@ public sealed class ItemEndpointsTests : IClassFixture<ApiHost>
                     new Field("text", FieldType.Markdown, false, [], null, null),
                 ],
                 ["draft"],
-                "draft"));
+                "draft",
+                []));
     }
 
     // AC-24, AC-92
@@ -218,6 +219,25 @@ public sealed class ItemEndpointsTests : IClassFixture<ApiHost>
         Assert.Equal(["version", "status", "open", "createdAtUtc", "createdBy"], list.GetProperty("items")[0].Names());
         Assert.Equal(["version", "status", "open", "createdAtUtc", "createdBy", "fields"], one.Names());
         Assert.Equal("Search", one.GetProperty("fields").GetProperty("title").GetString());
+    }
+
+    // AC-118, AC-119, AC-123
+    [Fact]
+    public async Task An_item_is_removed_based_on_a_revision()
+    {
+        _api.Items.RemoveAsync(default!, default!, default, default!, default).ReturnsForAnyArgs(
+            Result.Success,
+            new Error(ErrorKind.Invalid, "item.invalid", "No.", new Dictionary<string, string[]> { ["revision"] = ["Required."] }),
+            new Error(ErrorKind.Conflict, "item.notObsolete", "Not yet."));
+
+        var client = _api.Client();
+        Assert.Equal(HttpStatusCode.NoContent, (await client.DeleteAsync($"{Items}/some-id?revision=3", Ct)).StatusCode);
+        await (await client.DeleteAsync($"{Items}/some-id", Ct)).ReadProblemAsync(HttpStatusCode.BadRequest, "item.invalid");
+        await (await client.DeleteAsync($"{Items}/some-id?revision=3", Ct)).ReadProblemAsync(HttpStatusCode.Conflict, "item.notObsolete");
+        await (await client.DeleteAsync($"{Items}/some-id?revision=x", Ct)).ReadProblemAsync(HttpStatusCode.BadRequest, "request.invalid");
+
+        await _api.Items.Received(2).RemoveAsync("SHOP", "some-id", 3, _api.Ana.User, Arg.Any<CancellationToken>());
+        await _api.Items.Received(1).RemoveAsync("SHOP", "some-id", null, _api.Ana.User, Arg.Any<CancellationToken>());
     }
 
     // AC-109

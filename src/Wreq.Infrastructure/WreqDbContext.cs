@@ -18,7 +18,10 @@ public sealed class WreqDbContext(DbContextOptions<WreqDbContext> options) : DbC
 
     public DbSet<ProjectRow> Projects => Set<ProjectRow>();
 
+    /// <summary>Also has the removed ones. Only for what has to know them, such as the next number.</summary>
     public DbSet<ItemRow> Items => Set<ItemRow>();
+
+    public IQueryable<ItemRow> ActiveItems => Items.Where(i => i.RemovedAtUtc == null);
 
     public DbSet<ItemVersionRow> ItemVersions => Set<ItemVersionRow>();
 
@@ -26,7 +29,10 @@ public sealed class WreqDbContext(DbContextOptions<WreqDbContext> options) : DbC
 
     public DbSet<StatusChangeRow> StatusChanges => Set<StatusChangeRow>();
 
+    /// <summary>Also has the removed ones.</summary>
     public DbSet<LinkRow> Links => Set<LinkRow>();
+
+    public IQueryable<LinkRow> ActiveLinks => Links.Where(l => l.RemovedAtUtc == null);
 
     protected override void ConfigureConventions(ModelConfigurationBuilder builder) =>
         builder.Properties<DateTime>().HaveConversion<UtcMilliseconds>();
@@ -72,6 +78,9 @@ public sealed class WreqDbContext(DbContextOptions<WreqDbContext> options) : DbC
             item.HasOne<ProjectRow>().WithMany().HasForeignKey(i => i.ProjectId).OnDelete(DeleteBehavior.Cascade);
             item.HasOne(i => i.CreatedBy).WithMany().HasForeignKey(i => i.CreatedById).OnDelete(DeleteBehavior.Restrict);
             item.HasOne(i => i.UpdatedBy).WithMany().HasForeignKey(i => i.UpdatedById).OnDelete(DeleteBehavior.Restrict);
+            item.HasOne<User>().WithMany().HasForeignKey(i => i.RemovedById).OnDelete(DeleteBehavior.Restrict);
+            item.ToTable(table => table.HasCheckConstraint(
+                "CK_Items_Removed", "(RemovedAtUtc IS NULL) = (RemovedById IS NULL)"));
         });
 
         builder.Entity<ItemVersionRow>(version =>

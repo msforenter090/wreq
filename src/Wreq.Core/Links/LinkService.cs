@@ -138,7 +138,7 @@ public sealed class LinkService(ProjectLoader projects, ILinkRepository links, T
         {
             return exists
                 ? new Error(ErrorKind.Conflict, "link.exists", $"There is already a link '{linkType.Name}' between these two items.")
-                : ProjectLoader.NotFound(projectKey);
+                : LinkCheck.EndIsGone();
         }
 
         return TypedLink.From(

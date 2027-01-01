@@ -25,8 +25,9 @@ public sealed class WorkflowEndpointsTests : IClassFixture<ApiHost>
                     new Field("result", FieldType.Enum, false, ["passed", "failed"], null, null),
                     new Field("runs", FieldType.Integer, false, [], 0, null),
                 ],
-                ["draft", "done"],
-                "draft"),
+                ["draft", "done", "dropped"],
+                "draft",
+                ["dropped"]),
         ],
         [new LinkType("follows", "testPlan", "testPlan", SuspectOnChange: true, IsRequired: false)]);
 
@@ -162,7 +163,7 @@ public sealed class WorkflowEndpointsTests : IClassFixture<ApiHost>
             {"name":"title","type":"string","required":true,"values":[],"min":null,"max":null},
             {"name":"result","type":"enum","required":false,"values":["passed","failed"],"min":null,"max":null},
             {"name":"runs","type":"integer","required":false,"values":[],"min":0,"max":null}],
-            "statuses":["draft","done"],"initialStatus":"draft"}]
+            "statuses":["draft","done","dropped"],"initialStatus":"draft","obsoleteStatuses":["dropped"]}]
             """.ReplaceLineEndings(""),
             JsonSerializer.Serialize(json.GetProperty("itemTypes")));
         Assert.Equal(

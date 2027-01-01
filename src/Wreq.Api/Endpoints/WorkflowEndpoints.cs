@@ -38,13 +38,15 @@ public sealed record DefinedWorkflowAnswer(
 }
 
 /// <param name="Kind"><c>item</c> or <c>document</c>.</param>
+/// <param name="ObsoleteStatuses">Those with which an item can be removed.</param>
 public sealed record ItemTypeAnswer(
     string Name,
     string Kind,
     string Prefix,
     IReadOnlyList<FieldAnswer> Fields,
     IReadOnlyList<string> Statuses,
-    string InitialStatus)
+    string InitialStatus,
+    IReadOnlyList<string> ObsoleteStatuses)
 {
     public static ItemTypeAnswer From(ItemType type) => new(
         type.Name,
@@ -52,7 +54,8 @@ public sealed record ItemTypeAnswer(
         type.Prefix,
         [.. type.Fields.Select(FieldAnswer.From)],
         type.Statuses,
-        type.InitialStatus);
+        type.InitialStatus,
+        type.ObsoleteStatuses);
 }
 
 /// <param name="Type"><c>string</c>, <c>markdown</c>, <c>enum</c> or <c>integer</c>.</param>

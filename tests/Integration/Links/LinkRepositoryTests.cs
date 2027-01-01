@@ -109,6 +109,16 @@ public sealed class LinkRepositoryTests : IAsyncLifetime
         Assert.Equal(LinkRemoval.IsLastRequired, await removal);
     }
 
+    // AC-125
+    [Fact]
+    public async Task A_link_to_an_item_that_was_removed_meanwhile_is_not_stored()
+    {
+        Assert.True((await _items.RemoveAsync(new(_to, 1, [], _now, _userId), Ct)).IsRemoved);
+
+        Assert.Equal(new LinkAddition(null, Exists: false), await _links.AddAsync(_link, Ct));
+        Assert.Empty(await _links.FindEndsAsync(_projectId, [(await _db.Items.SingleAsync(i => i.Id == _to, Ct)).PublicId], Ct));
+    }
+
     [Fact]
     public async Task A_link_between_items_that_were_deleted_meanwhile_is_not_stored()
     {

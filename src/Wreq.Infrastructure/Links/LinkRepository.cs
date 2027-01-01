@@ -42,10 +42,8 @@ public sealed class LinkRepository(WreqDbContext db) : ILinkRepository
         l.ReviewedAtUtc,
         l.ReviewedBy == null ? null : new UserRef(l.ReviewedBy.PublicId, l.ReviewedBy.Name));
 
-    private IQueryable<LinkRow> Active => db.Links.Where(l => l.RemovedAtUtc == null);
-
     public async Task<IReadOnlyList<Link>> ListAsync(int projectId, string? type, int? itemId, CancellationToken ct) =>
-        await Active
+        await db.ActiveLinks
             .Where(l => l.From.ProjectId == projectId
                 && (type == null || l.Type == type)
                 && (itemId == null || l.FromItemId == itemId || l.ToItemId == itemId))
@@ -54,10 +52,10 @@ public sealed class LinkRepository(WreqDbContext db) : ILinkRepository
             .ToListAsync(ct);
 
     public Task<Link?> FindAsync(int projectId, Guid publicId, CancellationToken ct) =>
-        Active.Where(l => l.From.ProjectId == projectId && l.PublicId == publicId).Select(_toLink).SingleOrDefaultAsync(ct);
+        db.ActiveLinks.Where(l => l.From.ProjectId == projectId && l.PublicId == publicId).Select(_toLink).SingleOrDefaultAsync(ct);
 
     public async Task<IReadOnlyList<LinkEnd>> FindEndsAsync(
-        int projectId, IReadOnlyCollection<Guid> itemIds, CancellationToken ct) => await db.Items
+        int projectId, IReadOnlyCollection<Guid> itemIds, CancellationToken ct) => await db.ActiveItems
 
         // As one parameter, because a list of any length can be given, and a statement can only have so many of them.
         .Where(i => i.ProjectId == projectId && EF.Parameter(itemIds).Contains(i.PublicId))
@@ -78,7 +76,7 @@ public sealed class LinkRepository(WreqDbContext db) : ILinkRepository
     public async Task<LinkAddition> AddAsync(NewLink link, CancellationToken ct)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
-        if (await db.Items.CountAsync(i => i.Id == link.FromItemId || i.Id == link.ToItemId, ct) < 2)
+        if (await db.ActiveItems.CountAsync(i => i.Id == link.FromItemId || i.Id == link.ToItemId, ct) < 2)
         {
             return new LinkAddition(null, Exists: false);
         }
@@ -116,7 +114,7 @@ public sealed class LinkRepository(WreqDbContext db) : ILinkRepository
         // The transaction has the write lock from its start. So when the last two links are removed at the same moment, the second
         // request sees what the first one has done.
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
-        var stored = await Active
+        var stored = await db.ActiveLinks
             .Where(l => l.Id == link.LinkId)
             .Select(l => new { l.Type, l.FromItemId })
             .SingleOrDefaultAsync(ct);
@@ -126,7 +124,7 @@ public sealed class LinkRepository(WreqDbContext db) : ILinkRepository
         }
 
         if (link.IsRequired
-            && !await Active.AnyAsync(
+            && !await db.ActiveLinks.AnyAsync(
                 l => l.Id != link.LinkId && l.Type == stored.Type && l.FromItemId == stored.FromItemId, ct))
         {
             return LinkRemoval.IsLastRequired;
@@ -141,7 +139,7 @@ public sealed class LinkRepository(WreqDbContext db) : ILinkRepository
         return LinkRemoval.Removed;
     }
 
-    public async Task<bool> ReviewAsync(ReviewedLink link, CancellationToken ct) => await Active
+    public async Task<bool> ReviewAsync(ReviewedLink link, CancellationToken ct) => await db.ActiveLinks
         .Where(l => l.Id == link.LinkId
             && l.To.Id == link.TargetItemId
             && l.To.Revision == link.TargetRevision)
