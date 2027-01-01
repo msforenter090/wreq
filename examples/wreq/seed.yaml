@@ -19,7 +19,7 @@
 # Paths of requirements in this file: ~/functional/<area> for kind functional, ~/non-functional/<area> for every other kind.
 # What is not built yet is in ~/functional/planned/<area> or ~/non-functional/planned/<area>; take "planned" out of the path
 # when it is built, and give it and its criteria the status approved. An acceptance criterion has the path of the requirement it
-# verifies.
+# verifies. What was dropped has the status obsolete, and no "planned" in its path.
 # Keep existing ids and add new ones at the end of the numbering: tests cite them (e.g. // AC-5).
 project:
   key: WREQ
@@ -107,10 +107,10 @@ items:
 
   - id: REQ-14
     type: requirement
-    path: ~/non-functional/planned/workflows
+    status: obsolete
+    path: ~/non-functional/workflows
     title: Older workflow schema versions stay readable
     kind: constraint
-    priority: must
     text: { file: requirements/REQ-14.md }
     rationale: Stored workflow files never change, and existing projects stay pinned to them.
 
@@ -205,11 +205,11 @@ items:
     type: requirement
     status: approved
     path: ~/non-functional/items
-    title: Only UUIDs leave the server
+    title: Items are addressed by UUID
     kind: constraint
     priority: must
     text: { file: requirements/REQ-20.md }
-    rationale: Sequential ids would expose business metrics, such as how many items exist.
+    rationale: The ids of the database count the items of all projects together, so they would tell one client how much there is of others. A number such as REQ-42 only counts within its project.
 
   - id: REQ-21
     type: requirement
@@ -445,6 +445,16 @@ items:
     text: { file: requirements/REQ-53.md }
     rationale: The web UI and the API are separate programs, and on a server they are not updated at the same moment. Later there can be clients of other people.
 
+  - id: REQ-59
+    type: requirement
+    status: approved
+    path: ~/non-functional/platform
+    title: Addresses start with the version of the API
+    kind: constraint
+    priority: must
+    text: { file: requirements/REQ-59.md }
+    rationale: A second version can then be added later without touching the first one.
+
   - id: REQ-56
     type: requirement
     status: approved
@@ -506,6 +516,15 @@ items:
     kind: non-functional
     priority: should
     text: { file: requirements/REQ-4.md }
+
+  - id: REQ-58
+    type: requirement
+    path: ~/non-functional/planned/items
+    title: Reading a whole project
+    kind: non-functional
+    priority: should
+    text: { file: requirements/REQ-58.md }
+    rationale: The web UI reads the whole project after each change, so it gets slower with every item.
 
   - id: REQ-35
     type: requirement
@@ -570,6 +589,60 @@ items:
     text: { file: requirements/REQ-49.md }
     rationale: An agent that finds a gap while writing code could add what is missing right away. For now agents only read.
 
+  - id: REQ-60
+    type: requirement
+    path: ~/functional/planned/workflows
+    title: Order of the statuses
+    kind: functional
+    priority: should
+    text: { file: requirements/REQ-60.md }
+    rationale: Today an item can go from draft to approved without ever being reviewed.
+
+  - id: REQ-61
+    type: requirement
+    path: ~/functional/planned/items
+    title: Items that no longer count
+    kind: functional
+    priority: should
+    text: { file: requirements/REQ-61.md }
+    rationale: Obsolete items stay for the history, but they should not hide that something is missing.
+
+  - id: REQ-62
+    type: requirement
+    path: ~/functional/planned/projects
+    title: Move a project to a newer workflow version
+    kind: functional
+    priority: should
+    text: { file: requirements/REQ-62.md }
+    rationale: A workflow grows with its project. Making the project again loses the older versions of its items.
+
+  - id: REQ-63
+    type: requirement
+    path: ~/non-functional/planned/platform
+    title: HTTPS on a network
+    kind: constraint
+    priority: must
+    text: { file: requirements/REQ-63.md }
+    rationale: Without it, passwords and tokens can be read on their way.
+
+  - id: REQ-64
+    type: requirement
+    path: ~/non-functional/planned/platform
+    title: Updates keep the stored data
+    kind: constraint
+    priority: must
+    text: { file: requirements/REQ-64.md }
+    rationale: On a server there is data that is in no seed file, such as older versions and who approved them.
+
+  - id: REQ-65
+    type: requirement
+    path: ~/non-functional/planned/platform
+    title: Automatic backups
+    kind: non-functional
+    priority: must
+    text: { file: requirements/REQ-65.md }
+    rationale: The database is one file, so one broken disk would take everything.
+
   - id: REQ-57
     type: requirement
     status: approved
@@ -583,24 +656,28 @@ items:
   # ---------------------------------------------------------------- Documents
   - id: VS-1
     type: visionAndScope
+    status: approved
     path: ~/docs
     title: What wreq is for
     text: { file: docs/vision-and-scope.md }
 
   - id: DD-1
     type: designDocument
+    status: approved
     path: ~/docs
     title: Architecture of the backend
     text: { file: docs/architecture.md }
 
   - id: TS-1
     type: testStrategy
+    status: approved
     path: ~/docs
     title: How wreq is tested
     text: { file: docs/test-strategy.md }
 
   - id: ENV-1
     type: environments
+    status: approved
     path: ~/docs
     title: Where wreq runs
     text: { file: docs/environments.md }
@@ -698,7 +775,8 @@ items:
 
   - id: AC-16
     type: acceptanceCriterion
-    path: ~/non-functional/planned/workflows
+    status: obsolete
+    path: ~/non-functional/workflows
     title: Schema version 1 file still works
     given: A workflow file in schema version 1, with one list of statuses for the whole workflow
     when: An author uploads it and creates a project on it
@@ -845,7 +923,7 @@ items:
     type: acceptanceCriterion
     status: approved
     path: ~/non-functional/items
-    title: Responses show UUIDs only
+    title: No id of the database in a response
     given: A project with items and links
     when: A client reads an item or a link
     then: Its id is a UUID, and the response has no integer id of the database. The number of an item is no id
@@ -1422,7 +1500,8 @@ items:
 
   - id: AC-103
     type: acceptanceCriterion
-    path: ~/non-functional/planned/platform
+    status: approved
+    path: ~/non-functional/platform
     title: Address with the version
     given: A user who has signed in
     when: A client asks for `/v1/projects`, and then for `/projects`
@@ -1927,7 +2006,7 @@ links:
   - { type: verifies, from: AC-100, to: REQ-52 }
   - { type: verifies, from: AC-101, to: REQ-52 }
   - { type: verifies, from: AC-102, to: REQ-52 }
-  - { type: verifies, from: AC-103, to: REQ-53 }
+  - { type: verifies, from: AC-103, to: REQ-59 }
   - { type: verifies, from: AC-104, to: REQ-53 }
   - { type: verifies, from: AC-105, to: REQ-53 }
   - { type: derivesFrom, from: REQ-2, to: REQ-1 }
@@ -1977,3 +2056,11 @@ links:
   - { type: derivesFrom, from: REQ-54, to: REQ-18 }
   - { type: derivesFrom, from: REQ-55, to: REQ-34 }
   - { type: derivesFrom, from: REQ-57, to: REQ-29 }
+  - { type: derivesFrom, from: REQ-53, to: REQ-59 }
+  - { type: derivesFrom, from: REQ-58, to: REQ-4 }
+  - { type: derivesFrom, from: REQ-60, to: REQ-34 }
+  - { type: derivesFrom, from: REQ-61, to: REQ-34 }
+  - { type: derivesFrom, from: REQ-62, to: REQ-5 }
+  - { type: derivesFrom, from: REQ-63, to: REQ-50 }
+  - { type: derivesFrom, from: REQ-64, to: REQ-30 }
+  - { type: derivesFrom, from: REQ-65, to: REQ-30 }

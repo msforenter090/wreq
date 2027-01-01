@@ -9,4 +9,4 @@ Files, such as seeds and workflows, are only a way in. Once something is stored,
 
 The data model still changes often, and a database made from another data model is not converted. The application refuses to start with it and leaves it as it is; the database is then made again from the seed files.
 
-So a change that has to last belongs in the seed files too. This ends before wreq runs on a server: from then on, an update has to keep the data that is stored.
+So what was typed into the web UI has to be exported to the seed files before that. This ends before wreq runs on a server: that an update keeps the stored data is a planned requirement of its own.

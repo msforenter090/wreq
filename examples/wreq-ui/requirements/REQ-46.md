@@ -14,4 +14,4 @@ Every user has a page for their own account. A menu at the name, at the top righ
 
 ## Later
 
-Name and email address can only be changed by whoever runs wreq.
+Name and email address can be changed. Today that is not possible at all, also not with a command.

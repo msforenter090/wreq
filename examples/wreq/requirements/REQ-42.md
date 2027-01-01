@@ -19,4 +19,5 @@ Everyone who uses wreq has a user of their own and signs in with it. Every chang
 
 - Until there are roles, every user can do everything.
 - An administrator adds users in the web UI. The first one is still made with a command.
+- The name and the email address of a user can be changed. Today no command does that.
 - A new user could be invited by email, and set the password themselves.

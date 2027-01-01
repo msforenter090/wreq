@@ -307,6 +307,7 @@ items:
   # ---------------------------------------------------------------- Requirements: platform
   - id: REQ-27
     type: requirement
+    status: approved
     path: ~/non-functional/platform
     title: Only the API is used
     kind: constraint
@@ -423,7 +424,7 @@ items:
     path: ~/functional/planned/users
     title: Manage users and their roles
     kind: functional
-    priority: should
+    priority: must
     text: { file: requirements/REQ-44.md }
     rationale: Giving a client access should not need a command line.
 
@@ -432,16 +433,25 @@ items:
     path: ~/functional/planned/users
     title: Only allowed actions are offered
     kind: functional
-    priority: should
+    priority: must
     text: { file: requirements/REQ-45.md }
     rationale: A button that always ends in an error is worse than no button. The API still checks every action.
+
+  - id: REQ-47
+    type: requirement
+    path: ~/functional/planned/editing
+    title: Delete an item
+    kind: functional
+    priority: should
+    text: { file: requirements/REQ-47.md }
+    rationale: Needs deleting in the API first.
 
   - id: REQ-38
     type: requirement
     path: ~/functional/planned/baselines
     title: Baselines
     kind: functional
-    priority: should
+    priority: must
     text: { file: requirements/REQ-38.md }
     rationale: Needs baselines in the API first.
 
@@ -450,7 +460,7 @@ items:
     path: ~/functional/planned/baselines
     title: Clients approve a baseline
     kind: functional
-    priority: should
+    priority: must
     text: { file: requirements/REQ-39.md }
     rationale: Needs approvals in the API first.
 
@@ -526,7 +536,7 @@ items:
     type: screen
     path: ~/screens
     title: History
-    purpose: Compare two versions of an item, or read an old one.
+    purpose: See all versions of an item and who approved them, compare two of them, or read an old one.
     address: /projects/{key}/history?item={id}&from={version}&to={version}
 
   - id: SCR-10
@@ -558,6 +568,7 @@ items:
   # ---------------------------------------------------------------- Documents
   - id: DD-1
     type: designDocument
+    status: approved
     path: ~/docs
     title: How a project is drawn
     text: { file: docs/drawing-a-project.md }
@@ -1021,6 +1032,7 @@ items:
   # ---------------------------------------------------------------- Acceptance criteria: platform
   - id: AC-38
     type: acceptanceCriterion
+    status: approved
     path: ~/non-functional/platform
     title: Requests go to the configured API
     given: A UI that is configured with the address of an API
@@ -1154,6 +1166,14 @@ items:
     given: A requirement with three versions
     when: The user opens its history and chooses to read version 2 in full
     then: All fields of version 2 are shown with their formatting, and the address leads to them
+
+  - id: AC-76
+    type: acceptanceCriterion
+    path: ~/functional/history
+    title: Approval shown in the history
+    given: A requirement that Ana approved at version 1, and that is a draft at version 2 now
+    when: The user opens its history
+    then: Version 1 says that Ana changed it from draft to approved, and when, and version 2 has no change of its status
 
   # ---------------------------------------------------------------- Acceptance criteria: users
   - id: AC-63
@@ -1395,6 +1415,7 @@ links:
   - { type: verifies, from: AC-55, to: REQ-41 }
   - { type: verifies, from: AC-56, to: REQ-35 }
   - { type: verifies, from: AC-57, to: REQ-36 }
+  - { type: verifies, from: AC-76, to: REQ-36 }
   - { type: verifies, from: AC-58, to: REQ-42 }
   - { type: verifies, from: AC-59, to: REQ-42 }
   - { type: verifies, from: AC-60, to: REQ-42 }
@@ -1437,3 +1458,4 @@ links:
   - { type: derivesFrom, from: REQ-39, to: REQ-38 }
   - { type: derivesFrom, from: REQ-40, to: REQ-15 }
   - { type: derivesFrom, from: REQ-41, to: REQ-19 }
+  - { type: derivesFrom, from: REQ-47, to: REQ-15 }

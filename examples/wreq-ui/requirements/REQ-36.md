@@ -1,6 +1,7 @@
-All versions of an item can be seen, with who created each one and when, and what changed between two of them.
+All versions of an item can be seen, with who created each one and when, how its status changed, and what is different between two of them.
 
 - **History** in the details opens it with the last change: the current version and the one before.
+- Each version has the changes of its status, such as `draft → approved`, with who made them and when.
 - Any two versions can be compared, and each version can be read in full.
 - The address holds the versions, so a comparison can be bookmarked.
 
@@ -18,7 +19,7 @@ All versions of an item can be seen, with who created each one and when, and wha
 ## What it does not show
 
 - Edits of a draft: they overwrite it, so there is no version from before
-- Changes of the path, the links and the status
+- Changes of the path and the links
 
 ## Open questions
 

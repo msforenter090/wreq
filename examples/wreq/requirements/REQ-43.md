@@ -1,5 +1,7 @@
 A client can comment on a baseline, and approve or reject it. Each decision is kept with who made it and when.
 
+The decision is about the baseline and changes no status: `approved` at an item only says that the authors agree on its text.
+
 ## Open questions
 
 - Is an approval only a record with a time, or does it need a formal signature?
