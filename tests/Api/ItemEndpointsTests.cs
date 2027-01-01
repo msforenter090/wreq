@@ -32,7 +32,7 @@ public sealed class ItemEndpointsTests : IClassFixture<ApiHost>
                 42,
                 "~/functional",
                 3,
-                new ItemVersion(2, "draft", IsOpen: true, now, ana),
+                new ItemVersion(2, "draft", now, ana),
                 new Dictionary<string, FieldValue>
                 {
                     ["estimate"] = new IntegerValue(5),
@@ -52,10 +52,7 @@ public sealed class ItemEndpointsTests : IClassFixture<ApiHost>
                     new Field("estimate", FieldType.Integer, false, [], null, null),
                     new Field("rationale", FieldType.Markdown, false, [], null, null),
                     new Field("text", FieldType.Markdown, false, [], null, null),
-                ],
-                ["draft"],
-                "draft",
-                []));
+                ]));
     }
 
     // AC-24, AC-92
@@ -68,7 +65,7 @@ public sealed class ItemEndpointsTests : IClassFixture<ApiHost>
 
         Assert.Equal(
             [
-                "id", "number", "type", "path", "version", "versionOpen", "status", "revision", "fields",
+                "id", "number", "type", "path", "version", "status", "revision", "fields",
                 "createdAtUtc", "createdBy", "updatedAtUtc", "updatedBy",
             ],
             json.Names());
@@ -208,16 +205,16 @@ public sealed class ItemEndpointsTests : IClassFixture<ApiHost>
     {
         var version = _item.Item.Version;
         _api.Items.ListVersionsAsync("SHOP", "some-id", Arg.Any<CancellationToken>())
-            .Returns(new List<ItemVersion> { version with { Version = 1, IsOpen = false }, version });
+            .Returns(new List<ItemVersion> { version with { Version = 1, Status = "approved" }, version });
         _api.Items.GetVersionAsync("SHOP", "some-id", "2", Arg.Any<CancellationToken>())
             .Returns(new TypedVersion(version, _item.Item.Fields, _item.Type));
 
         var list = await (await _api.Client().GetAsync($"{Items}/some-id/versions", Ct)).ReadAsync(HttpStatusCode.OK);
         var one = await (await _api.Client().GetAsync($"{Items}/some-id/versions/2", Ct)).ReadAsync(HttpStatusCode.OK);
 
-        Assert.Equal([false, true], list.GetProperty("items").EnumerateArray().Select(v => v.GetProperty("open").GetBoolean()));
-        Assert.Equal(["version", "status", "open", "createdAtUtc", "createdBy"], list.GetProperty("items")[0].Names());
-        Assert.Equal(["version", "status", "open", "createdAtUtc", "createdBy", "fields"], one.Names());
+        Assert.Equal(["approved", "draft"], list.GetProperty("items").EnumerateArray().Select(v => v.GetProperty("status").GetString()));
+        Assert.Equal(["version", "status", "createdAtUtc", "createdBy"], list.GetProperty("items")[0].Names());
+        Assert.Equal(["version", "status", "createdAtUtc", "createdBy", "fields"], one.Names());
         Assert.Equal("Search", one.GetProperty("fields").GetProperty("title").GetString());
     }
 

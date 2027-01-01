@@ -10,7 +10,7 @@ A baseline records which version every item of a project had at one point in tim
 
 ## Open questions
 
-- Can a baseline have items that are still in their initial status?
+- Can a baseline have items that are still drafts?
 - Is it made for a whole project, or can it be limited to a path?
 - Do links belong to a baseline?
 - Does an item that is removed later stay in a baseline? Its versions are kept, so it can.

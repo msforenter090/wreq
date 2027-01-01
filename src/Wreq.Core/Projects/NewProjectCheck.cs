@@ -20,14 +20,19 @@ public sealed class NewProjectCheck(IWorkflowRepository workflows)
         }
 
         problems.CheckLine("name", name, Project.MaxNameLength);
-        return await FindWorkflowAsync(workflowName, workflowVersion, problems, ct);
+        var ofWorkflow = new Problems();
+        var workflow = await FindWorkflowAsync(workflowName, workflowVersion, ofWorkflow, ct);
+        problems.AddUnder("workflow", ofWorkflow);
+        return workflow;
     }
 
-    private async Task<WorkflowFile?> FindWorkflowAsync(string? name, int? version, Problems problems, CancellationToken ct)
+    /// <param name="version">Null for the latest one.</param>
+    /// <returns>Null, with a problem at the name or the version, when it is not stored.</returns>
+    public async Task<WorkflowFile?> FindWorkflowAsync(string? name, int? version, Problems problems, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(name))
         {
-            problems.Add("workflow.name", "Required.");
+            problems.Add("name", "Required.");
             return null;
         }
 
@@ -38,11 +43,11 @@ public sealed class NewProjectCheck(IWorkflowRepository workflows)
 
         if (version is not null && await workflows.FindAsync(name, null, ct) is { } latest)
         {
-            problems.Add("workflow.version", $"The workflow '{name}' has the versions 1 to {latest.Workflow.Version}.");
+            problems.Add("version", $"The workflow '{name}' has the versions 1 to {latest.Workflow.Version}.");
         }
         else
         {
-            problems.Add("workflow.name", $"There is no workflow '{name}'. Upload it first.");
+            problems.Add("name", $"There is no workflow '{name}'. Upload it first.");
         }
 
         return null;

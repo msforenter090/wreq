@@ -30,10 +30,7 @@ public sealed class McpTests : IClassFixture<ApiHost>, IAsyncLifetime
             new Field("priority", FieldType.Enum, IsRequired: true, ["must", "could"], null, null),
             new Field("estimate", FieldType.Integer, IsRequired: false, [], 0, 100),
             new Field("text", FieldType.Markdown, IsRequired: false, [], null, null),
-        ],
-        ["draft", "approved"],
-        "draft",
-        []);
+        ]);
 
     private static readonly ItemType _criterion = new(
         "acceptanceCriterion",
@@ -42,10 +39,7 @@ public sealed class McpTests : IClassFixture<ApiHost>, IAsyncLifetime
         [
             new Field("title", FieldType.String, IsRequired: true, [], null, null),
             new Field("then", FieldType.Markdown, IsRequired: true, [], null, null),
-        ],
-        ["draft", "approved"],
-        "draft",
-        []);
+        ]);
 
     private static readonly LinkType _verifies = new(
         "verifies", "acceptanceCriterion", "requirement", SuspectOnChange: true, IsRequired: true);
@@ -131,10 +125,15 @@ public sealed class McpTests : IClassFixture<ApiHost>, IAsyncLifetime
     [Fact]
     public async Task A_project_is_described_with_what_can_be_searched_for()
     {
-        var document = new ItemType("testPlan", ItemKind.Document, "TP", [], ["draft"], "draft", []);
+        var document = new ItemType("testPlan", ItemKind.Document, "TP", []);
         _api.Projects.GetWorkflowAsync("SHOP", Arg.Any<CancellationToken>()).Returns(new DefinedWorkflow(
             new WorkflowVersion(4712, "wreq", 3, _now, _ana),
-            new WorkflowDefinition("wreq", [_requirement, document], [_verifies, _derivesFrom])));
+            new WorkflowDefinition(
+                "wreq",
+                [new Core.Workflows.Role("author", ["edit"])],
+                new Flow([new("draft", "in-review", ["author"]), new("draft", "obsolete", ["author"]), new("in-review", "approved", ["author"]), new("approved", "obsolete", ["author"])]),
+                [_requirement, document],
+                [_verifies, _derivesFrom])));
         _api.Reader.ListPathsAsync("SHOP", Arg.Any<CancellationToken>()).Returns(
             new List<PathCount> { new("~", 1), new("~/orders", 12) });
 
@@ -142,13 +141,19 @@ public sealed class McpTests : IClassFixture<ApiHost>, IAsyncLifetime
             """
             SHOP uses version 3 of the workflow wreq.
 
-            Item types, with their prefix, statuses and fields:
-            - requirement (REQ): draft, approved. It starts as draft.
+            Statuses, the same for all items, with what can follow:
+            - draft, where every item starts: in-review, obsolete
+            - in-review: approved
+            - approved: obsolete
+            - obsolete: nothing, this is the end
+
+            Item types, with their prefix and fields:
+            - requirement (REQ)
               - title (required): string
               - priority (required): one of must, could
               - estimate: integer from 0 to 100
               - text: markdown
-            - testPlan (TP, a document): draft. It starts as draft.
+            - testPlan (TP, a document)
 
             Link types:
             - verifies: from acceptanceCriterion to requirement. Every acceptanceCriterion has one. In doubt when the requirement gets a new version
@@ -256,7 +261,7 @@ public sealed class McpTests : IClassFixture<ApiHost>, IAsyncLifetime
     {
         var (item, criterion) = (Requirement(7), Criterion(5));
         var older = new TypedVersion(
-            new ItemVersion(1, "approved", IsOpen: false, _now.AddDays(-1), _ana),
+            new ItemVersion(1, "approved", _now.AddDays(-1), _ana),
             new Dictionary<string, FieldValue> { ["title"] = new TextValue("First title"), ["priority"] = new TextValue("could") },
             _requirement);
         _api.Reader.ReadAsync("SHOP", "REQ-7", 1, Arg.Any<CancellationToken>()).Returns(
@@ -409,7 +414,7 @@ public sealed class McpTests : IClassFixture<ApiHost>, IAsyncLifetime
             number,
             "~/orders",
             9,
-            new ItemVersion(version, status, IsOpen: false, _now, _ana),
+            new ItemVersion(version, status, _now, _ana),
             fields,
             _now,
             _ana,

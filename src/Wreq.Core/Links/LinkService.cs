@@ -222,12 +222,12 @@ public sealed class LinkService(ProjectLoader projects, ILinkRepository links, T
                 $"{typed.ToNumber} is at version {target.Version}, and the review is about version {version}. Read it again first.");
         }
 
-        if (target.Status == typed.ToType.InitialStatus)
+        if (target.IsBeingChanged)
         {
             return new Error(
                 ErrorKind.Conflict,
                 "link.targetNotReady",
-                $"{typed.ToNumber} has the status '{target.Status}', so it is still being changed. Review the link after that.");
+                $"{typed.ToNumber} has the status '{target.Status}', so it can still change. Review the link when it is {ItemStatus.Approved}.");
         }
 
         var review = new ReviewedLink(typed.Link.Id, target.ItemId, target.Revision, target.Version, time.UtcNow(), author.Id);

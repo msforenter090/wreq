@@ -10,3 +10,5 @@ The user then has two choices:
 
 - **Save mine over it** stores what the form shows now.
 - **Drop mine, load the stored text** starts again from the stored item.
+
+When the item is no draft any more, because somebody has sent it to review, approved it or made it obsolete, nothing can be saved. The form says so, and keeps what was typed, so that it can be copied.

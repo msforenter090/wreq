@@ -8,8 +8,13 @@ public sealed class ExportCommandTests : IDisposable
 {
     private const string Workflow = """
         # The comments of the workflow stay.
-        schemaVersion: 2
+        schemaVersion: 3
         name: exported
+        roles: { author: { can: [create, edit, link, review-links, remove] } }
+        flow:
+          draft: { in-review: [author], approved: [author], obsolete: [author] }
+          in-review: { draft: [author] }
+          approved: { draft: [author], obsolete: [author] }
         itemTypes:
           requirement:
             prefix: REQ
@@ -19,13 +24,9 @@ public sealed class ExportCommandTests : IDisposable
               estimate: { type: integer }
               text: { type: markdown, required: true }
               rationale: { type: markdown }
-            statuses: [draft, in-review, approved]
-            initialStatus: draft
           acceptanceCriterion:
             prefix: AC
             fields: { title: { type: string, required: true }, then: { type: markdown } }
-            statuses: [draft, approved]
-            initialStatus: draft
         linkTypes:
           verifies: { from: acceptanceCriterion, to: requirement, suspectOnChange: true, required: true }
           derivesFrom: { from: requirement, to: requirement, suspectOnChange: true }
@@ -210,6 +211,7 @@ public sealed class ExportCommandTests : IDisposable
         await SetStatusAsync(other, "approved");
         other = (await ana.GetAsync("/v1/projects/SHOP/items?q=REQ-2")).GetProperty("items")[0];
         await ana.PostAsync("/v1/projects/SHOP/items", new { type = "AC", fields = new { title = "Checks other" }, links = new { verifies = new[] { Id(other) } } });
+        other = await SetStatusAsync(other, "draft");
         await ana.PutAsync($"/v1/projects/SHOP/items/{Id(other)}", new { revision = Revision(other), fields = new { title = "null", text = "# Heading\n\nChanged" } });
         return await DescribeAsync(ana);
 

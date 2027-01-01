@@ -18,11 +18,12 @@ internal static class ToolText
     {
         var definition = workflow.Definition;
         var text = new StringBuilder($"{project} uses version {workflow.Workflow.Version} of the workflow {definition.Name}.\n");
-        text.Append("\nItem types, with their prefix, statuses and fields:\n");
+        text.Append("\nStatuses, the same for all items, with what can follow:\n");
+        text.AppendJoin("", ItemStatus.All.Select(status => $"- {Describe(status, definition.Flow.NextOf(status))}\n"));
+        text.Append("\nItem types, with their prefix and fields:\n");
         foreach (var type in definition.ItemTypes)
         {
-            text.Append($"- {type.Name} ({type.Prefix}{(type.Kind == ItemKind.Document ? ", a document" : "")}): ");
-            text.Append($"{string.Join(", ", type.Statuses)}. It starts as {type.InitialStatus}.\n");
+            text.Append($"- {type.Name} ({type.Prefix}{(type.Kind == ItemKind.Document ? ", a document" : "")})\n");
             text.AppendJoin("", type.Fields.Select(field => $"  - {Describe(field)}\n"));
         }
 
@@ -122,6 +123,13 @@ internal static class ToolText
             }
         }
     }
+
+    private static string Describe(string status, IReadOnlyList<string> next) => status switch
+    {
+        ItemStatus.Draft => $"{status}, where every item starts: {string.Join(", ", next)}",
+        ItemStatus.Obsolete => $"{status}: nothing, this is the end",
+        _ => $"{status}: {string.Join(", ", next)}",
+    };
 
     private static string Describe(Field field)
     {

@@ -9,8 +9,13 @@ namespace Wreq.Integration.Tests.Agents;
 public sealed class AgentTests : IAsyncLifetime
 {
     private const string Workflow = """
-        schemaVersion: 2
+        schemaVersion: 3
         name: agents
+        roles: { author: { can: [create, edit, link, review-links, remove] } }
+        flow:
+          draft: { in-review: [author], approved: [author], obsolete: [author] }
+          in-review: { draft: [author] }
+          approved: { draft: [author], obsolete: [author] }
         itemTypes:
           requirement:
             prefix: REQ
@@ -18,15 +23,11 @@ public sealed class AgentTests : IAsyncLifetime
               title: { type: string, required: true }
               text: { type: markdown }
               estimate: { type: integer }
-            statuses: [draft, approved]
-            initialStatus: draft
           acceptanceCriterion:
             prefix: AC
             fields:
               title: { type: string, required: true }
               then: { type: markdown, required: true }
-            statuses: [draft, approved]
-            initialStatus: draft
         linkTypes:
           verifies: { from: acceptanceCriterion, to: requirement, suspectOnChange: true, required: true }
           derivesFrom: { from: requirement, to: requirement, suspectOnChange: true }
@@ -126,10 +127,11 @@ public sealed class AgentTests : IAsyncLifetime
     {
         var requirement = await RequirementAsync("Delete a project", text: "First words.");
         var criterion = await CriterionAsync("Project deleted", requirement);
-        requirement = await _ana.PutAsync($"{Items}/{Id(requirement)}/status", new { revision = Revision(requirement), status = "approved" });
+        requirement = await SetStatusAsync("approved");
         Assert.Equal("No link is in doubt.", await CallAsync("list_suspect_links", new { project = "SHOP" }));
 
-        await _ana.PutAsync(
+        requirement = await SetStatusAsync("draft");
+        requirement = await _ana.PutAsync(
             $"{Items}/{Id(requirement)}",
             new { revision = Revision(requirement), fields = new { title = "Delete a project for good", text = "Other words." } });
 
@@ -147,6 +149,9 @@ public sealed class AgentTests : IAsyncLifetime
         Assert.Contains("First words.", older);
         Assert.DoesNotContain("Other words.", older);
         Assert.Contains("Other words.", await CallAsync("get_item", new { project = "SHOP", id = "REQ-1" }));
+
+        Task<JsonElement> SetStatusAsync(string status) =>
+            _ana.PutAsync($"{Items}/{Id(requirement)}/status", new { revision = Revision(requirement), status });
     }
 
     // AC-86
@@ -176,7 +181,7 @@ public sealed class AgentTests : IAsyncLifetime
         Assert.Equal("- SHOP: Web shop (workflow agents, version 1)", await CallAsync("list_projects"));
         var text = await CallAsync("describe_project", new { project = "SHOP" });
         Assert.EndsWith("- ~/orders: 2\n- ~/orders/new: 1", text);
-        Assert.Contains("- acceptanceCriterion (AC): draft, approved.", text);
+        Assert.Contains("- acceptanceCriterion (AC)\n", text);
         Assert.Contains("- verifies: from acceptanceCriterion to requirement.", text);
     }
 

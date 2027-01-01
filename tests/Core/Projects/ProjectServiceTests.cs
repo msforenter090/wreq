@@ -23,10 +23,12 @@ public sealed class ProjectServiceTests
     {
         _first = new WorkflowVersion(11, "small", 1, TestUsers.Now, UserRef.To(_ana));
         _second = _first with { Id = 12, Version = 2 };
+        var definitions = new WorkflowDefinitions(TestWorkflows.Reader);
         _service = new ProjectService(
             _projects,
             new NewProjectCheck(_workflows),
-            new ProjectLoader(_projects, _workflows, new WorkflowDefinitions(TestWorkflows.Reader)),
+            new ProjectLoader(_projects, _workflows, definitions),
+            definitions,
             new FakeTimeProvider(TestUsers.Now));
         _workflows.FindAsync("small", 1, Arg.Any<CancellationToken>()).Returns(new WorkflowFile(_first, TestWorkflows.Small));
         var changed = new WorkflowFile(_second, TestWorkflows.Small.Replace("requirement:", "story:"));
@@ -117,6 +119,78 @@ public sealed class ProjectServiceTests
         await _workflows.Received(1).FindAsync("small", 1, Arg.Any<CancellationToken>());
     }
 
+    // AC-132
+    [Fact]
+    public async Task A_project_takes_over_a_version_with_other_roles_and_another_flow()
+    {
+        Stored(_first);
+        HasVersion2("roles: { author: { can: [edit] }, tester: { can: [] } }\nflow: { draft: { approved: [tester] }, approved: { obsolete: [author] } }");
+        _projects.ChangeWorkflowAsync(default, default, default, default).ReturnsForAnyArgs(true);
+
+        var changed = (await _service.ChangeWorkflowAsync("SHOP", 2, Ct)).Value;
+
+        Assert.Equal(("SHOP", _second), (changed.Key, changed.Workflow));
+        await _projects.Received(1).ChangeWorkflowAsync(changed.Id, 11, 12, Arg.Any<CancellationToken>());
+    }
+
+    // AC-133
+    [Theory]
+    [InlineData("prefix: REQ", "prefix: R", "requirement")]
+    [InlineData("kind: document", "kind: item", "designDocument")]
+    [InlineData("text: { type: markdown }", "text: { type: markdown, required: true }", "designDocument")]
+    [InlineData("size: { type: integer, max: 9 }", "size: { type: string }", "designDocument")]
+    [InlineData("text: { type: markdown }", "words: { type: markdown }", "designDocument")]
+    [InlineData("values: [a, b] }", "values: [a, b] }\n      more: { type: string }", "designDocument")]
+    [InlineData("values: [a, b]", "values: [a, c]", "designDocument")]
+    [InlineData("max: 9", "max: 8", "designDocument")]
+    [InlineData("  requirement:", "  story:", "requirement, story")]
+    [InlineData("suspectOnChange: true", "suspectOnChange: false", "follows")]
+    [InlineData("  follows:", "  precedes:", "follows, precedes")]
+    public async Task A_version_with_other_types_is_refused_and_they_are_named(string part, string replacement, string expected)
+    {
+        Stored(_first);
+        var file = TestWorkflows.Small.ReplaceLineEndings("\n");
+        Assert.Contains(part, file);
+        _workflows.FindAsync("small", 2, Arg.Any<CancellationToken>()).Returns(new WorkflowFile(_second, file.Replace(part, replacement)));
+
+        var error = (await _service.ChangeWorkflowAsync("SHOP", 2, Ct)).Error!;
+
+        Assert.Equal((ErrorKind.Conflict, "project.otherTypes"), (error.Kind, error.Code));
+        Assert.Contains($"than the project: {expected}. A project", error.Message);
+        await _projects.DidNotReceiveWithAnyArgs().ChangeWorkflowAsync(default, default, default, default);
+    }
+
+    [Fact]
+    public async Task The_version_it_has_already_is_no_change()
+    {
+        Stored(_first);
+
+        Assert.Equal(_first, (await _service.ChangeWorkflowAsync("SHOP", 1, Ct)).Value.Workflow);
+        await _projects.DidNotReceiveWithAnyArgs().ChangeWorkflowAsync(default, default, default, default);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(3)]
+    public async Task The_version_to_take_over_has_to_be_stored(int? version)
+    {
+        Stored(_first);
+
+        var error = (await _service.ChangeWorkflowAsync("SHOP", version, Ct)).Error!;
+
+        Assert.Equal("project.invalid", error.Code);
+        Assert.Equal(["version"], error.Problems!.Keys);
+    }
+
+    [Fact]
+    public async Task Another_workflow_at_the_same_moment_is_a_conflict()
+    {
+        Stored(_first);
+        HasVersion2("roles: { author: { can: [] } }\nflow: { draft: { approved: [author] }, approved: { obsolete: [author] } }");
+
+        Assert.Equal("project.concurrentUpdate", (await _service.ChangeWorkflowAsync("SHOP", 2, Ct)).Error?.Code);
+    }
+
     // AC-20
     [Theory]
     [InlineData(null, "requirement", "designDocument")]
@@ -152,6 +226,7 @@ public sealed class ProjectServiceTests
         Assert.Equal("project.notFound", (await _service.GetWorkflowAsync("NONE", Ct)).Error?.Code);
         Assert.Equal("project.notFound", (await _service.ListItemTypesAsync("NONE", null, Ct)).Error?.Code);
         Assert.Equal("project.notFound", (await _service.DeleteAsync("NONE", Ct)).Error?.Code);
+        Assert.Equal("project.notFound", (await _service.ChangeWorkflowAsync("NONE", 1, Ct)).Error?.Code);
     }
 
     [Fact]
@@ -162,6 +237,15 @@ public sealed class ProjectServiceTests
         Assert.True((await _service.DeleteAsync("SHOP", Ct)).IsSuccess);
 
         await _projects.Received(1).DeleteAsync("SHOP", Arg.Any<CancellationToken>());
+    }
+
+    /// <summary>The same types as in version 1, with this instead of its roles and its flow.</summary>
+    private void HasVersion2(string rolesAndFlow)
+    {
+        var file = TestWorkflows.Small.ReplaceLineEndings("\n");
+        var (start, end) = (file.IndexOf("roles:", StringComparison.Ordinal), file.IndexOf("itemTypes:", StringComparison.Ordinal));
+        _workflows.FindAsync("small", 2, Arg.Any<CancellationToken>())
+            .Returns(new WorkflowFile(_second, $"{file[..start]}{rolesAndFlow}\n{file[end..]}"));
     }
 
     private void Stored(WorkflowVersion workflow) => _projects.FindAsync("SHOP", Arg.Any<CancellationToken>())

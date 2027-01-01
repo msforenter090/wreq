@@ -11,4 +11,4 @@ A project can be deleted by its key, with everything in it. This is permanent: n
 
 ## Later
 
-Every user can delete a project, because there are no roles yet. Once there are, only some users should be allowed to, and a project with an approved baseline needs a closer look.
+Every user can delete a project, because users have no roles yet. Once they have, only an administrator is allowed to, and a project with an approved baseline needs a closer look.

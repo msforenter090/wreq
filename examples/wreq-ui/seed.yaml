@@ -6,7 +6,8 @@
 #
 # Paths of requirements in this file: ~/functional/<area> for kind functional, ~/non-functional/<area> for every other kind.
 # What is not built yet is in ~/functional/planned/<area> or ~/non-functional/planned/<area>; take "planned" out of the path
-# when it is built. An acceptance criterion has the path of the requirement it verifies.
+# when it is built, and give it and its criteria the status approved. An acceptance criterion has the path of the requirement it
+# verifies.
 # Keep existing ids and add new ones at the end of the numbering, so that tests can cite them (e.g. // AC-5).
 project:
   key: WREQUI
@@ -243,7 +244,7 @@ items:
     type: requirement
     status: approved
     path: ~/non-functional/editing
-    title: Form says what saving causes
+    title: New version says what it puts in doubt
     kind: usability
     priority: must
     text: { file: requirements/REQ-21.md }
@@ -470,10 +471,19 @@ items:
     text: { file: requirements/REQ-39.md }
     rationale: Needs approvals in the API first.
 
+  - id: REQ-48
+    type: requirement
+    path: ~/functional/planned/projects
+    title: Project takes over a changed workflow
+    kind: functional
+    priority: should
+    text: { file: requirements/REQ-48.md }
+    rationale: A new role or another step should not need a command line.
+
   # ---------------------------------------------------------------- Screens
   - id: SCR-1
     type: screen
-    status: built
+    status: approved
     path: ~/screens
     title: Project list
     purpose: Choose the project to work on, create one, or delete one.
@@ -482,7 +492,7 @@ items:
 
   - id: SCR-2
     type: screen
-    status: built
+    status: approved
     path: ~/screens
     title: Map
     purpose: See how the items of a project are linked, one path or requirement at a time. A project opens here.
@@ -491,7 +501,7 @@ items:
 
   - id: SCR-3
     type: screen
-    status: built
+    status: approved
     path: ~/screens
     title: Item list
     purpose: Find items by path, type and words, and find what nothing links to yet.
@@ -500,7 +510,7 @@ items:
 
   - id: SCR-4
     type: screen
-    status: built
+    status: approved
     path: ~/screens
     title: 3D view
     purpose: See the shape of the whole project at once.
@@ -509,7 +519,7 @@ items:
 
   - id: SCR-5
     type: screen
-    status: built
+    status: approved
     path: ~/screens
     title: Details panel
     purpose: Read the selected item, follow and change its links, change its status, and remove it when it is obsolete. It is beside every other view.
@@ -518,7 +528,7 @@ items:
 
   - id: SCR-6
     type: screen
-    status: built
+    status: approved
     path: ~/screens
     title: Item form
     purpose: Create or edit an item. It takes the place of the details panel, so the view beside it can still be used. For a document it takes the whole page, with a live preview.
@@ -526,7 +536,7 @@ items:
 
   - id: SCR-7
     type: screen
-    status: built
+    status: approved
     path: ~/screens
     title: Reading view
     purpose: Read a document, or another item with long texts, in full width.
@@ -535,7 +545,7 @@ items:
 
   - id: SCR-8
     type: screen
-    status: built
+    status: approved
     path: ~/screens
     title: Review
     purpose: See what changed since the suspect links were last reviewed, and confirm those that still fit.
@@ -544,7 +554,7 @@ items:
 
   - id: SCR-9
     type: screen
-    status: built
+    status: approved
     path: ~/screens
     title: History
     purpose: See all versions of an item and who approved them, compare two of them, or read an old one.
@@ -553,7 +563,7 @@ items:
 
   - id: SCR-10
     type: screen
-    status: built
+    status: approved
     path: ~/screens
     title: Sign-in page
     purpose: Sign in. Everything else leads here first.
@@ -562,7 +572,7 @@ items:
 
   - id: SCR-11
     type: screen
-    status: built
+    status: approved
     path: ~/screens
     title: Sign in again
     purpose: Go on after the sign-in has ended, without losing what is on the page. It is a box over any other screen.
@@ -570,7 +580,7 @@ items:
 
   - id: SCR-12
     type: screen
-    status: built
+    status: approved
     path: ~/screens
     title: Account
     purpose: See who is signed in, change the password, and give AI agents access.
@@ -875,8 +885,8 @@ items:
     path: ~/functional/details
     title: Status saved at once
     given: A requirement with status draft
-    when: The user chooses approved in its details
-    then: The API has status approved, without another click
+    when: The user clicks **Send to review** in its details
+    then: The API has status in-review, without another click
 
   - id: AC-24
     type: acceptanceCriterion
@@ -886,6 +896,51 @@ items:
     given: A requirement that was changed elsewhere after the page was loaded
     when: The user changes its status
     then: The status is not saved, the page says why, and it shows the current state of the requirement
+
+  - id: AC-81
+    type: acceptanceCriterion
+    status: approved
+    path: ~/functional/details
+    title: Only the next statuses are offered
+    given: A draft requirement, and a workflow in which a draft can only become in-review or obsolete
+    when: The user selects it
+    then: The details have the buttons **Send to review** and **Make obsolete**, but not **Approve**
+
+  - id: AC-82
+    type: acceptanceCriterion
+    status: approved
+    path: ~/functional/details
+    title: Obsolete asks first
+    given: A draft requirement
+    when: The user clicks **Make obsolete** in its details
+    then: The page says that there is no way back, and the API has status obsolete only after the user has confirmed
+
+  - id: AC-83
+    type: acceptanceCriterion
+    status: approved
+    path: ~/functional/details
+    title: Obsolete item cannot be changed
+    given: An obsolete requirement
+    when: The user selects it
+    then: The details offer to remove it, but not to edit it or to change its status
+
+  - id: AC-85
+    type: acceptanceCriterion
+    status: approved
+    path: ~/functional/details
+    title: No editing while in review
+    given: A requirement that is in review
+    when: The user selects it
+    then: The details offer to approve it or to send it back to draft, but not to edit it or to change its path
+
+  - id: AC-86
+    type: acceptanceCriterion
+    status: approved
+    path: ~/functional/details
+    title: Approved item moved to another path
+    given: An approved requirement
+    when: The user clicks **Change path** in its details
+    then: The form has only the path, and after saving the requirement has the same version and is still approved
 
   - id: AC-52
     type: acceptanceCriterion
@@ -946,10 +1001,10 @@ items:
     type: acceptanceCriterion
     status: approved
     path: ~/non-functional/editing
-    title: Edit of an approved item announced
+    title: Links put in doubt by a new version announced
     given: An approved requirement at version 2 with one link to it that is not suspect
-    when: The user edits it
-    then: The form says that saving creates version 3 and flags 1 link as suspect
+    when: The user selects it
+    then: The details say that version 3 marks 1 link to it as suspect, and offer to start version 3
 
   - id: AC-30
     type: acceptanceCriterion
@@ -968,6 +1023,15 @@ items:
     given: A form that shows the typed and the stored title
     when: The user chooses to save their own
     then: The item has the typed title, and the other changes made elsewhere are kept
+
+  - id: AC-84
+    type: acceptanceCriterion
+    status: approved
+    path: ~/functional/editing
+    title: Item left the draft while it was edited
+    given: A draft requirement that somebody else has sent to review or made obsolete since its form was opened
+    when: The user saves it
+    then: Nothing is stored, the form says why, and it still has what the user has typed
 
   - id: AC-32
     type: acceptanceCriterion
@@ -1072,10 +1136,10 @@ items:
     type: acceptanceCriterion
     status: approved
     path: ~/functional/editing
-    title: Item changed before it is removed
-    given: An obsolete requirement that somebody else sets back to draft while the page asks whether to remove it
+    title: Item already removed elsewhere
+    given: An obsolete requirement that somebody else removes while the page asks whether to remove it
     when: The user confirms
-    then: The requirement stays, the page says that it was changed, and its details show the status draft
+    then: The requirement disappears, as if the user had removed it, and no error is shown
 
   # ---------------------------------------------------------------- Acceptance criteria: platform
   - id: AC-38
@@ -1191,10 +1255,10 @@ items:
     type: acceptanceCriterion
     status: approved
     path: ~/functional/review
-    title: Link to a draft cannot be confirmed yet
-    given: A suspect link to a requirement whose current version is a draft
+    title: Link cannot be confirmed before the approval
+    given: A suspect link to a requirement whose current version is a draft or in review
     when: The user opens the link in the review
-    then: The page says that the requirement has to leave draft before the link can be confirmed
+    then: The page says that the link can be confirmed when the requirement is approved
 
   - id: AC-51
     type: acceptanceCriterion
@@ -1230,7 +1294,7 @@ items:
     title: Approval shown in the history
     given: A requirement that Ana approved at version 1, and that is a draft at version 2 now
     when: The user opens its history
-    then: Version 1 says that Ana changed it from draft to approved, and when, and version 2 has no change of its status
+    then: Version 1 says that Ana changed it from in-review to approved, and when, and version 2 has no change of its status
 
   # ---------------------------------------------------------------- Acceptance criteria: users
   - id: AC-63
@@ -1315,10 +1379,9 @@ items:
     then: It is withdrawn only after one more click, and is then gone from the list
 
   # ---------------------------------------------------------------- Decisions
-  # These were made before this file was written, so set them to accepted after loading it: a seed has no statuses.
   - id: ADR-1
     type: decision
-    status: accepted
+    status: approved
     path: ~/decisions
     title: Blazor on the server for the web UI
     context: The API is written in C#. The UI needs forms that follow the workflow of each project, and a map drawn from its data.
@@ -1328,7 +1391,7 @@ items:
 
   - id: ADR-2
     type: decision
-    status: accepted
+    status: approved
     path: ~/decisions
     title: A separate program that only uses the API
     context: The first version of the UI was part of the wreq repository.
@@ -1338,7 +1401,7 @@ items:
 
   - id: ADR-3
     type: decision
-    status: accepted
+    status: approved
     path: ~/decisions
     title: No arrows between items in the same column
     context: Requirements that derive from each other are all in the first column of the map. Arrows between them crossed each other and could not be followed.
@@ -1348,7 +1411,7 @@ items:
 
   - id: ADR-4
     type: decision
-    status: accepted
+    status: approved
     path: ~/decisions
     title: 3D view shows only the current state
     context: The prototype of the 3D view could also play how a change spreads through the links of the project.
@@ -1358,7 +1421,7 @@ items:
 
   - id: ADR-5
     type: decision
-    status: accepted
+    status: approved
     path: ~/decisions
     title: The token never reaches the browser
     context: The UI needs the token of its user for each request to the API. A script on a page can read whatever the page has.
@@ -1368,7 +1431,7 @@ items:
 
   - id: ADR-6
     type: decision
-    status: accepted
+    status: approved
     path: ~/decisions
     title: Read the project again after each change
     context: After a change, the page has to show the new state. A change can also affect other items, for example by making links suspect.
@@ -1474,6 +1537,12 @@ links:
   - { type: verifies, from: AC-56, to: REQ-35 }
   - { type: verifies, from: AC-57, to: REQ-36 }
   - { type: verifies, from: AC-76, to: REQ-36 }
+  - { type: verifies, from: AC-81, to: REQ-17 }
+  - { type: verifies, from: AC-82, to: REQ-17 }
+  - { type: verifies, from: AC-83, to: REQ-17 }
+  - { type: verifies, from: AC-84, to: REQ-22 }
+  - { type: verifies, from: AC-85, to: REQ-17 }
+  - { type: verifies, from: AC-86, to: REQ-17 }
   - { type: verifies, from: AC-77, to: REQ-47 }
   - { type: verifies, from: AC-78, to: REQ-47 }
   - { type: verifies, from: AC-79, to: REQ-47 }
@@ -1521,3 +1590,4 @@ links:
   - { type: derivesFrom, from: REQ-40, to: REQ-15 }
   - { type: derivesFrom, from: REQ-41, to: REQ-19 }
   - { type: derivesFrom, from: REQ-47, to: REQ-15 }
+  - { type: derivesFrom, from: REQ-48, to: REQ-28 }

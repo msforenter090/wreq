@@ -36,9 +36,9 @@ public sealed class SeedCommandTests : IDisposable
         var ana = await ApiUser.SignInAsync(server, _database, "Ana");
         var items = await ListAsync(ana, "items");
         Assert.Equal(
-            ["AC-3 Checks six ~ draft 1 True", "REQ-6 Six ~/orders approved 1 False", "REQ-9 Nine ~ draft 1 True"],
+            ["AC-3 Checks six ~ draft 1", "REQ-6 Six ~/orders approved 1", "REQ-9 Nine ~ draft 1"],
             items.Select(i => $"{i.GetProperty("number")} {i.GetProperty("fields").GetProperty("title")} {i.GetProperty("path")} "
-                + $"{i.GetProperty("status")} {i.GetProperty("version")} {i.GetProperty("versionOpen")}"));
+                + $"{i.GetProperty("status")} {i.GetProperty("version")}"));
         Assert.All(items, i => Assert.Equal("Seed files", i.GetProperty("createdBy").GetProperty("name").GetString()));
         Assert.Equal(
             ["verifies AC-3 REQ-6 1 False", "mentions REQ-9 REQ-6 1 False"],
@@ -51,7 +51,7 @@ public sealed class SeedCommandTests : IDisposable
             "1 draft approved Seed files",
             $"{change.GetProperty("version")} {change.GetProperty("from")} {change.GetProperty("to")} {change.GetProperty("changedBy").GetProperty("name")}");
         Assert.Empty(await ListAsync(ana, $"items/{items[2].GetProperty("id")}/status-changes"));
-        var changed = await ana.PutAsync($"/v1/projects/SHOP/{six}", new { revision = 1, fields = new { title = "Changed" } });
+        var changed = await ana.PutAsync($"/v1/projects/SHOP/{six}/status", new { revision = 1, status = "draft" });
         Assert.Equal((2, "draft"), (changed.GetProperty("version").GetInt32(), changed.GetProperty("status").GetString()));
         Assert.Equal("verifies", Assert.Single(await ListAsync(ana, "links?suspect=true")).GetProperty("type").GetString());
         var added = await ana.PostAsync("/v1/projects/SHOP/items", new { type = "REQ", fields = new { title = "New" } });

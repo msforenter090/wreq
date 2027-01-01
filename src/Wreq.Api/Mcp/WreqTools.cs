@@ -22,7 +22,7 @@ public sealed class WreqTools(IProjectService projects, IItemService items, IIte
 
     [McpServerTool(Name = "describe_project", ReadOnly = true, Idempotent = true, Destructive = false, OpenWorld = false)]
     [Description(
-        "Says how a project is organised: its item types with their fields and statuses, its link types, and its paths with their "
+        "Says how a project is organised: its item types with their fields, its statuses, its link types, and its paths with their "
         + "number of items. Use it to find out what search_items can look for.")]
     public async Task<CallToolResult> DescribeProjectAsync([Description(KeyOfProject)] string project, CancellationToken ct)
     {
@@ -52,7 +52,7 @@ public sealed class WreqTools(IProjectService projects, IItemService items, IIte
         string? type = null,
         [Description("Items at this path and below it, such as ~/functional. describe_project gives the paths.")]
         string? path = null,
-        [Description("A status, such as approved. describe_project gives those of each type.")]
+        [Description("draft, in-review, approved or obsolete.")]
         string? status = null,
         CancellationToken ct = default)
     {

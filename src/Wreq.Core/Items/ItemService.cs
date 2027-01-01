@@ -2,6 +2,7 @@ using System.Globalization;
 using Wreq.Core.Links;
 using Wreq.Core.Projects;
 using Wreq.Core.Users;
+using Wreq.Core.Workflows;
 
 namespace Wreq.Core.Items;
 
@@ -27,7 +28,7 @@ public interface IItemService
         User author,
         CancellationToken ct);
 
-    /// <summary>Replaces all fields. This starts a new version, unless the current one is still open.</summary>
+    /// <summary>Replaces all fields of a draft, or moves a draft or an approved item to another path.</summary>
     Task<Result<TypedItem>> UpdateAsync(
         string projectKey, string id, int? revision, ItemContent content, User author, CancellationToken ct);
 
@@ -114,7 +115,7 @@ public sealed class ItemService(ProjectLoader projects, IItemRepository items, I
             Guid.NewGuid(),
             itemType.Name,
             path!,
-            itemType.InitialStatus,
+            ItemStatus.Draft,
             fields,
             newLinks,
             time.UtcNow(),
@@ -125,7 +126,7 @@ public sealed class ItemService(ProjectLoader projects, IItemRepository items, I
         }
 
         var by = UserRef.To(author);
-        var version = new ItemVersion(1, added.Status, IsOpen: true, added.CreatedAtUtc, by);
+        var version = new ItemVersion(1, added.Status, added.CreatedAtUtc, by);
         return new TypedItem(
             new Item(
                 stored.Id,
@@ -162,28 +163,32 @@ public sealed class ItemService(ProjectLoader projects, IItemRepository items, I
             return NotStored(problems);
         }
 
+        var hasNewFields = !FieldCheck.AreSame(fields, item.Fields);
+        var isNoChange = !hasNewFields && path == item.Path;
+
+        // This before the revision: who reads the item again and decides would only be refused once more.
+        if (!isNoChange && !CanChange(item.Version.Status, hasNewFields))
+        {
+            return item.Version.Status == ItemStatus.Obsolete ? IsObsolete(found.Value) : IsNoDraft(found.Value);
+        }
+
         if (item.Revision != revision)
         {
             return Stale(item, revision);
         }
 
-        var hasNewFields = !FieldCheck.AreSame(fields, item.Fields);
-        if (!hasNewFields && path == item.Path)
+        if (isNoChange)
         {
             return found;
         }
 
         var now = time.UtcNow();
         var by = UserRef.To(author);
-        var version = hasNewFields && !item.Version.IsOpen
-            ? new ItemVersion(item.Version.Version + 1, type.InitialStatus, IsOpen: true, now, by)
-            : item.Version;
         var update = new ItemUpdate(
             item.Id,
             item.Revision,
             path!,
-            version.Version,
-            version == item.Version ? null : version.Status,
+            item.Version.Version,
             hasNewFields ? fields : null,
             now,
             author.Id);
@@ -195,7 +200,6 @@ public sealed class ItemService(ProjectLoader projects, IItemRepository items, I
                 {
                     Path = update.Path,
                     Revision = item.Revision + 1,
-                    Version = version,
                     Fields = fields,
                     UpdatedAtUtc = now,
                     UpdatedBy = by,
@@ -207,28 +211,37 @@ public sealed class ItemService(ProjectLoader projects, IItemRepository items, I
     public async Task<Result<TypedItem>> ChangeStatusAsync(
         string projectKey, string id, int? revision, string? status, User author, CancellationToken ct)
     {
-        var found = await GetAsync(projectKey, id, ct);
-        if (!found.IsSuccess)
+        var loaded = await projects.LoadAsync(projectKey, ct);
+        if (!loaded.IsSuccess)
         {
-            return found.Error;
+            return loaded.Error;
         }
 
-        var (item, type) = found.Value;
+        if (await FindAsync(loaded.Value, id, ct) is not { } found)
+        {
+            return NotFound(projectKey, id);
+        }
+
+        var (item, type) = found;
         var problems = new Problems();
         CheckRevision(revision, problems);
         if (string.IsNullOrWhiteSpace(status))
         {
             problems.Add("status", "Required.");
         }
-        else if (!type.Statuses.Contains(status))
+        else if (!ItemStatus.All.Contains(status))
         {
-            problems.Add(
-                "status", $"The item type '{type.Name}' has no status '{status}'. It has: {string.Join(", ", type.Statuses)}.");
+            problems.Add("status", ItemStatus.DescribeMissing(status));
         }
 
         if (problems.Any)
         {
             return NotStored(problems);
+        }
+
+        if (item.Version.Status == ItemStatus.Obsolete && status != ItemStatus.Obsolete)
+        {
+            return IsObsolete(found);
         }
 
         if (item.Revision != revision)
@@ -241,21 +254,36 @@ public sealed class ItemService(ProjectLoader projects, IItemRepository items, I
             return found;
         }
 
-        var now = time.UtcNow();
-        var update = new ItemStatusUpdate(
-            item.Id, item.Revision, item.Version.Version, item.Version.Status, status!, now, author.Id);
-        return await items.ChangeStatusAsync(update, ct)
-            ? new TypedItem(
-                item with
-                {
-                    Revision = item.Revision + 1,
+        // Who does it does not count yet, because users have no roles.
+        var next = loaded.Value.Workflow.Flow.NextOf(item.Version.Status);
+        if (!next.Contains(status))
+        {
+            return NoSuchStep(found, next);
+        }
 
-                    // An open version is in its initial status, so any change of the status leaves it.
-                    Version = item.Version with { Status = update.To, IsOpen = false },
-                    UpdatedAtUtc = now,
-                    UpdatedBy = UserRef.To(author),
-                },
-                type)
+        var now = time.UtcNow();
+        var by = UserRef.To(author);
+        ItemVersion version;
+        bool isStored;
+        if (item.Version.Status == ItemStatus.Approved && status == ItemStatus.Draft)
+        {
+            // What was approved stays as it is, also its status.
+            version = new ItemVersion(item.Version.Version + 1, status, now, by);
+            isStored = await items.StartVersionAsync(
+                new NewItemVersion(item.Id, item.Revision, version.Version, item.Fields, now, author.Id), ct);
+        }
+        else
+        {
+            version = item.Version with { Status = status! };
+            isStored = await items.ChangeStatusAsync(
+                new ItemStatusUpdate(
+                    item.Id, item.Revision, version.Version, item.Version.Status, version.Status, now, author.Id),
+                ct);
+        }
+
+        return isStored
+            ? new TypedItem(
+                item with { Revision = item.Revision + 1, Version = version, UpdatedAtUtc = now, UpdatedBy = by }, type)
             : ChangedMeanwhile();
     }
 
@@ -272,7 +300,7 @@ public sealed class ItemService(ProjectLoader projects, IItemRepository items, I
             return NotFound(projectKey, id);
         }
 
-        var (item, type) = found;
+        var item = found.Item;
         var problems = new Problems();
         CheckRevision(revision, problems);
         if (problems.Any)
@@ -285,7 +313,7 @@ public sealed class ItemService(ProjectLoader projects, IItemRepository items, I
             return Stale(item, revision);
         }
 
-        if (!type.ObsoleteStatuses.Contains(item.Version.Status))
+        if (item.Version.Status != ItemStatus.Obsolete)
         {
             return NotObsolete(found);
         }
@@ -343,6 +371,10 @@ public sealed class ItemService(ProjectLoader projects, IItemRepository items, I
             ? TypedItem.From(item, loaded.Workflow)
             : null;
 
+    // In review, nothing changes, so that everybody reads the same. What was approved are the fields, and not the path.
+    private static bool CanChange(string status, bool hasNewFields) =>
+        status == ItemStatus.Draft || (status == ItemStatus.Approved && !hasNewFields);
+
     private static void CheckRevision(int? revision, Problems problems)
     {
         if (revision is null)
@@ -356,10 +388,23 @@ public sealed class ItemService(ProjectLoader projects, IItemRepository items, I
     private static Error NotObsolete(TypedItem item) => new(
         ErrorKind.Conflict,
         "item.notObsolete",
-        $"{item.Number} has the status '{item.Item.Version.Status}'. "
-        + (item.Type.ObsoleteStatuses.Count == 0
-            ? $"The workflow does not say with which status an item of the type '{item.Type.Name}' can be removed."
-            : $"It can only be removed with one of these: {string.Join(", ", item.Type.ObsoleteStatuses)}."));
+        $"{item.Number} has the status '{item.Item.Version.Status}'. Only an item that is {ItemStatus.Obsolete} can be removed.");
+
+    private static Error IsObsolete(TypedItem item) => new(
+        ErrorKind.Conflict,
+        "item.obsolete",
+        $"{item.Number} is {ItemStatus.Obsolete}, so it cannot be changed any more. It can only be removed.");
+
+    private static Error IsNoDraft(TypedItem item) => new(
+        ErrorKind.Conflict,
+        "item.notDraft",
+        $"{item.Number} has the status '{item.Item.Version.Status}', and only a {ItemStatus.Draft} can be edited.");
+
+    /// <param name="next">At least one, because the workflow file is refused when an item can get stuck.</param>
+    private static Error NoSuchStep(TypedItem item, IReadOnlyList<string> next) => new(
+        ErrorKind.Conflict,
+        "item.noSuchStep",
+        $"{item.Number} has the status '{item.Item.Version.Status}'. From there it can only become {string.Join(" or ", next)}.");
 
     private static Error Needed(TypedItem item, IReadOnlyList<string> others) => new(
         ErrorKind.Conflict,

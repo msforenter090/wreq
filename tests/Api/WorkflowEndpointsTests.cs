@@ -15,6 +15,8 @@ public sealed class WorkflowEndpointsTests : IClassFixture<ApiHost>
 
     private static readonly WorkflowDefinition _definition = new(
         "small",
+        [new Role("author", ["create", "review-links"]), new Role("reviewer", [])],
+        new Flow([new("draft", "approved", ["author", "reviewer"]), new("approved", "obsolete", ["author"])]),
         [
             new ItemType(
                 "testPlan",
@@ -24,10 +26,7 @@ public sealed class WorkflowEndpointsTests : IClassFixture<ApiHost>
                     new Field("title", FieldType.String, true, [], null, null),
                     new Field("result", FieldType.Enum, false, ["passed", "failed"], null, null),
                     new Field("runs", FieldType.Integer, false, [], 0, null),
-                ],
-                ["draft", "done", "dropped"],
-                "draft",
-                ["dropped"]),
+                ]),
         ],
         [new LinkType("follows", "testPlan", "testPlan", SuspectOnChange: true, IsRequired: false)]);
 
@@ -133,7 +132,7 @@ public sealed class WorkflowEndpointsTests : IClassFixture<ApiHost>
 
         var json = await (await SendAsync("/v1/workflows/validate", "x", token: "agent")).ReadAsync(HttpStatusCode.OK);
 
-        Assert.Equal(["name", "itemTypes", "linkTypes"], json.Names());
+        Assert.Equal(["name", "roles", "flow", "itemTypes", "linkTypes"], json.Names());
         await _api.Workflows.DidNotReceiveWithAnyArgs().UploadAsync(default, default!, default);
     }
 
@@ -148,7 +147,7 @@ public sealed class WorkflowEndpointsTests : IClassFixture<ApiHost>
         Assert.Equal([1, 2], json.GetProperty("items").EnumerateArray().Select(w => w.GetProperty("version").GetInt32()));
     }
 
-    // AC-60
+    // AC-60, AC-130
     [Fact]
     public async Task A_version_is_answered_with_its_whole_definition()
     {
@@ -156,14 +155,19 @@ public sealed class WorkflowEndpointsTests : IClassFixture<ApiHost>
 
         var json = await (await _api.Client().GetAsync("/v1/workflows/small/2", Ct)).ReadAsync(HttpStatusCode.OK);
 
-        Assert.Equal(["name", "version", "createdAtUtc", "createdBy", "itemTypes", "linkTypes"], json.Names());
+        Assert.Equal(["name", "version", "createdAtUtc", "createdBy", "roles", "flow", "itemTypes", "linkTypes"], json.Names());
+        Assert.Equal(
+            """[{"name":"author","can":["create","review-links"]},{"name":"reviewer","can":[]}]""",
+            JsonSerializer.Serialize(json.GetProperty("roles")));
+        Assert.Equal(
+            """[{"from":"draft","to":"approved","roles":["author","reviewer"]},{"from":"approved","to":"obsolete","roles":["author"]}]""",
+            JsonSerializer.Serialize(json.GetProperty("flow")));
         Assert.Equal(
             """
             [{"name":"testPlan","kind":"document","prefix":"TP","fields":[
             {"name":"title","type":"string","required":true,"values":[],"min":null,"max":null},
             {"name":"result","type":"enum","required":false,"values":["passed","failed"],"min":null,"max":null},
-            {"name":"runs","type":"integer","required":false,"values":[],"min":0,"max":null}],
-            "statuses":["draft","done","dropped"],"initialStatus":"draft","obsoleteStatuses":["dropped"]}]
+            {"name":"runs","type":"integer","required":false,"values":[],"min":0,"max":null}]}]
             """.ReplaceLineEndings(""),
             JsonSerializer.Serialize(json.GetProperty("itemTypes")));
         Assert.Equal(

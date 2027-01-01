@@ -6,7 +6,7 @@ namespace Wreq.Core.Workflows;
 /// <summary>Reads a workflow file, and finds everything that is wrong with it at once.</summary>
 public sealed partial class WorkflowReader(IYamlReader yaml)
 {
-    private const string SupportedSchema = "2";
+    private const string SupportedSchema = "3";
     private const int MaxNameLength = 100;
 
     // Names of the system, in upper or lower case. A field with such a name could not be told apart from them.
@@ -46,6 +46,9 @@ public sealed partial class WorkflowReader(IYamlReader yaml)
         var name = file.Text("name", isRequired: true);
         CheckName(name, WorkflowName(), "name", "lowercase letters, digits and hyphens, starting with a letter or digit", problems);
 
+        var roles = FlowReader.ReadRoles(file, problems);
+        var flow = FlowReader.ReadFlow(file, roles, problems);
+
         var itemTypes = file.Entries("itemTypes", isRequired: true);
         if (itemTypes is [])
         {
@@ -62,7 +65,7 @@ public sealed partial class WorkflowReader(IYamlReader yaml)
         CheckCircles(links, problems);
 
         file.RefuseUnknownKeys();
-        return new WorkflowDefinition(name ?? "", types, links);
+        return new WorkflowDefinition(name ?? "", roles ?? [], flow, types, links);
     }
 
     private static ItemType ReadItemType(string name, string path, DataNode node, Problems problems)
@@ -70,7 +73,7 @@ public sealed partial class WorkflowReader(IYamlReader yaml)
         CheckName(name, CamelCase(), path, "camelCase: letters and digits, starting with a lowercase letter", problems);
         if (MapReader.For(node, path, problems) is not { } type)
         {
-            return new ItemType(name, ItemKind.Item, "", [], [], "", []);
+            return new ItemType(name, ItemKind.Item, "", []);
         }
 
         var kind = type.Text("kind");
@@ -93,30 +96,8 @@ public sealed partial class WorkflowReader(IYamlReader yaml)
             }
         }
 
-        var statuses = type.Texts("statuses", isRequired: true);
-        if (statuses is not null)
-        {
-            CheckStatuses(statuses, type.PathOf("statuses"), problems);
-        }
-
-        var initial = type.Text("initialStatus", isRequired: true);
-        if (initial is not null && statuses is not null && !statuses.Contains(initial))
-        {
-            problems.Add(type.PathOf("initialStatus"), $"'{initial}' is not one of the statuses of this item type.");
-        }
-
-        var obsolete = type.Texts("obsoleteStatuses") ?? [];
-        CheckObsoleteStatuses(obsolete, statuses, initial, type.PathOf("obsoleteStatuses"), problems);
-
         type.RefuseUnknownKeys();
-        return new ItemType(
-            name,
-            kind == "document" ? ItemKind.Document : ItemKind.Item,
-            prefix ?? "",
-            fields,
-            statuses ?? [],
-            initial ?? "",
-            obsolete);
+        return new ItemType(name, kind == "document" ? ItemKind.Document : ItemKind.Item, prefix ?? "", fields);
     }
 
     private static void CheckTitle(List<Field> fields, string path, Problems problems)
@@ -125,45 +106,6 @@ public sealed partial class WorkflowReader(IYamlReader yaml)
         if (fields.Find(field => field.Name == ItemType.TitleField) is not { Type: FieldType.String, IsRequired: true })
         {
             problems.Add($"{path}.title", "Every item type needs this field, as { type: string, required: true }.");
-        }
-    }
-
-    private static void CheckStatuses(IReadOnlyList<string> statuses, string path, Problems problems)
-    {
-        if (statuses.Count == 0)
-        {
-            problems.Add(path, "At least one status is needed.");
-        }
-
-        var seen = new HashSet<string>();
-        for (var i = 0; i < statuses.Count; i++)
-        {
-            CheckName(statuses[i], Status(), $"{path}[{i}]", "lowercase letters, digits and hyphens, starting with a letter", problems);
-            if (!seen.Add(statuses[i]))
-            {
-                problems.Add($"{path}[{i}]", $"'{statuses[i]}' is there twice.");
-            }
-        }
-    }
-
-    private static void CheckObsoleteStatuses(
-        IReadOnlyList<string> obsolete, IReadOnlyList<string>? statuses, string? initial, string path, Problems problems)
-    {
-        var seen = new HashSet<string>();
-        for (var i = 0; i < obsolete.Count; i++)
-        {
-            if (!seen.Add(obsolete[i]))
-            {
-                problems.Add($"{path}[{i}]", $"'{obsolete[i]}' is there twice.");
-            }
-            else if (obsolete[i] == initial)
-            {
-                problems.Add($"{path}[{i}]", $"'{initial}' is the initial status, and a new item cannot be obsolete.");
-            }
-            else if (statuses?.Contains(obsolete[i]) == false)
-            {
-                problems.Add($"{path}[{i}]", $"'{obsolete[i]}' is not one of the statuses of this item type.");
-            }
         }
     }
 
@@ -309,7 +251,7 @@ public sealed partial class WorkflowReader(IYamlReader yaml)
         }
     }
 
-    private static void CheckName(string? name, Regex allowed, string path, string description, Problems problems)
+    internal static void CheckName(string? name, Regex allowed, string path, string description, Problems problems)
     {
         if (name is null)
         {
@@ -335,7 +277,4 @@ public sealed partial class WorkflowReader(IYamlReader yaml)
 
     [GeneratedRegex(@"\A[A-Z]{1,10}\z")]
     private static partial Regex Prefix();
-
-    [GeneratedRegex(@"\A[a-z][a-z0-9-]*\z")]
-    private static partial Regex Status();
 }

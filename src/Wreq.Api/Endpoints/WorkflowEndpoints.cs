@@ -13,10 +13,16 @@ public sealed record WorkflowAnswer(string Name, int Version, DateTime CreatedAt
 
 /// <summary>What a workflow file declares, everything in the order of the file.</summary>
 public sealed record WorkflowDefinitionAnswer(
-    string Name, IReadOnlyList<ItemTypeAnswer> ItemTypes, IReadOnlyList<LinkTypeAnswer> LinkTypes)
+    string Name,
+    IReadOnlyList<RoleAnswer> Roles,
+    IReadOnlyList<FlowStepAnswer> Flow,
+    IReadOnlyList<ItemTypeAnswer> ItemTypes,
+    IReadOnlyList<LinkTypeAnswer> LinkTypes)
 {
     public static WorkflowDefinitionAnswer From(WorkflowDefinition definition) => new(
         definition.Name,
+        [.. definition.Roles.Select(RoleAnswer.From)],
+        [.. definition.Flow.Steps.Select(FlowStepAnswer.Of)],
         [.. definition.ItemTypes.Select(ItemTypeAnswer.From)],
         [.. definition.LinkTypes.Select(LinkTypeAnswer.FromType)]);
 }
@@ -26,36 +32,40 @@ public sealed record DefinedWorkflowAnswer(
     int Version,
     DateTime CreatedAtUtc,
     UserAnswer CreatedBy,
+    IReadOnlyList<RoleAnswer> Roles,
+    IReadOnlyList<FlowStepAnswer> Flow,
     IReadOnlyList<ItemTypeAnswer> ItemTypes,
     IReadOnlyList<LinkTypeAnswer> LinkTypes)
 {
     public static DefinedWorkflowAnswer From(DefinedWorkflow defined)
     {
         var (name, version, createdAtUtc, createdBy) = WorkflowAnswer.From(defined.Workflow);
-        var (_, itemTypes, linkTypes) = WorkflowDefinitionAnswer.From(defined.Definition);
-        return new(name, version, createdAtUtc, createdBy, itemTypes, linkTypes);
+        var (_, roles, flow, itemTypes, linkTypes) = WorkflowDefinitionAnswer.From(defined.Definition);
+        return new(name, version, createdAtUtc, createdBy, roles, flow, itemTypes, linkTypes);
     }
 }
 
+/// <param name="Can">Some of <c>create</c>, <c>edit</c>, <c>link</c>, <c>review-links</c> and <c>remove</c>.</param>
+public sealed record RoleAnswer(string Name, IReadOnlyList<string> Can)
+{
+    public static RoleAnswer From(Role role) => new(role.Name, role.Can);
+}
+
+/// <summary>A change of the status that is possible. Every item starts as <c>draft</c>, and ends as <c>obsolete</c>.</summary>
+/// <param name="Roles">Those that can do it. Users have no roles yet, so everybody can.</param>
+public sealed record FlowStepAnswer(string From, string To, IReadOnlyList<string> Roles)
+{
+    public static FlowStepAnswer Of(FlowStep step) => new(step.From, step.To, step.Roles);
+}
+
 /// <param name="Kind"><c>item</c> or <c>document</c>.</param>
-/// <param name="ObsoleteStatuses">Those with which an item can be removed.</param>
-public sealed record ItemTypeAnswer(
-    string Name,
-    string Kind,
-    string Prefix,
-    IReadOnlyList<FieldAnswer> Fields,
-    IReadOnlyList<string> Statuses,
-    string InitialStatus,
-    IReadOnlyList<string> ObsoleteStatuses)
+public sealed record ItemTypeAnswer(string Name, string Kind, string Prefix, IReadOnlyList<FieldAnswer> Fields)
 {
     public static ItemTypeAnswer From(ItemType type) => new(
         type.Name,
         type.Kind.ToString().ToLowerInvariant(),
         type.Prefix,
-        [.. type.Fields.Select(FieldAnswer.From)],
-        type.Statuses,
-        type.InitialStatus,
-        type.ObsoleteStatuses);
+        [.. type.Fields.Select(FieldAnswer.From)]);
 }
 
 /// <param name="Type"><c>string</c>, <c>markdown</c>, <c>enum</c> or <c>integer</c>.</param>

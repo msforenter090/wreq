@@ -24,13 +24,12 @@ public sealed record ProjectContent(IReadOnlyList<Item> Items, IReadOnlyList<Lin
 public sealed record SeededProject(
     NewProject Project, int? ExistingId, IReadOnlyList<SeededItem> Items, IReadOnlyList<SeededLink> Links);
 
-/// <param name="Status">When it is not the initial one, the item has already left that.</param>
+/// <param name="Status">When it is not draft, the item has already left that.</param>
 public sealed record SeededItem(
     Guid PublicId,
     string Type,
     int Number,
     string Path,
-    string InitialStatus,
     string Status,
     IReadOnlyDictionary<string, FieldValue> Fields);
 

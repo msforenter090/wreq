@@ -105,7 +105,7 @@ public sealed class ItemReaderTests
     [Fact]
     public async Task An_older_version_comes_with_the_current_one_and_without_parts()
     {
-        var first = new ItemVersion(1, "approved", IsOpen: false, TestUsers.Now, _ana);
+        var first = new ItemVersion(1, "approved", TestUsers.Now, _ana);
         var fields = new Dictionary<string, FieldValue> { ["title"] = new TextValue("First") };
         _items.FindVersionAsync(30, 1, Arg.Any<CancellationToken>()).Returns((first, fields));
         TestLink("verifies", from: 20, to: 30);
@@ -163,7 +163,7 @@ public sealed class ItemReaderTests
         number,
         "~",
         1,
-        new ItemVersion(version, "draft", IsOpen: true, TestUsers.Now, _ana),
+        new ItemVersion(version, "draft", TestUsers.Now, _ana),
         new Dictionary<string, FieldValue> { ["title"] = new TextValue($"Title of {id}") },
         TestUsers.Now,
         _ana,

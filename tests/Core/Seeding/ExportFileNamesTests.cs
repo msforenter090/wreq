@@ -67,7 +67,7 @@ public sealed class ExportFileNamesTests
 
     private static SeedId Id(int number) => new("REQ", number);
 
-    private static ItemType Type(string name, ItemKind kind, params Field[] fields) => new(name, kind, "REQ", fields, ["draft"], "draft", []);
+    private static ItemType Type(string name, ItemKind kind, params Field[] fields) => new(name, kind, "REQ", fields);
 
     private static SeedFile Earlier(params (int Number, string Field, string File)[] items) => new(
         "SHOP",

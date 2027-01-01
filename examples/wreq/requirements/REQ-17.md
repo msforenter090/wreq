@@ -1,4 +1,4 @@
-The API lists the item types of a project with their fields and statuses, optionally only the ordinary items or only the documents.
+The API lists the item types of a project with their fields, optionally only the ordinary items or only the documents.
 
 `GET /projects/{key}/item-types` gives all of them, `?kind=item` only the ordinary items, and `?kind=document` only the documents.
 

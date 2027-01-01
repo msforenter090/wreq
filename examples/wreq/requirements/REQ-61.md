@@ -1,6 +1,6 @@
-An item with an obsolete status no longer counts when wreq looks for what is missing or in doubt.
+An obsolete item no longer counts when wreq looks for what is missing or in doubt.
 
-The workflow file already names these statuses, such as `obsolete` or `superseded`. So far this only says which items can be removed. Until an obsolete item is removed, it counts like any other: a requirement whose only acceptance criterion is obsolete does not look as if one was missing, and a link to an obsolete requirement can turn suspect and be confirmed.
+So far, `obsolete` only says that an item cannot be changed any more and can be removed. Until it is removed, it counts like any other: a requirement whose only acceptance criterion is obsolete does not look as if one was missing, and a link to an obsolete requirement can turn suspect and be confirmed.
 
 ## Open questions
 

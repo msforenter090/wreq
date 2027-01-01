@@ -39,6 +39,6 @@ Stop the API and copy `wreq.db`. That one file has everything.
 
 ## Later: a server
 
-Clients need to reach the UI for their approvals. Before that, wreq needs roles, HTTPS, updates that keep the stored data, and a backup that runs by itself.
+Clients need to reach the UI for their approvals. Before that, users need roles, and wreq needs HTTPS, updates that keep the stored data, and a backup that runs by itself.
 
 Passwords and keys do not belong in this document. It will name the environment variable that has them, because versions of a document are never deleted.

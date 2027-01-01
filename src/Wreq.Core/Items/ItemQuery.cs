@@ -6,7 +6,7 @@ namespace Wreq.Core.Items;
 
 /// <summary>
 /// Reads the conditions of a search, such as <c>type=REQ</c> or <c>*:field.priority=must</c>. A condition that can never hold, such
-/// as a status that no type has, is refused: an empty result would look as if there were no such items.
+/// as a status that does not exist, is refused: an empty result would look as if there were no such items.
 /// </summary>
 public static partial class ItemQuery
 {
@@ -84,12 +84,9 @@ public static partial class ItemQuery
             types.RemoveAll(type => possible is not null && !possible.Contains(type));
         }
 
-        // Without a type that is left, nothing can be found anyway.
-        if (status is not null && types.Count > 0 && !types.Any(type => type.Statuses.Contains(status)))
+        if (status is not null && !ItemStatus.All.Contains(status))
         {
-            problems.Add(
-                "status",
-                $"There is no status '{status}' here. Possible: {string.Join(", ", types.SelectMany(t => t.Statuses).Distinct())}.");
+            problems.Add("status", ItemStatus.DescribeMissing(status));
         }
 
         return problems.Any

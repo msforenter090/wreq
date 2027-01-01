@@ -44,7 +44,7 @@ The first lines of [`seed.yaml`](examples/wreq/seed.yaml) say how to write such 
 
 ## A project of your own
 
-A project needs a workflow: a YAML file that says which kinds of items there are, with their fields, statuses and links. [`examples/wreq/workflow.yaml`](examples/wreq/workflow.yaml) is one, and its first lines have the rules. With the token in `TOKEN`:
+A project needs a workflow: a YAML file that says which kinds of items there are, with their fields and links, who works on the project, and how an item gets approved. [`examples/wreq/workflow.yaml`](examples/wreq/workflow.yaml) is one, and its first lines have the rules. With the token in `TOKEN`:
 
 ```sh
 curl http://localhost:5080/v1/workflows -H "Authorization: Bearer $TOKEN" \
@@ -74,9 +74,27 @@ curl http://localhost:5080/v1/projects/SHOP/items -H "Authorization: Bearer $TOK
 curl "http://localhost:5080/v1/projects/SHOP/links?suspect=true" -H "Authorization: Bearer $TOKEN"
 ```
 
-When the requirement gets a new version, the link is *suspect*: the criterion may not fit any more. It stays so until somebody has read both and sends `PUT /v1/projects/SHOP/links/{id}/review` with the version they have checked.
+When the requirement gets a new version, the link is *suspect*: the criterion may not fit any more. It stays so until somebody has read both and sends `PUT /v1/projects/SHOP/links/{id}/review` with the version they have checked. That version has to be approved.
 
-An item that is no longer needed first gets a status that means *obsolete*. The workflow file says which ones do, in `obsoleteStatuses`. Then it can be removed, with its links, and the request says the `revision` too:
+Every item has one of four statuses: `draft`, `in-review`, `approved` or `obsolete`. The `flow` in the workflow file says which one can follow which. With the id of an item in `ID`, and its `revision`:
+
+```sh
+curl -X PUT "http://localhost:5080/v1/projects/SHOP/items/$ID/status" -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" -d '{ "revision": 1, "status": "in-review" }'
+```
+
+Only a draft can be edited. To change an approved item, set it back to `draft`: this starts its next version, and the approved one is kept.
+
+The file also names the `roles` in a project, and what each one can do. So far this is only described: users have no roles yet, and everybody can do everything.
+
+So a changed file with only other roles or another flow does not need a new project. After uploading it, the project can take over this version:
+
+```sh
+curl -X PUT http://localhost:5080/v1/projects/SHOP/workflow -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" -d '{ "version": 2 }'
+```
+
+An item that is no longer needed becomes `obsolete`. Then it cannot be changed any more, only removed, with its links:
 
 ```sh
 curl -X DELETE "http://localhost:5080/v1/projects/SHOP/items/$REQUIREMENT?revision=4" -H "Authorization: Bearer $TOKEN"

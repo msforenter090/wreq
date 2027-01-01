@@ -7,8 +7,13 @@ namespace Wreq.Core.Tests.Items;
 public sealed class ItemQueryTests
 {
     private static readonly WorkflowDefinition _workflow = TestWorkflows.Reader.Read("""
-        schemaVersion: 2
+        schemaVersion: 3
         name: test
+        roles: { author: { can: [create, edit, link, review-links, remove] } }
+        flow:
+          draft: { in-review: [author], approved: [author], obsolete: [author] }
+          in-review: { draft: [author] }
+          approved: { draft: [author], obsolete: [author] }
         itemTypes:
           requirement:
             prefix: REQ
@@ -17,8 +22,6 @@ public sealed class ItemQueryTests
               kind: { type: enum, values: [functional, constraint] }
               estimate: { type: integer }
               text: { type: markdown }
-            statuses: [draft, approved]
-            initialStatus: draft
           testReport:
             kind: document
             prefix: TR
@@ -27,15 +30,11 @@ public sealed class ItemQueryTests
               kind: { type: enum, values: [manual] }
               estimate: { type: string }
               notes: { type: markdown }
-            statuses: [draft, final]
-            initialStatus: draft
           decision:
             prefix: ADR
             fields:
               title: { type: string, required: true }
               text: { type: string }
-            statuses: [proposed]
-            initialStatus: proposed
         """).Value;
 
     [Fact]
@@ -132,11 +131,10 @@ public sealed class ItemQueryTests
     public void The_same_condition_twice_is_refused() => Assert.Equal(["type"], Problems(("type", "REQ"), ("type", "TR")));
 
     [Fact]
-    public void A_status_has_to_exist_for_the_types_that_are_left()
+    public void A_status_has_to_be_one_of_the_four()
     {
-        Assert.Equal("final", Read(("status", "final")).Status);
-        Assert.Equal(["status"], Problems(("status", "final"), ("type", "REQ")));
-        Assert.Empty(Read(("status", "final"), ("type", "REQ"), ("kind", "document")).Types);
+        Assert.Equal("obsolete", Read(("status", "obsolete")).Status);
+        Assert.Equal(["status"], Problems(("status", "final")));
     }
 
     private static ItemFilter Read(params (string Name, string Value)[] conditions) =>

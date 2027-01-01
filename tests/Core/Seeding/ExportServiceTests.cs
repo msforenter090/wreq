@@ -16,8 +16,13 @@ namespace Wreq.Core.Tests.Seeding;
 public sealed class ExportServiceTests
 {
     private const string Workflow = """
-        schemaVersion: 2
+        schemaVersion: 3
         name: test
+        roles: { author: { can: [create, edit, link, review-links, remove] } }
+        flow:
+          draft: { in-review: [author], approved: [author], obsolete: [author] }
+          in-review: { draft: [author] }
+          approved: { draft: [author], obsolete: [author] }
         itemTypes:
           requirement:
             prefix: REQ
@@ -26,13 +31,9 @@ public sealed class ExportServiceTests
               estimate: { type: integer }
               text: { type: markdown, required: true }
               rationale: { type: markdown }
-            statuses: [draft, approved]
-            initialStatus: draft
           acceptanceCriterion:
             prefix: AC
             fields: { title: { type: string, required: true } }
-            statuses: [draft, approved]
-            initialStatus: draft
         linkTypes:
           verifies: { from: acceptanceCriterion, to: requirement, suspectOnChange: true, required: true }
         """;
@@ -188,7 +189,7 @@ public sealed class ExportServiceTests
         number,
         path,
         1,
-        new ItemVersion(2, status, IsOpen: false, TestUsers.Now, _ana),
+        new ItemVersion(2, status, TestUsers.Now, _ana),
         fields.ToDictionary(field => field.Name, field => field.Value),
         TestUsers.Now,
         _ana,

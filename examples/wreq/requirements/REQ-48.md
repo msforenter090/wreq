@@ -1,27 +1,25 @@
-The API checks for every request whether the role of the user allows it.
+The API checks for every request whether the role of the user allows it. What a role can do in a project is in the workflow file:
 
-| Action | Reviewer | Author | Administrator |
-|---|---|---|---|
-| Read items, their versions and links | Yes | Yes | Yes |
-| Create and change items, their path and status | | Yes | |
-| Add and remove links, review suspect links | | Yes | |
-| Remove obsolete items | | Yes | |
-| Make a baseline | | Yes | |
-| Comment on a baseline | Yes | Yes | |
-| Approve or reject a baseline | Yes | | |
-| Create and delete projects | | | Yes |
-| Upload workflows | | | Yes |
-| Add users, make them inactive, give them roles | | | Yes |
+| Action | In the file |
+|---|---|
+| Read items, their versions and links | Every role |
+| Create items | `can: [create]` |
+| Change the fields and the path of an item | `can: [edit]` |
+| Add and remove links | `can: [link]` |
+| Review suspect links | `can: [review-links]` |
+| Remove obsolete items | `can: [remove]` |
+| Change the status of an item | The step in `flow` names the role |
+
+Only an administrator can create and delete projects, upload workflows, let a project take over a workflow, and look after users. This is the same everywhere, so no workflow file has it.
 
 - An action that is not allowed is refused with 403, and nothing is changed.
 - The API decides. That a client such as the web UI does not offer an action is only a help for the user.
-- An administrator who also writes requirements gets the role of author in that project.
+- An administrator who also writes requirements gets a role for that in the project.
 
-Some of these actions do not exist yet: baselines and approvals are requirements of their own.
+Baselines and comments will be more actions, once they exist.
 
 ## Open questions
 
-- Can an author approve as well, for example in a project without a client?
 - Should an administrator be able to do everything, without a role in the project?
-- Can a reviewer read drafts, or only what is in a baseline?
-- Do reviewers see the comments of each other?
+- Can everybody with a role read drafts, or some only what is approved or in a baseline?
+- Can somebody approve what they wrote themselves?

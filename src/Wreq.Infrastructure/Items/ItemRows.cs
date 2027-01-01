@@ -41,7 +41,6 @@ public sealed class ItemRow
     public List<ItemVersionRow> Versions { get; init; } = [];
 
     /// <summary>A new item with its first version.</summary>
-    /// <param name="isOpen">False when the version has already left its initial status.</param>
     public static ItemRow New(
         int projectId,
         Guid publicId,
@@ -49,7 +48,6 @@ public sealed class ItemRow
         int number,
         string path,
         string status,
-        bool isOpen,
         IReadOnlyDictionary<string, FieldValue> fields,
         DateTime createdAtUtc,
         int createdById) => new()
@@ -71,7 +69,6 @@ public sealed class ItemRow
                 {
                     Version = 1,
                     Status = status,
-                    IsOpen = isOpen,
                     CreatedAtUtc = createdAtUtc,
                     CreatedById = createdById,
                     Fields = [.. fields.Select(field => ItemFieldValueRow.New(0, 1, field.Key, field.Value))],
@@ -80,7 +77,7 @@ public sealed class ItemRow
         };
 }
 
-/// <summary>A version stays as it is once it is no longer open. Only its status can still change.</summary>
+/// <summary>A version stays as it is once it was approved. Only its status can still change, to obsolete.</summary>
 public sealed class ItemVersionRow
 {
     public int ItemId { get; init; }
@@ -88,8 +85,6 @@ public sealed class ItemVersionRow
     public required int Version { get; init; }
 
     public required string Status { get; init; }
-
-    public required bool IsOpen { get; init; }
 
     public required DateTime CreatedAtUtc { get; init; }
 

@@ -32,6 +32,10 @@ public interface IItemRepository
     /// <returns>False when the item is not at this revision any more. Then nothing is stored.</returns>
     Task<bool> ChangeStatusAsync(ItemStatusUpdate update, CancellationToken ct);
 
+    /// <summary>Starts the next version of the item as a draft, with the same fields as the current one.</summary>
+    /// <returns>False when the item is not at this revision any more. Then nothing is stored.</returns>
+    Task<bool> StartVersionAsync(NewItemVersion version, CancellationToken ct);
+
     /// <summary>Marks the item and all its links as removed.</summary>
     Task<ItemRemoval> RemoveAsync(RemovedItem item, CancellationToken ct);
 
@@ -60,15 +64,13 @@ public sealed record NewItem(
 public sealed record StoredItem(int Id, int Number);
 
 /// <param name="Revision">The revision that the update is based on.</param>
-/// <param name="Version">The version that is current afterwards.</param>
-/// <param name="NewVersionStatus">The status of the new version. Null when no version is started.</param>
+/// <param name="Version">The current version, which stays the same.</param>
 /// <param name="Fields">All fields of the version. Null when they stay as they are.</param>
 public sealed record ItemUpdate(
     int ItemId,
     int Revision,
     string Path,
     int Version,
-    string? NewVersionStatus,
     IReadOnlyDictionary<string, FieldValue>? Fields,
     DateTime UpdatedAtUtc,
     int UpdatedById);
@@ -76,6 +78,16 @@ public sealed record ItemUpdate(
 /// <param name="Revision">The revision that the change is based on.</param>
 public sealed record ItemStatusUpdate(
     int ItemId, int Revision, int Version, string From, string To, DateTime ChangedAtUtc, int ChangedById);
+
+/// <param name="Revision">The revision that the new version is based on.</param>
+/// <param name="Version">The number of the new version.</param>
+public sealed record NewItemVersion(
+    int ItemId,
+    int Revision,
+    int Version,
+    IReadOnlyDictionary<string, FieldValue> Fields,
+    DateTime CreatedAtUtc,
+    int CreatedById);
 
 /// <param name="Revision">The revision that the removal is based on.</param>
 /// <param name="RequiredLinkTypes">Link types of which an item at the start always needs one, and that can lead to this item.</param>

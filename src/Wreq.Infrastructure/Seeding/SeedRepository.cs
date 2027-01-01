@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Wreq.Core.Links;
 using Wreq.Core.Seeding;
+using Wreq.Core.Workflows;
 using Wreq.Infrastructure.Items;
 using Wreq.Infrastructure.Links;
 using Wreq.Infrastructure.Projects;
@@ -30,7 +31,6 @@ public sealed class SeedRepository(WreqDbContext db, ILinkRepository links) : IS
                 item.Number,
                 item.Path,
                 item.Status,
-                isOpen: item.Status == item.InitialStatus,
                 item.Fields,
                 project.CreatedAtUtc,
                 project.CreatedById)).ToList();
@@ -39,12 +39,12 @@ public sealed class SeedRepository(WreqDbContext db, ILinkRepository links) : IS
 
             // Now the items have their ids.
             db.StatusChanges.AddRange(seed.Items.Zip(items)
-                .Where(pair => pair.First.Status != pair.First.InitialStatus)
+                .Where(pair => pair.First.Status != ItemStatus.Draft)
                 .Select(pair => new StatusChangeRow
                 {
                     ItemId = pair.Second.Id,
                     Version = 1,
-                    FromStatus = pair.First.InitialStatus,
+                    FromStatus = ItemStatus.Draft,
                     ToStatus = pair.First.Status,
                     ChangedAtUtc = project.CreatedAtUtc,
                     ChangedById = project.CreatedById,

@@ -99,7 +99,6 @@ public sealed class ItemRepository(WreqDbContext db) : IItemRepository
             highest + 1,
             item.Path,
             item.Status,
-            isOpen: true,
             item.Fields,
             item.CreatedAtUtc,
             item.CreatedById);
@@ -129,7 +128,6 @@ public sealed class ItemRepository(WreqDbContext db) : IItemRepository
                 item => item
                     .SetProperty(i => i.Revision, update.Revision + 1)
                     .SetProperty(i => i.Path, update.Path)
-                    .SetProperty(i => i.CurrentVersion, update.Version)
                     .SetProperty(i => i.UpdatedAtUtc, update.UpdatedAtUtc)
                     .SetProperty(i => i.UpdatedById, update.UpdatedById),
                 ct);
@@ -138,22 +136,8 @@ public sealed class ItemRepository(WreqDbContext db) : IItemRepository
             return false;
         }
 
-        if (update.NewVersionStatus is { } status)
-        {
-            db.ItemVersions.Add(new ItemVersionRow
-            {
-                ItemId = update.ItemId,
-                Version = update.Version,
-                Status = status,
-                IsOpen = true,
-                CreatedAtUtc = update.UpdatedAtUtc,
-                CreatedById = update.UpdatedById,
-            });
-        }
-
         if (update.Fields is { } fields)
         {
-            // There are none yet when the version is new.
             await db.ItemFieldValues
                 .Where(f => f.ItemId == update.ItemId && f.Version == update.Version)
                 .ExecuteDeleteAsync(ct);
@@ -184,8 +168,7 @@ public sealed class ItemRepository(WreqDbContext db) : IItemRepository
 
         await db.ItemVersions
             .Where(v => v.ItemId == update.ItemId && v.Version == update.Version)
-            .ExecuteUpdateAsync(
-                version => version.SetProperty(v => v.Status, update.To).SetProperty(v => v.IsOpen, false), ct);
+            .ExecuteUpdateAsync(version => version.SetProperty(v => v.Status, update.To), ct);
         db.StatusChanges.Add(new StatusChangeRow
         {
             ItemId = update.ItemId,
@@ -194,6 +177,41 @@ public sealed class ItemRepository(WreqDbContext db) : IItemRepository
             ToStatus = update.To,
             ChangedAtUtc = update.ChangedAtUtc,
             ChangedById = update.ChangedById,
+        });
+        await db.SaveChangesAsync(ct);
+        db.ChangeTracker.Clear();
+        await transaction.CommitAsync(ct);
+        return true;
+    }
+
+    public async Task<bool> StartVersionAsync(NewItemVersion version, CancellationToken ct)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        var changed = await db.ActiveItems
+            .Where(i => i.Id == version.ItemId && i.Revision == version.Revision)
+            .ExecuteUpdateAsync(
+                item => item
+                    .SetProperty(i => i.Revision, version.Revision + 1)
+                    .SetProperty(i => i.CurrentVersion, version.Version)
+                    .SetProperty(i => i.UpdatedAtUtc, version.CreatedAtUtc)
+                    .SetProperty(i => i.UpdatedById, version.CreatedById),
+                ct);
+        if (changed == 0)
+        {
+            return false;
+        }
+
+        db.ItemVersions.Add(new ItemVersionRow
+        {
+            ItemId = version.ItemId,
+            Version = version.Version,
+            Status = ItemStatus.Draft,
+            CreatedAtUtc = version.CreatedAtUtc,
+            CreatedById = version.CreatedById,
+            Fields =
+            [
+                .. version.Fields.Select(field => ItemFieldValueRow.New(version.ItemId, version.Version, field.Key, field.Value)),
+            ],
         });
         await db.SaveChangesAsync(ct);
         db.ChangeTracker.Clear();
@@ -248,7 +266,7 @@ public sealed class ItemRepository(WreqDbContext db) : IItemRepository
         .Where(v => v.ItemId == itemId)
         .OrderBy(v => v.Version)
         .Select(v => new ItemVersion(
-            v.Version, v.Status, v.IsOpen, v.CreatedAtUtc, new UserRef(v.CreatedBy.PublicId, v.CreatedBy.Name)))
+            v.Version, v.Status, v.CreatedAtUtc, new UserRef(v.CreatedBy.PublicId, v.CreatedBy.Name)))
         .ToListAsync(ct);
 
     public async Task<(ItemVersion Version, IReadOnlyDictionary<string, FieldValue> Fields)?> FindVersionAsync(
@@ -259,7 +277,7 @@ public sealed class ItemRepository(WreqDbContext db) : IItemRepository
             .Select(v => new
             {
                 Version = new ItemVersion(
-                    v.Version, v.Status, v.IsOpen, v.CreatedAtUtc, new UserRef(v.CreatedBy.PublicId, v.CreatedBy.Name)),
+                    v.Version, v.Status, v.CreatedAtUtc, new UserRef(v.CreatedBy.PublicId, v.CreatedBy.Name)),
                 v.Fields,
             })
             .AsNoTracking()
@@ -291,7 +309,7 @@ public sealed class ItemRepository(WreqDbContext db) : IItemRepository
                     .Select(v => new
                     {
                         Version = new ItemVersion(
-                            v.Version, v.Status, v.IsOpen, v.CreatedAtUtc, new UserRef(v.CreatedBy.PublicId, v.CreatedBy.Name)),
+                            v.Version, v.Status, v.CreatedAtUtc, new UserRef(v.CreatedBy.PublicId, v.CreatedBy.Name)),
                         v.Fields,
                     })
                     .Single(),

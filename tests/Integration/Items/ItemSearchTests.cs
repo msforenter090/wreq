@@ -47,7 +47,8 @@ public sealed class ItemSearchTests : IAsyncLifetime
         await _ana.PutAsync($"{Items}/{id}/status", new { revision = 1, status = "approved" });
         Assert.Equal("Old", await FindAsync("status=approved"));
 
-        await _ana.PutAsync($"{Items}/{id}", new { revision = 2, fields = new { title = "New", kind = "constraint" } });
+        await _ana.PutAsync($"{Items}/{id}/status", new { revision = 2, status = "draft" });
+        await _ana.PutAsync($"{Items}/{id}", new { revision = 3, fields = new { title = "New", kind = "constraint" } });
 
         Assert.Equal("", await FindAsync("status=approved"));
         Assert.Equal("", await FindAsync("q=old"));

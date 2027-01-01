@@ -1,19 +1,12 @@
-Each item type declares its own statuses and its initial status.
+Every item has one of four statuses. They are the same for all item types and in every project.
 
-The initial status is the one every new item and every new version starts in. Only a seed file can give a new item another one. It has a special meaning: until a version leaves it for the first time, it is still being written, so an edit overwrites it instead of creating a version.
+| Status | Means |
+|---|---|
+| `draft` | It is being written. Every new item and every new version starts here, and only now the item can be edited |
+| `in-review` | Somebody else is asked to look at it. Until they have decided, nothing changes |
+| `approved` | It is agreed |
+| `obsolete` | It is not needed any more. This is the end |
 
-A type can also say in `obsoleteStatuses` which of its statuses mean that an item no longer counts. Only with one of them can an item be removed. The initial status cannot be one.
-
-```yaml
-statuses: [draft, in-review, approved, obsolete]
-initialStatus: draft
-obsoleteStatuses: [obsolete]
-```
-
-## Example
-
-| Item type | Statuses | Initial | Obsolete |
-|---|---|---|---|
-| Requirement | draft, in-review, approved, obsolete | draft | obsolete |
-| Behavioural test | draft, ready, automated, obsolete | draft | obsolete |
-| Decision | proposed, accepted, rejected, deprecated, superseded | proposed | rejected, deprecated, superseded |
+- A workflow file cannot add a status or leave out `draft`, `approved` or `obsolete`. It says how an item gets from one to another.
+- To change an approved item, it is set back to `draft`. That starts the next version, and the approved one is kept.
+- An obsolete item cannot be changed any more: it gets no other status, no other text and no other path. It can only be removed. Why it is obsolete belongs in its text, before its status is changed.

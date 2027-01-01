@@ -6,19 +6,20 @@ namespace Wreq.Integration.Tests.Links;
 public sealed class LinkTests : IAsyncLifetime
 {
     internal const string Workflow = """
-        schemaVersion: 2
+        schemaVersion: 3
         name: linked
+        roles: { author: { can: [create, edit, link, review-links, remove] } }
+        flow:
+          draft: { in-review: [author], approved: [author], obsolete: [author] }
+          in-review: { draft: [author] }
+          approved: { draft: [author], obsolete: [author] }
         itemTypes:
           requirement:
             prefix: REQ
             fields: { title: { type: string, required: true } }
-            statuses: [draft, approved]
-            initialStatus: draft
           acceptanceCriterion:
             prefix: AC
             fields: { title: { type: string, required: true } }
-            statuses: [draft, approved]
-            initialStatus: draft
         linkTypes:
           verifies: { from: acceptanceCriterion, to: requirement, suspectOnChange: true, required: true }
           derivesFrom: { from: requirement, to: requirement, suspectOnChange: true }
@@ -41,7 +42,7 @@ public sealed class LinkTests : IAsyncLifetime
         await _ana.PostAsync("/v1/projects", new { key = "SHOP", name = "Web shop", workflow = new { name = "linked" } });
     }
 
-    // The example of the requirement: AC-2, AC-3, AC-56, AC-57, AC-58, AC-71, AC-77
+    // The example of the requirement: AC-2, AC-3, AC-56, AC-57, AC-58, AC-71
     [Fact]
     public async Task A_link_is_suspect_from_a_new_version_of_its_target_until_it_is_reviewed()
     {
@@ -54,13 +55,15 @@ public sealed class LinkTests : IAsyncLifetime
 
         requirement = await UpdateAsync(requirement, "Better words");
         Assert.Equal("1 of 1 False", Describe(await ReadAsync(link)));
-        requirement = await UpdateAsync(await SetStatusAsync(requirement, "approved"), "Changed words");
+        requirement = await SetStatusAsync(await SetStatusAsync(requirement, "approved"), "draft");
         Assert.Equal("1 of 2 True", Describe(await ReadAsync(link)));
         Assert.Equal([Id(link)], (await ListAsync("?suspect=true")).Select(Id));
         Assert.Single(await ListAsync("?suspect=false"));
 
         Assert.Equal("link.targetNotReady", await ReviewAsync(link, 2, HttpStatusCode.Conflict));
-        requirement = await SetStatusAsync(requirement, "approved");
+        requirement = await SetStatusAsync(await UpdateAsync(requirement, "Changed words"), "in-review");
+        Assert.Equal("link.targetNotReady", await ReviewAsync(link, 2, HttpStatusCode.Conflict));
+        requirement = await SetStatusAsync(await SetStatusAsync(requirement, "draft"), "approved");
         Assert.Equal("link.staleReview", await ReviewAsync(link, 1, HttpStatusCode.Conflict));
         Assert.Equal("1 of 2 True", Describe(await ReadAsync(link)));
 
@@ -73,13 +76,9 @@ public sealed class LinkTests : IAsyncLifetime
         Assert.Equal(TimeSpan.FromDays(1), reviewed.GetProperty("reviewedAtUtc").GetDateTime() - reviewed.GetProperty("createdAtUtc").GetDateTime());
         Assert.Empty(await ListAsync("?suspect=true"));
 
-        // Approved, and set back in order to be changed: a review would come too early again.
-        requirement = await SetStatusAsync(requirement, "draft");
-        Assert.Equal("2 of 2 False", Describe(await ReadAsync(link)));
-        Assert.Equal("link.targetNotReady", await ReviewAsync(link, 2, HttpStatusCode.Conflict));
-
         // The item that the link starts at does not matter.
-        await UpdateAsync(await SetStatusAsync(criterion, "approved"), "Checks more");
+        criterion = await SetStatusAsync(await SetStatusAsync(criterion, "approved"), "draft");
+        await SetStatusAsync(criterion, "approved");
         Assert.Equal("2 of 2 False", Describe(await ReadAsync(link)));
     }
 

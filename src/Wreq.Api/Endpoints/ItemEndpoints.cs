@@ -8,7 +8,6 @@ using Wreq.Core.Workflows;
 namespace Wreq.Api.Endpoints;
 
 /// <param name="Number">For people, such as <c>REQ-42</c>. Addresses use the id.</param>
-/// <param name="VersionOpen">The version has never left its initial status, so the next change of a field overwrites it.</param>
 /// <param name="Revision">A change has to say which revision it is based on.</param>
 /// <param name="Fields">The fields that have a value: a number for the type integer, otherwise a text.</param>
 public sealed record ItemAnswer(
@@ -17,7 +16,6 @@ public sealed record ItemAnswer(
     string Type,
     string Path,
     int Version,
-    bool VersionOpen,
     string Status,
     int Revision,
     IReadOnlyDictionary<string, object> Fields,
@@ -35,7 +33,6 @@ public sealed record ItemAnswer(
             item.Type,
             item.Path,
             item.Version.Version,
-            item.Version.IsOpen,
             item.Version.Status,
             item.Revision,
             FieldsOf(typed.Type, item.Fields),
@@ -64,24 +61,23 @@ public sealed record ItemAnswer(
     }
 }
 
-public sealed record ItemVersionAnswer(int Version, string Status, bool Open, DateTime CreatedAtUtc, UserAnswer CreatedBy)
+public sealed record ItemVersionAnswer(int Version, string Status, DateTime CreatedAtUtc, UserAnswer CreatedBy)
 {
     public static ItemVersionAnswer From(ItemVersion version) =>
-        new(version.Version, version.Status, version.IsOpen, version.CreatedAtUtc, UserAnswer.From(version.CreatedBy));
+        new(version.Version, version.Status, version.CreatedAtUtc, UserAnswer.From(version.CreatedBy));
 }
 
 public sealed record FullItemVersionAnswer(
     int Version,
     string Status,
-    bool Open,
     DateTime CreatedAtUtc,
     UserAnswer CreatedBy,
     IReadOnlyDictionary<string, object> Fields)
 {
     public static FullItemVersionAnswer From(TypedVersion typed)
     {
-        var (version, status, isOpen, createdAtUtc, createdBy) = ItemVersionAnswer.From(typed.Version);
-        return new(version, status, isOpen, createdAtUtc, createdBy, ItemAnswer.FieldsOf(typed.Type, typed.Fields));
+        var (version, status, createdAtUtc, createdBy) = ItemVersionAnswer.From(typed.Version);
+        return new(version, status, createdAtUtc, createdBy, ItemAnswer.FieldsOf(typed.Type, typed.Fields));
     }
 }
 
@@ -129,7 +125,7 @@ public static class ItemEndpoints
             .ProducesProblem(StatusCodes.Status400BadRequest);
 
         group.MapPost("", CreateAsync)
-            .WithSummary("Create an item together with its links. It starts in the initial status of its type")
+            .WithSummary("Create an item together with its links. It starts as a draft")
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status403Forbidden);
 
@@ -137,13 +133,13 @@ public static class ItemEndpoints
             .WithSummary("One item with its current version");
 
         group.MapPut("/{id}", UpdateAsync)
-            .WithSummary("Replace the fields of an item, or move it. Changed fields start a new version, unless the current one is open")
+            .WithSummary("Replace the fields of a draft, or move an item. Only a draft can be edited, but an approved item can be moved")
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status409Conflict);
 
         group.MapPut("/{id}/status", ChangeStatusAsync)
-            .WithSummary("Change the status of the current version")
+            .WithSummary("Change the status by one step of the flow in the workflow. From approved to draft, this starts a new version")
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status409Conflict);

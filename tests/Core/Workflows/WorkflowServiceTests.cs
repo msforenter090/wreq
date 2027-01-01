@@ -105,13 +105,13 @@ public sealed class WorkflowServiceTests
     public async Task A_version_is_read_with_its_own_definition()
     {
         Stored(1, TestWorkflows.Small);
-        Stored(2, TestWorkflows.Small.Replace("[draft, approved]", "[draft, done]"));
+        Stored(2, TestWorkflows.Small.Replace("requirement:", "story:"));
 
-        Assert.Equal(["draft", "approved"], await StatusesOfAsync("1"));
-        Assert.Equal(["draft", "done"], await StatusesOfAsync("2"));
+        Assert.Equal("requirement", await FirstTypeOfAsync("1"));
+        Assert.Equal("story", await FirstTypeOfAsync("2"));
 
-        async Task<IReadOnlyList<string>> StatusesOfAsync(string version) =>
-            (await _service.GetAsync("small", version, Ct)).Value.Definition.ItemTypes[0].Statuses;
+        async Task<string> FirstTypeOfAsync(string version) =>
+            (await _service.GetAsync("small", version, Ct)).Value.Definition.ItemTypes[0].Name;
     }
 
     [Theory]

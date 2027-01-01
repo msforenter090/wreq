@@ -6,21 +6,20 @@ namespace Wreq.Integration.Tests.Items;
 public sealed class ItemRemovalTests : IAsyncLifetime
 {
     private const string Workflow = """
-        schemaVersion: 2
+        schemaVersion: 3
         name: removing
+        roles: { author: { can: [create, edit, link, review-links, remove] } }
+        flow:
+          draft: { in-review: [author], approved: [author], obsolete: [author] }
+          in-review: { draft: [author] }
+          approved: { draft: [author], obsolete: [author] }
         itemTypes:
           requirement:
             prefix: REQ
             fields: { title: { type: string, required: true }, text: { type: markdown } }
-            statuses: [draft, approved, obsolete]
-            initialStatus: draft
-            obsoleteStatuses: [obsolete]
           acceptanceCriterion:
             prefix: AC
             fields: { title: { type: string, required: true } }
-            statuses: [draft, obsolete]
-            initialStatus: draft
-            obsoleteStatuses: [obsolete]
         linkTypes:
           verifies: { from: acceptanceCriterion, to: requirement, suspectOnChange: true, required: true }
           mentions: { from: acceptanceCriterion, to: requirement, suspectOnChange: false }
@@ -48,8 +47,8 @@ public sealed class ItemRemovalTests : IAsyncLifetime
     public async Task A_removed_item_is_gone_but_kept_in_the_database()
     {
         var (first, item, derived) = (await RequirementAsync("One"), await RequirementAsync("Two"), await RequirementAsync("Three"));
-        item = await _ana.PutAsync(
-            $"{Items}/{Id(await SetStatusAsync(item, "approved"))}", new { revision = 2, path = "~/old", fields = new { title = "Two again", text = "x" } });
+        item = await SetStatusAsync(await SetStatusAsync(item, "approved"), "draft");
+        item = await _ana.PutAsync(AddressOf(item, ""), new { revision = 3, path = "~/old", fields = new { title = "Two again", text = "x" } });
         item = await SetStatusAsync(item, "obsolete");
         await LinkAsync(item, first);
         await LinkAsync(derived, item);
@@ -109,11 +108,7 @@ public sealed class ItemRemovalTests : IAsyncLifetime
 
         var obsolete = await SetStatusAsync(item, "obsolete");
         await RefusedAsync(item, "item.staleRevision");
-
-        // Somebody needs it after all. Who still wants to remove it has to look at it again.
-        var back = await SetStatusAsync(obsolete, "draft");
-        await RefusedAsync(obsolete, "item.staleRevision");
-        Assert.Equal(back.ToString(), (await _ana.GetAsync($"{Items}/{Id(item)}")).ToString());
+        Assert.Equal(obsolete.ToString(), (await _ana.GetAsync($"{Items}/{Id(item)}")).ToString());
     }
 
     // AC-121

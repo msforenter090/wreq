@@ -124,15 +124,15 @@ public sealed class SeedService(
                     ofItem.Add("id", $"The ids of the item type '{type.Name}' start with {type.Prefix}, such as {type.NumberOf(item.Id.Number)}.");
                 }
 
-                var status = item.Status ?? type.InitialStatus;
-                if (!type.Statuses.Contains(status))
+                // Any status, because the file says where the item is and not how it got there.
+                var status = item.Status ?? ItemStatus.Draft;
+                if (!ItemStatus.All.Contains(status))
                 {
-                    ofItem.Add("status", $"The item type '{type.Name}' has no status '{status}'. It has: {string.Join(", ", type.Statuses)}.");
+                    ofItem.Add("status", ItemStatus.DescribeMissing(status));
                 }
 
                 var fields = await ReadFieldsAsync(item.Fields, type, folder, ofItem, ct);
-                read.Add(new SeededItem(
-                    Guid.NewGuid(), type.Name, item.Id.Number, path ?? "", type.InitialStatus, status, fields));
+                read.Add(new SeededItem(Guid.NewGuid(), type.Name, item.Id.Number, path ?? "", status, fields));
             }
             else
             {

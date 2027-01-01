@@ -10,7 +10,7 @@
 # project.workflow: { name, version } of a workflow already stored; leave out version for the latest.
 # items: id is the number of the item, with the prefix of its type. Links refer to it, and it is stored. The server gives every
 #   item a UUID as well. type is the item type's name or prefix; path is optional (default ~); status is optional (default:
-#   the initial status of the type). Every other key is a field of the item type.
+#   draft). Every other key is a field of the item type.
 # A longer text can be in a file of its own: text: { file: docs/architecture.md }. The name is relative to the folder of this
 #   file, and must stay in it. Here every requirement has its text in requirements/<id>.md.
 # The seed fills a new project, or an existing one that is empty and pinned to the same workflow.
@@ -70,11 +70,11 @@ items:
     type: requirement
     status: approved
     path: ~/functional/workflows
-    title: Statuses per item type
+    title: The same four statuses for all items
     kind: functional
     priority: must
     text: { file: requirements/REQ-10.md }
-    rationale: A behavioural test or a decision goes through different states than a requirement.
+    rationale: A status means the same everywhere, for people, for agents and for wreq itself. With a list for each item type, every list needs an order of its own, and a project cannot take over a changed one safely.
 
   - id: REQ-11
     type: requirement
@@ -133,6 +133,26 @@ items:
     text: { file: requirements/REQ-38.md }
     rationale: An author can see what a project would be pinned to before creating it.
 
+  - id: REQ-60
+    type: requirement
+    status: approved
+    path: ~/functional/workflows
+    title: Flow of the statuses
+    kind: functional
+    priority: should
+    text: { file: requirements/REQ-60.md }
+    rationale: Without an order, an item can go from draft to approved without ever being reviewed.
+
+  - id: REQ-66
+    type: requirement
+    status: approved
+    path: ~/functional/workflows
+    title: Roles in the workflow file
+    kind: functional
+    priority: must
+    text: { file: requirements/REQ-66.md }
+    rationale: Who works on a project is different from project to project, such as a client here and a tester there. What a role is called and what it can do should not need a change of the code.
+
   # ---------------------------------------------------------------- Requirements: projects
   - id: REQ-5
     type: requirement
@@ -181,6 +201,16 @@ items:
     priority: should
     text: { file: requirements/REQ-46.md }
     rationale: A project made by mistake or for a try would otherwise stay in every list, and its key would stay taken.
+
+  - id: REQ-67
+    type: requirement
+    status: approved
+    path: ~/functional/projects
+    title: Project takes over changed roles and flow
+    kind: functional
+    priority: must
+    text: { file: requirements/REQ-67.md }
+    rationale: A new role should not mean that the project is made again, which loses the older versions of its items.
 
   # ---------------------------------------------------------------- Requirements: items
   - id: REQ-18
@@ -248,7 +278,7 @@ items:
     kind: functional
     priority: must
     text: { file: requirements/REQ-1.md }
-    rationale: Baselines, diffs and suspect links all depend on old versions staying intact. A version that never left its initial status is still being written, so its edits are not worth keeping.
+    rationale: Baselines, diffs and suspect links all depend on old versions staying intact. A draft is still being written, so its edits are not worth keeping.
 
   - id: REQ-3
     type: requirement
@@ -268,7 +298,7 @@ items:
     kind: functional
     priority: must
     text: { file: requirements/REQ-34.md }
-    rationale: The workflow lists the statuses but no transitions between them, so any order is allowed for now.
+    rationale: The status says what an item is good for. Setting it back to draft says that an approved text is going to change, so this is where the next version starts.
 
   - id: REQ-54
     type: requirement
@@ -366,7 +396,7 @@ items:
     kind: functional
     priority: must
     text: { file: requirements/REQ-2.md }
-    rationale: A new version is overwritten until it leaves its initial status, so a link reviewed too early would not turn suspect again.
+    rationale: Who depends on an item should know early that it is going to change. But until it is approved it can still change, so a link reviewed too early would not turn suspect again.
 
   # ---------------------------------------------------------------- Requirements: seeding
   - id: REQ-28
@@ -557,7 +587,7 @@ items:
   - id: REQ-47
     type: requirement
     path: ~/functional/planned/users
-    title: User roles
+    title: Users have roles
     kind: functional
     priority: must
     text: { file: requirements/REQ-47.md }
@@ -566,11 +596,11 @@ items:
   - id: REQ-48
     type: requirement
     path: ~/functional/planned/users
-    title: What each role can do
+    title: Only what the role allows
     kind: functional
     priority: must
     text: { file: requirements/REQ-48.md }
-    rationale: One table of all actions shows at once who can do what, and what is still to be decided.
+    rationale: The workflow file says who can do what. That only helps when the API keeps to it.
 
   - id: REQ-43
     type: requirement
@@ -590,15 +620,6 @@ items:
     text: { file: requirements/REQ-49.md }
     rationale: An agent that finds a gap while writing code could add what is missing right away. For now agents only read.
 
-  - id: REQ-60
-    type: requirement
-    path: ~/functional/planned/workflows
-    title: Order of the statuses
-    kind: functional
-    priority: should
-    text: { file: requirements/REQ-60.md }
-    rationale: Today an item can go from draft to approved without ever being reviewed.
-
   - id: REQ-61
     type: requirement
     path: ~/functional/planned/items
@@ -611,11 +632,20 @@ items:
   - id: REQ-62
     type: requirement
     path: ~/functional/planned/projects
-    title: Move a project to a newer workflow version
+    title: Move a project to a workflow with other item types
     kind: functional
     priority: should
     text: { file: requirements/REQ-62.md }
     rationale: A workflow grows with its project. Making the project again loses the older versions of its items.
+
+  - id: REQ-68
+    type: requirement
+    path: ~/functional/planned/workflows
+    title: Roles for some item types
+    kind: functional
+    priority: could
+    text: { file: requirements/REQ-68.md }
+    rationale: Who is right to approve a test report is not always right to approve a requirement.
 
   - id: REQ-63
     type: requirement
@@ -733,10 +763,10 @@ items:
     type: acceptanceCriterion
     status: approved
     path: ~/functional/workflows
-    title: Initial status must be declared
-    given: A workflow file with an item type whose initial status is not one of its own statuses
+    title: Item type has no statuses of its own
+    given: A workflow file with an item type that has a list of `statuses`
     when: An author uploads it
-    then: The API responds 400 with an error at the initial status of that item type
+    then: The API responds 400 with an error at that list
 
   - id: AC-12
     type: acceptanceCriterion
@@ -808,16 +838,70 @@ items:
     title: Definition of one version
     given: A workflow with versions 1 and 2
     when: A client reads version 1
-    then: Its item types, fields, statuses and link types are returned, as they are in version 1
+    then: Its roles, flow, item types, fields and link types are returned, as they are in version 1
 
   - id: AC-124
     type: acceptanceCriterion
-    status: approved
+    status: obsolete
     path: ~/functional/workflows
     title: Obsolete statuses checked
     given: A workflow file with an item type whose `obsoleteStatuses` has its initial status, or one it does not declare
     when: An author uploads it
     then: The API responds 400 with an error at the place of that status
+
+  - id: AC-126
+    type: acceptanceCriterion
+    status: approved
+    path: ~/functional/workflows
+    title: Step that the flow does not have refused
+    given: A draft requirement, and a flow in which a draft can only become in-review or obsolete
+    when: An author sets its status to approved
+    then: The API responds 409 with the code `item.noSuchStep` and names in-review and obsolete, and the status is unchanged
+
+  - id: AC-127
+    type: acceptanceCriterion
+    status: approved
+    path: ~/functional/workflows
+    title: Obsolete is the end
+    given: An obsolete requirement
+    when: An author changes its status, its text or its path
+    then: The API responds 409 with the code `item.obsolete`, and nothing has changed
+
+  - id: AC-128
+    type: acceptanceCriterion
+    status: approved
+    path: ~/functional/workflows
+    title: Flow in which an item gets stuck refused
+    given: A workflow file whose flow has no way from draft to approved, or none from approved to obsolete
+    when: An author uploads it
+    then: The API responds 400 with an error at the status where the way ends
+
+  - id: AC-129
+    type: acceptanceCriterion
+    status: approved
+    path: ~/functional/workflows
+    title: Flow without a review
+    given: A project with a requirement that is in review
+    when: The project takes over a flow that leaves out in-review
+    then: The requirement is still in review, and can be set back to draft
+
+  - id: AC-130
+    type: acceptanceCriterion
+    status: approved
+    path: ~/functional/workflows
+    title: Roles and flow can be read
+    given: A workflow file with the roles author and reviewer, in which both can approve
+    when: An author uploads it and reads it again
+    then: The answer has both roles with what they can do, and each step of the flow with the roles that can do it
+
+  - id: AC-131
+    type: acceptanceCriterion
+    status: approved
+    path: ~/functional/workflows
+    title: Role that a step still names cannot be removed
+    given: A workflow file in which only reviewers can approve
+    when: An author removes the role reviewer from it, and uploads it
+    then: The API responds 400 with an error at the step that names the role
 
   # ---------------------------------------------------------------- Acceptance criteria: projects
   - id: AC-5
@@ -854,7 +938,7 @@ items:
     title: List only document types
     given: A project whose workflow has ordinary item types and document types
     when: A client lists its item types with kind document
-    then: Only the document types are returned, with their fields and statuses
+    then: Only the document types are returned, with their fields
 
   - id: AC-61
     type: acceptanceCriterion
@@ -901,13 +985,31 @@ items:
     when: An author creates a project with key WREQ
     then: The API responds 201 Created, and the new project has no items
 
+  - id: AC-132
+    type: acceptanceCriterion
+    status: approved
+    path: ~/functional/projects
+    title: Changed roles and flow taken over
+    given: A project on version 1 of a workflow, and a version 2 in which only the roles and the flow are different
+    when: An author lets the project take over version 2
+    then: The project has the roles and the flow of version 2, its items are as they were, and another project stays on version 1
+
+  - id: AC-133
+    type: acceptanceCriterion
+    status: approved
+    path: ~/functional/projects
+    title: Version with other item types refused
+    given: A project on version 1 of a workflow, and a version 2 in which requirements have one more field
+    when: An author lets the project take over version 2
+    then: The API responds 409 with the code `project.otherTypes` and names the item type, and the project stays on version 1
+
   # ---------------------------------------------------------------- Acceptance criteria: items
   - id: AC-21
     type: acceptanceCriterion
     status: approved
     path: ~/functional/items
-    title: New item starts in its initial status
-    given: A project whose workflow gives requirements the initial status draft
+    title: New item starts as a draft
+    given: A project whose workflow has requirements
     when: An author creates a requirement with valid fields
     then: The API responds 201 Created and the requirement has status draft
 
@@ -1007,7 +1109,7 @@ items:
     path: ~/functional/items
     title: Old version kept after edit
     given: An approved requirement at version 1
-    when: An author changes its text
+    when: An author sets it back to draft and changes its text
     then: The requirement is at version 2, and version 1 can still be read unchanged
 
   - id: AC-4
@@ -1024,7 +1126,7 @@ items:
     status: approved
     path: ~/functional/items
     title: Draft overwritten by an edit
-    given: A requirement at version 1 in its initial status draft
+    given: A draft requirement at version 1
     when: An author changes its text
     then: The requirement is still at version 1, with the new text
 
@@ -1032,37 +1134,37 @@ items:
     type: acceptanceCriterion
     status: approved
     path: ~/functional/items
-    title: New version starts in the initial status
-    given: An approved requirement
-    when: An author changes its text
-    then: The new version has status draft, and the old version still has status approved
+    title: New version starts as a draft
+    given: An approved requirement at version 1
+    when: An author sets it back to draft
+    then: Version 2 has status draft and the same fields, and version 1 still has status approved
 
   - id: AC-77
     type: acceptanceCriterion
     status: approved
     path: ~/functional/items
-    title: Approved text kept when set back to draft
-    given: A requirement at version 1 that was approved and then set back to draft
-    when: An author changes its text
-    then: The requirement is at version 2 with status draft, version 1 still has the approved text, and links to the requirement are suspect
+    title: Sent back from the review
+    given: A requirement at version 1 that is in review
+    when: A reviewer sets it back to draft, and an author changes its text
+    then: The requirement is still at version 1 with status draft, and has the new text
 
   - id: AC-47
     type: acceptanceCriterion
     status: approved
     path: ~/functional/items
     title: Status changed
-    given: A requirement at version 1 with status draft
-    when: An author sets its status to approved
-    then: The requirement has status approved and is still at version 1
+    given: A requirement at version 1 with status draft, and a flow with a step from draft to in-review
+    when: An author sets its status to in-review
+    then: The requirement has status in-review and is still at version 1
 
   - id: AC-48
     type: acceptanceCriterion
     status: approved
     path: ~/functional/items
     title: Unknown status rejected
-    given: A requirement type without a status named done
-    when: An author sets the status of a requirement to done
-    then: The API responds 400 with an error at the status, and the status is unchanged
+    given: A requirement with status draft
+    when: An author sets its status to done
+    then: The API responds 400 with an error at the status that names the four possible ones, and the status is unchanged
 
   - id: AC-50
     type: acceptanceCriterion
@@ -1079,8 +1181,26 @@ items:
     path: ~/functional/items
     title: Stale status change rejected
     given: An author has read a requirement, and it was edited afterwards
-    when: The author sets its status to approved, based on the revision they read
+    when: The author sets its status to in-review, based on the revision they read
     then: The API responds 409 Conflict and the status is unchanged
+
+  - id: AC-134
+    type: acceptanceCriterion
+    status: approved
+    path: ~/functional/items
+    title: Item in review cannot be edited
+    given: A requirement that is in review
+    when: An author changes its text or its path
+    then: The API responds 409 with the code `item.notDraft`, and nothing has changed
+
+  - id: AC-135
+    type: acceptanceCriterion
+    status: approved
+    path: ~/functional/items
+    title: Approved text cannot be edited
+    given: An approved requirement
+    when: An author changes its text
+    then: The API responds 409 with the code `item.notDraft`, and nothing has changed
 
   - id: AC-63
     type: acceptanceCriterion
@@ -1178,7 +1298,7 @@ items:
     path: ~/functional/items
     title: Approval is kept in the history
     given: A requirement at version 1 with status draft
-    when: Ana sets its status to approved
+    when: Ana sets its status to approved, in a flow that allows this
     then: Its history says that Ana changed version 1 from draft to approved, and when
 
   - id: AC-110
@@ -1188,7 +1308,7 @@ items:
     title: Setting back does not erase the approval
     given: A requirement that was approved by Ana
     when: Ben sets it back to draft
-    then: Its history has both changes, the one of Ana first
+    then: Its history still says that Ana approved version 1, and that Ben started version 2
 
   - id: AC-118
     type: acceptanceCriterion
@@ -1206,7 +1326,7 @@ items:
     title: Item that is not obsolete stays
     given: A requirement with the status approved
     when: An author removes it
-    then: The API responds 409 with the code `item.notObsolete` and names the statuses with which it could be removed, and nothing has changed
+    then: The API responds 409 with the code `item.notObsolete` and says that only an obsolete item can be removed, and nothing has changed
 
   - id: AC-120
     type: acceptanceCriterion
@@ -1240,8 +1360,8 @@ items:
     status: approved
     path: ~/functional/items
     title: Removal based on an older state refused
-    given: An obsolete requirement that was set back to draft since Ben has read it
-    when: Ben removes it
+    given: A requirement that became obsolete since Ben has read it
+    when: Ben removes it, based on what they have read
     then: The API responds 409 with the code `item.staleRevision`, and the item stays
 
   - id: AC-125
@@ -1350,7 +1470,7 @@ items:
     path: ~/functional/links
     title: Link becomes suspect
     given: An acceptance criterion verifies a requirement, and the link was reviewed at requirement version 1
-    when: The requirement is edited to version 2
+    when: The requirement is set back to draft, which starts version 2
     then: The link is reported as suspect
 
   - id: AC-3
@@ -1375,8 +1495,8 @@ items:
     type: acceptanceCriterion
     status: approved
     path: ~/functional/links
-    title: Review of a draft rejected
-    given: A suspect link to a requirement whose current version has status draft
+    title: Review before the approval rejected
+    given: A suspect link to a requirement whose current version is a draft or in review
     when: An author marks it reviewed at that version
     then: The API responds 409 Conflict and the link stays suspect
 
@@ -1421,7 +1541,7 @@ items:
     status: approved
     path: ~/functional/links
     title: Draft edit leaves links as they are
-    given: A requirement in its initial status, with an acceptance criterion that verifies it
+    given: A draft requirement with an acceptance criterion that verifies it
     when: An author changes the text of the requirement
     then: The link is not suspect
 
@@ -1818,7 +1938,7 @@ items:
   # Decided by the author. The first ten come from the first version of wreq.
   - id: ADR-1
     type: decision
-    status: accepted
+    status: approved
     path: ~/decisions
     title: Field values are rows, not JSON
     context: Each project defines its own fields in its workflow file, so they cannot be columns of a table. The first proposal was one JSON text per item version.
@@ -1828,17 +1948,17 @@ items:
 
   - id: ADR-2
     type: decision
-    status: superseded
+    status: obsolete
     path: ~/decisions
     title: Only UUIDs leave the server
     context: An item needs a name that other programs and people can use. Counters show how much there is, and the internal ids of the database are nobody's business.
-    decision: Every item, link and user has a UUID, and only that is visible. There are no readable numbers.
+    decision: Every item, link and user has a UUID, and only that is visible. There are no readable numbers. This decision does not hold any more.
     consequences: People cannot say or remember the name of an item.
-    alternatives: A number per project and type, such as REQ-42. This was chosen later, see "Items have a number".
+    alternatives: A number per project and type, such as REQ-42. This replaced the decision later, see "Items have a number".
 
   - id: ADR-3
     type: decision
-    status: accepted
+    status: approved
     path: ~/decisions
     title: A project keeps its workflow version
     context: The workflow file defines types, fields and statuses. If it changed under a project, existing items could suddenly be invalid.
@@ -1848,7 +1968,7 @@ items:
 
   - id: ADR-4
     type: decision
-    status: accepted
+    status: approved
     path: ~/decisions
     title: SQLite, one file
     context: wreq is for one author, or a few, and their clients. It should be easy to run on an own computer or server.
@@ -1858,7 +1978,7 @@ items:
 
   - id: ADR-5
     type: decision
-    status: accepted
+    status: approved
     path: ~/decisions
     title: No migrations during development
     context: The tables still change often, and the requirements are in the seed files.
@@ -1868,7 +1988,7 @@ items:
 
   - id: ADR-6
     type: decision
-    status: accepted
+    status: approved
     path: ~/decisions
     title: Agents can only read, for now
     context: AI agents connect through the MCP server with a token of their user.
@@ -1878,7 +1998,7 @@ items:
 
   - id: ADR-7
     type: decision
-    status: accepted
+    status: approved
     path: ~/decisions
     title: wreq stores documentation and is no ticket system
     context: Tools for requirements often grow into tools for planning work.
@@ -1888,7 +2008,7 @@ items:
 
   - id: ADR-8
     type: decision
-    status: accepted
+    status: approved
     path: ~/decisions
     title: Lower levels of the V model are documents
     context: In the V model each level of design has its own level of tests.
@@ -1898,7 +2018,7 @@ items:
 
   - id: ADR-9
     type: decision
-    status: accepted
+    status: approved
     path: ~/decisions
     title: Random tokens instead of JWT
     context: The web UI and the agents need something that proves who they are with each request.
@@ -1908,17 +2028,17 @@ items:
 
   - id: ADR-10
     type: decision
-    status: accepted
+    status: approved
     path: ~/decisions
-    title: An edit of a draft makes no new version
+    title: A new version starts after an approval
     context: If each correction of a typing mistake made a version, the history would be full of texts that nobody ever agreed to.
-    decision: A version is overwritten until it leaves its first status. From then on it is final, also when the item is set back to draft, and the next edit makes a new version.
-    consequences: Each version in the history was submitted at some time. Links only turn suspect for changes that matter. What a draft said before its last edit is gone.
-    alternatives: A version for every edit. Versions made by hand.
+    decision: Only a draft can be edited, and its version is overwritten. Setting an approved item back to draft starts the next version, with the same fields. In review, nothing can be changed.
+    consequences: Each version before the current one was approved. Links only turn suspect for changes that matter. What a draft said before its last edit is gone, also when it was in review in between.
+    alternatives: A version for every edit. Versions made by hand. A new version also after a review without an approval, which filled the history with texts that nobody had agreed to.
 
   - id: ADR-11
     type: decision
-    status: accepted
+    status: approved
     path: ~/decisions
     title: Lists of the API are objects
     context: Nothing can be added beside a bare JSON list, such as a total or where the next page starts, without breaking every client.
@@ -1928,7 +2048,7 @@ items:
 
   - id: ADR-12
     type: decision
-    status: accepted
+    status: approved
     path: ~/decisions
     title: Status changes have a history
     context: If a new status only replaces the old one, wreq cannot say who approved version 2, and when.
@@ -1938,7 +2058,7 @@ items:
 
   - id: ADR-13
     type: decision
-    status: accepted
+    status: approved
     path: ~/decisions
     title: Items have a number
     context: Tests, commits and conversations say REQ-5. With UUIDs alone, only the seed file knows what that is.
@@ -1948,17 +2068,17 @@ items:
 
   - id: ADR-14
     type: decision
-    status: accepted
+    status: approved
     path: ~/decisions
     title: Seed files can set the status
     context: If everything from a seed file is a draft, an agent cannot tell what is agreed.
-    decision: An item in a seed file can have a status that its type declares. Without one it starts in the initial status.
+    decision: An item in a seed file can have any status. Without one it is a draft.
     consequences: What is built and agreed is approved, and the paths with `planned` only sort. Links can be reviewed right after seeding.
     alternatives: Leave the paths as the only sign.
 
   - id: ADR-15
     type: decision
-    status: accepted
+    status: approved
     path: ~/decisions
     title: Export a project to seed files
     context: The database counts as the source of truth, but it is made again from the seed files whenever its tables change. What was typed into the web UI is then gone.
@@ -1968,13 +2088,33 @@ items:
 
   - id: ADR-16
     type: decision
-    status: accepted
+    status: approved
     path: ~/decisions
     title: The API may break its clients for now
     context: The web UI of wreq is the only client, and it is changed together with the API.
     decision: There is no stored document of the API and no check for breaking changes yet. The addresses start with `/v1` already, so that a second version can be added later.
     consequences: The API can be improved without ceremony. Nothing warns when the web UI no longer fits, so both are changed in the same step.
     alternatives: The check from the start, which was put off with the requirement about it.
+
+  - id: ADR-17
+    type: decision
+    status: approved
+    path: ~/decisions
+    title: Four statuses for every item
+    context: Each item type had a list of statuses of its own, in any order. Steps between them, and roles for these steps, would have been needed for each list. wreq also had to be told which status is the first one and which ones mean that an item is not needed any more.
+    decision: Every item in every project has one of the statuses draft, in-review, approved and obsolete. The workflow file has one flow for all item types, in which only in-review can be left out. Obsolete is the end.
+    consequences: A status means the same everywhere, and a project can take over another flow without looking at its items. Words such as accepted or superseded are gone, so why a decision is obsolete is in its text. An item that became obsolete by mistake cannot come back.
+    alternatives: A flow for each item type. Names of one's own, each with one of four fixed meanings. Both were more to write and to understand than the project needs.
+
+  - id: ADR-18
+    type: decision
+    status: approved
+    path: ~/decisions
+    title: Roles are in the workflow file
+    context: Projects are different in who works on them, and in who approves. Fixed roles in the code would be wrong for some of them.
+    decision: The workflow file names the roles and says what each of them can do. The actions are a fixed list. Who may change a status is at the steps of the flow, and one of the roles there is enough. The administrator is not in the file, because that role belongs to all of wreq.
+    consequences: A new role needs no new version of wreq, and a project takes it over without any change to its items. Two people can only agree by talking, because wreq does not count approvals.
+    alternatives: Three fixed roles in the code. An approval by every role of a step, which can be added when users have roles.
 
 links:
   - { type: verifies, from: AC-1, to: REQ-1 }
@@ -2111,6 +2251,7 @@ links:
   - { type: derivesFrom, from: REQ-46, to: REQ-16 }
   - { type: derivesFrom, from: REQ-47, to: REQ-42 }
   - { type: derivesFrom, from: REQ-48, to: REQ-47 }
+  - { type: derivesFrom, from: REQ-47, to: REQ-66 }
   - { type: derivesFrom, from: REQ-49, to: REQ-44 }
   - { type: derivesFrom, from: REQ-51, to: REQ-42 }
   - { type: derivesFrom, from: REQ-52, to: REQ-42 }
@@ -2140,9 +2281,22 @@ links:
   - { type: derivesFrom, from: REQ-57, to: REQ-29 }
   - { type: derivesFrom, from: REQ-53, to: REQ-59 }
   - { type: derivesFrom, from: REQ-58, to: REQ-4 }
-  - { type: derivesFrom, from: REQ-60, to: REQ-34 }
+  - { type: derivesFrom, from: REQ-60, to: REQ-10 }
   - { type: derivesFrom, from: REQ-61, to: REQ-34 }
   - { type: derivesFrom, from: REQ-62, to: REQ-5 }
   - { type: derivesFrom, from: REQ-63, to: REQ-50 }
   - { type: derivesFrom, from: REQ-64, to: REQ-30 }
   - { type: derivesFrom, from: REQ-65, to: REQ-30 }
+  - { type: verifies, from: AC-126, to: REQ-60 }
+  - { type: verifies, from: AC-127, to: REQ-10 }
+  - { type: verifies, from: AC-128, to: REQ-60 }
+  - { type: verifies, from: AC-129, to: REQ-60 }
+  - { type: verifies, from: AC-130, to: REQ-66 }
+  - { type: verifies, from: AC-131, to: REQ-66 }
+  - { type: verifies, from: AC-132, to: REQ-67 }
+  - { type: verifies, from: AC-133, to: REQ-67 }
+  - { type: verifies, from: AC-134, to: REQ-19 }
+  - { type: verifies, from: AC-135, to: REQ-19 }
+  - { type: derivesFrom, from: REQ-66, to: REQ-6 }
+  - { type: derivesFrom, from: REQ-67, to: REQ-5 }
+  - { type: derivesFrom, from: REQ-68, to: REQ-66 }

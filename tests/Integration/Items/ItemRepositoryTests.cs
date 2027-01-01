@@ -43,12 +43,12 @@ public sealed class ItemRepositoryTests : IAsyncLifetime
     public async Task A_status_based_on_an_older_revision_is_not_stored()
     {
         var id = (await _items.AddAsync(_item, Ct))!.Id;
-        Assert.True(await _items.UpdateAsync(new(id, 1, "~", 1, null, _fields, _now, _userId), Ct));
+        Assert.True(await _items.UpdateAsync(new(id, 1, "~", 1, _fields, _now, _userId), Ct));
 
         Assert.False(await _items.ChangeStatusAsync(new(id, 1, 1, "draft", "approved", _now, _userId), Ct));
 
         var stored = (await _items.FindAsync(_projectId, _item.PublicId, Ct))!;
-        Assert.Equal((2, "draft", true), (stored.Revision, stored.Version.Status, stored.Version.IsOpen));
+        Assert.Equal((2, "draft"), (stored.Revision, stored.Version.Status));
         Assert.Empty(await _items.ListStatusChangesAsync(id, Ct));
     }
 
@@ -60,10 +60,23 @@ public sealed class ItemRepositoryTests : IAsyncLifetime
         Assert.True(await _items.ChangeStatusAsync(new(id, 1, 1, "draft", "approved", _now, _userId), Ct));
 
         var overwrite = new Dictionary<string, FieldValue> { ["title"] = new TextValue("Overwritten") };
-        Assert.False(await _items.UpdateAsync(new(id, 1, "~/new", 1, null, overwrite, _now, _userId), Ct));
+        Assert.False(await _items.UpdateAsync(new(id, 1, "~/new", 1, overwrite, _now, _userId), Ct));
 
         var stored = (await _items.FindAsync(_projectId, _item.PublicId, Ct))!;
         Assert.Equal((2, "~", new TextValue("One")), (stored.Revision, stored.Path, stored.Fields["title"]));
+    }
+
+    // AC-46
+    [Fact]
+    public async Task A_version_that_overlooks_a_change_is_not_started()
+    {
+        var id = (await _items.AddAsync(_item, Ct))!.Id;
+        Assert.True(await _items.ChangeStatusAsync(new(id, 1, 1, "approved", "obsolete", _now, _userId), Ct));
+
+        Assert.False(await _items.StartVersionAsync(new(id, 1, 2, _fields, _now, _userId), Ct));
+
+        Assert.Single(await _items.ListVersionsAsync(id, Ct));
+        Assert.Equal((2, 1), (await _items.FindAsync(_projectId, _item.PublicId, Ct))! is var item ? (item.Revision, item.Version.Version) : default);
     }
 
     [Fact]
@@ -79,7 +92,7 @@ public sealed class ItemRepositoryTests : IAsyncLifetime
     public async Task A_removal_that_overlooks_a_change_is_not_stored()
     {
         var id = (await _items.AddAsync(_item, Ct))!.Id;
-        Assert.True(await _items.ChangeStatusAsync(new(id, 1, 1, "obsolete", "draft", _now, _userId), Ct));
+        Assert.True(await _items.ChangeStatusAsync(new(id, 1, 1, "in-review", "draft", _now, _userId), Ct));
 
         var removal = await _items.RemoveAsync(new(id, 1, [], _now, _userId), Ct);
 
@@ -94,8 +107,9 @@ public sealed class ItemRepositoryTests : IAsyncLifetime
         var id = (await _items.AddAsync(_item, Ct))!.Id;
         Assert.True((await _items.RemoveAsync(new(id, 1, [], _now, _userId), Ct)).IsRemoved);
 
-        Assert.False(await _items.UpdateAsync(new(id, 1, "~/new", 1, null, _fields, _now, _userId), Ct));
+        Assert.False(await _items.UpdateAsync(new(id, 1, "~/new", 1, _fields, _now, _userId), Ct));
         Assert.False(await _items.ChangeStatusAsync(new(id, 1, 1, "draft", "approved", _now, _userId), Ct));
+        Assert.False(await _items.StartVersionAsync(new(id, 1, 2, _fields, _now, _userId), Ct));
         Assert.False((await _items.RemoveAsync(new(id, 1, [], _now.AddDays(1), _userId), Ct)).IsRemoved);
 
         var stored = await _db.Items.AsNoTracking().SingleAsync(Ct);

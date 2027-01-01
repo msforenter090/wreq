@@ -12,19 +12,20 @@ namespace Wreq.Core.Tests.Links;
 public sealed class LinkServiceTests
 {
     internal const string Workflow = """
-        schemaVersion: 2
+        schemaVersion: 3
         name: test
+        roles: { author: { can: [create, edit, link, review-links, remove] } }
+        flow:
+          draft: { in-review: [author], approved: [author], obsolete: [author] }
+          in-review: { draft: [author] }
+          approved: { draft: [author], obsolete: [author] }
         itemTypes:
           requirement:
             prefix: REQ
             fields: { title: { type: string, required: true } }
-            statuses: [draft, approved]
-            initialStatus: draft
           acceptanceCriterion:
             prefix: AC
             fields: { title: { type: string, required: true } }
-            statuses: [draft, approved]
-            initialStatus: draft
         linkTypes:
           verifies: { from: acceptanceCriterion, to: requirement, suspectOnChange: true, required: true }
           derivesFrom: { from: requirement, to: requirement, suspectOnChange: true }
@@ -132,12 +133,13 @@ public sealed class LinkServiceTests
 
     // AC-2: suspect is decided by the target, and only for link types that say so
     [Theory]
-    [InlineData("verifies", 2, true)]
-    [InlineData("verifies", 3, false)]
-    [InlineData("mentions", 2, false)]
-    public async Task A_link_is_suspect_when_its_target_has_a_newer_version(string type, int reviewed, bool isSuspect)
+    [InlineData("verifies", 2, "approved", true)]
+    [InlineData("verifies", 3, "approved", false)]
+    [InlineData("mentions", 2, "approved", false)]
+    [InlineData("verifies", 2, "draft", true)]
+    public async Task A_link_is_suspect_when_its_target_has_a_newer_version(string type, int reviewed, string status, bool isSuspect)
     {
-        var id = Stored(type, reviewed);
+        var id = Stored(type, reviewed, status);
 
         Assert.Equal(isSuspect, (await _service.GetAsync("SHOP", id, Ct)).Value.IsSuspect);
     }
@@ -162,6 +164,7 @@ public sealed class LinkServiceTests
     [InlineData(2, "approved", ErrorKind.Conflict, "link.staleReview")]
     [InlineData(4, "approved", ErrorKind.Conflict, "link.staleReview")]
     [InlineData(3, "draft", ErrorKind.Conflict, "link.targetNotReady")]
+    [InlineData(3, "in-review", ErrorKind.Conflict, "link.targetNotReady")]
     public async Task A_review_that_comes_too_early_or_too_late_is_refused(int? version, string status, ErrorKind kind, string code)
     {
         var id = Stored("verifies", reviewed: 2, status);

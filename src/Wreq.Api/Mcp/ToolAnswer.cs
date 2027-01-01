@@ -27,7 +27,7 @@ internal static class ToolAnswer
     {
         "project.notFound" => "list_projects gives the keys of all projects.",
         "item.notFound" => "search_items finds items by words, type, path or status, and gives their number and id.",
-        "items.invalidQuery" => "describe_project says which types, statuses and paths the project has.",
+        "items.invalidQuery" => "describe_project says which types, fields and paths the project has.",
         _ => null,
     };
 }

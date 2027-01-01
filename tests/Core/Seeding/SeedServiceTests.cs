@@ -15,8 +15,13 @@ namespace Wreq.Core.Tests.Seeding;
 public sealed class SeedServiceTests
 {
     private const string Workflow = """
-        schemaVersion: 2
+        schemaVersion: 3
         name: test
+        roles: { author: { can: [create, edit, link, review-links, remove] } }
+        flow:
+          draft: { in-review: [author], approved: [author], obsolete: [author] }
+          in-review: { draft: [author] }
+          approved: { draft: [author], obsolete: [author] }
         itemTypes:
           requirement:
             prefix: REQ
@@ -24,13 +29,9 @@ public sealed class SeedServiceTests
               title: { type: string, required: true }
               estimate: { type: integer, max: 100 }
               text: { type: markdown, required: true }
-            statuses: [draft, approved]
-            initialStatus: draft
           acceptanceCriterion:
             prefix: AC
             fields: { title: { type: string, required: true } }
-            statuses: [draft, approved]
-            initialStatus: draft
         linkTypes:
           verifies: { from: acceptanceCriterion, to: requirement, suspectOnChange: true, required: true }
           derivesFrom: { from: requirement, to: requirement }
@@ -96,8 +97,8 @@ public sealed class SeedServiceTests
         Assert.Equal(new NewProject("SHOP", "Web shop", 11, TestUsers.Now, _author.Id), stored!.Project);
         Assert.Null(stored.ExistingId);
         Assert.Equal(
-            ["acceptanceCriterion 9 ~ draft draft", "requirement 6 ~/a/b draft approved", "requirement 2 ~ draft draft"],
-            stored.Items.Select(i => $"{i.Type} {i.Number} {i.Path} {i.InitialStatus} {i.Status}"));
+            ["acceptanceCriterion 9 ~ draft", "requirement 6 ~/a/b approved", "requirement 2 ~ draft"],
+            stored.Items.Select(i => $"{i.Type} {i.Number} {i.Path} {i.Status}"));
         Assert.Equal(3, stored.Items.Select(i => i.PublicId).Distinct().Count());
         AssertFields(stored.Items[1], ("title", new TextValue("Cancel")), ("estimate", new IntegerValue(5)), ("text", new MarkdownValue("One\n\nTwo")));
         AssertFields(stored.Items[2], ("title", new TextValue("2027")), ("text", new MarkdownValue("Words")));
@@ -200,7 +201,7 @@ public sealed class SeedServiceTests
     public async Task A_workflow_is_uploaded_by_the_user_of_the_seed_files()
     {
         ReadOnlyMemory<byte> file = Encoding.UTF8.GetBytes(Workflow);
-        _uploads.Check(file).Returns(new WorkflowDefinition("test", [], []));
+        _uploads.Check(file).Returns(new WorkflowDefinition("test", [], new Flow([]), [], []));
         _uploads.UploadAsync(file, _author, Arg.Any<CancellationToken>()).Returns(new WorkflowUpload(_workflow, IsNew: false));
 
         Assert.Equal(new WorkflowUpload(_workflow, IsNew: false), (await _service.SeedWorkflowAsync(file, Ct)).Value);

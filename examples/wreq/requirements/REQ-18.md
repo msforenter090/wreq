@@ -1,4 +1,4 @@
-An item is created with a type and field values, which are checked against the workflow the project is pinned to. The item starts in the initial status of its type.
+An item is created with a type and field values, which are checked against the workflow the project is pinned to. The item starts as a draft.
 
 ## Example
 

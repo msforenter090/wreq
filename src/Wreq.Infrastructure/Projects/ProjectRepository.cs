@@ -46,6 +46,10 @@ public sealed class ProjectRepository(WreqDbContext db) : IProjectRepository
         }
     }
 
+    public async Task<bool> ChangeWorkflowAsync(int projectId, int fromId, int toId, CancellationToken ct) => await db.Projects
+        .Where(p => p.Id == projectId && p.WorkflowId == fromId)
+        .ExecuteUpdateAsync(project => project.SetProperty(p => p.WorkflowId, toId), ct) > 0;
+
     public async Task<bool> DeleteAsync(string key, CancellationToken ct) =>
         await db.Projects.Where(p => p.Key == key).ExecuteDeleteAsync(ct) > 0;
 }

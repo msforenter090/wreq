@@ -37,10 +37,12 @@ What wreq must do is in `examples/wreq/seed.yaml` and `examples/wreq/requirement
 - Collect all `Problems` and report them at once, each with its place.
 - **Every check before a write needs a second one in the repository**, in the transaction or as a constraint. A transaction takes the write lock when it starts, so what is checked inside it stays true.
 - An endpoint is closed until it says otherwise: it needs a token, and an agent can only send GET. `EveryEndpointTests` goes through all endpoints. A new exception has to be added there on purpose.
-- An item is overwritten only while its version is open, which means that it has never left its initial status. The status alone does not say so. Use `IsOpen`.
+- Only a draft can be edited (`CanChange` in `ItemService`), and its version is overwritten. The step from approved to draft starts the next version (`StartVersionAsync`), so every version before the current one was approved.
 - Whether a link is suspect follows from two versions (`TypedLink.IsSuspect`). It is never stored, so it cannot be wrong.
 - `Items` and `Links` also have the removed ones. Start from `ActiveItems` and `ActiveLinks`, except for what has to know the removed ones too, such as the next number.
-- Names of statuses are never in the code. Which ones let an item be removed is in the workflow (`ObsoleteStatuses`).
+- The four statuses are the same for every item and in the code (`ItemStatus`). Which one can follow which is in the workflow (`Flow`). Nothing but removing is possible with an obsolete item.
+- The roles in the workflow are only described so far. Nothing is refused because of a role until users have roles (REQ-47, REQ-48).
+- A project changes its workflow only to a version with the same item types and link types (`FindOtherTypes`). Then every stored item still fits.
 - SQLite compares only the letters A to Z without regard to case, and its `LIKE` does so for paths too. Search texts with `TextSearch.Contains`, and compare paths as a range.
 - A rule that holds for the API and for seeding is there once: `FieldCheck`, `ItemPath`, `LinkCheck`, `NewProjectCheck`. `SeedService` only adds what is special about a file.
 - `SeedWriter` is the opposite of `SeedReader`. It does not know the rules of YAML for quotes: it reads each value again, and takes a form that gives the same. What can be stored has to survive export and seeding, so when an item gets something new, both need it.

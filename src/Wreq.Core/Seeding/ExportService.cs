@@ -112,7 +112,7 @@ public sealed class ExportService(
             id,
             type.Name,
             item.Path == ItemPath.Root ? null : item.Path,
-            item.Version.Status == type.InitialStatus ? null : item.Version.Status,
+            item.Version.Status == ItemStatus.Draft ? null : item.Version.Status,
             fields);
     }
 

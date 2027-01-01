@@ -26,11 +26,11 @@ public sealed record Item(
     public static string TitleIn(IReadOnlyDictionary<string, FieldValue> fields) => ((TextValue)fields[ItemType.TitleField]).Text;
 }
 
-/// <param name="IsOpen">
-/// The version has never left its initial status, so a change overwrites it. The status alone does not say so: an item that was
-/// approved and set back has the same status, but what was approved has to stay.
-/// </param>
-public sealed record ItemVersion(int Version, string Status, bool IsOpen, DateTime CreatedAtUtc, UserRef CreatedBy);
+/// <summary>
+/// It is written until it is approved, and then stays as it is. Setting an approved item back to draft starts the next version, so
+/// all versions before the current one were approved.
+/// </summary>
+public sealed record ItemVersion(int Version, string Status, DateTime CreatedAtUtc, UserRef CreatedBy);
 
 public sealed record StatusChange(int Version, string From, string To, DateTime ChangedAtUtc, UserRef ChangedBy);
 

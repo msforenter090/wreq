@@ -14,10 +14,7 @@ public sealed class FieldCheckTests
             new Field("kind", FieldType.Enum, false, ["functional", "constraint"], null, null),
             new Field("estimate", FieldType.Integer, false, [], 0, 10),
             new Field("text", FieldType.Markdown, false, [], null, null),
-        ],
-        ["draft"],
-        "draft",
-        []);
+        ]);
 
     [Fact]
     public void Each_value_is_read_as_the_type_of_its_field()

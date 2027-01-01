@@ -1,20 +1,22 @@
-Changing the fields of an item creates a new version, which starts in the initial status of the type. Only a version that has never left its initial status is overwritten instead. All versions can be listed and read, and moving an item to another path creates no version.
+An approved version of an item never changes. To change the item, it is set back to draft, which starts the next version with the same fields. All versions can be listed and read.
 
-## What creates a version
+## What can be changed when
 
-| Change | Version never left its initial status | Version has left it |
+| Status | Fields | Path |
 |---|---|---|
-| Fields | Overwritten | New version, back in the initial status |
-| Path | Same version | Same version |
-| Status | Same version | Same version |
-| Nothing | Nothing is written | Nothing is written |
+| `draft` | Yes, the version is overwritten | Yes |
+| `in-review` | No | No |
+| `approved` | No | Yes |
+| `obsolete` | No | No |
 
-A version that has left its initial status once stays as it is, also when the item is set back to that status. The status alone does not say whether a version is still open, so the API says it separately.
+Moving an item to another path never creates a version, and an update without any change writes nothing.
 
 ## Example
 
 1. A requirement is written and corrected several times. It stays at version 1, `draft`.
-2. It is approved: still version 1, now `approved`.
-3. Its text is changed: version 2, `draft`. Version 1 stays `approved` and can still be read.
-4. Version 2 is approved and then set back to `draft`: still version 2.
-5. Its text is changed: version 3, `draft`. Version 2 keeps the text that was approved.
+2. It goes into review. Now nobody can edit it, so everybody reads the same text.
+3. The reviewer sends it back. It is a `draft` again, still version 1, and is corrected.
+4. It is reviewed again and approved: still version 1, now `approved`.
+5. It has to change, so it is set back to `draft`. That is version 2. Version 1 stays `approved` and can still be read.
+
+What a draft said before its last edit is not kept, also when it was in review in between.

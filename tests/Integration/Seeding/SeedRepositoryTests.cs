@@ -126,7 +126,7 @@ public sealed class SeedRepositoryTests : IAsyncLifetime
         _database.Dispose();
     }
 
-    private static SeededItem Item(int number) => new(Guid.NewGuid(), "requirement", number, "~", "draft", "draft", _fields);
+    private static SeededItem Item(int number) => new(Guid.NewGuid(), "requirement", number, "~", "draft", _fields);
 
     /// <summary>Tries to write as soon as the first statement was read.</summary>
     private sealed class WriterInBetween(Database database) : DbCommandInterceptor

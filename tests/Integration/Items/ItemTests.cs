@@ -6,8 +6,13 @@ namespace Wreq.Integration.Tests.Items;
 public sealed class ItemTests : IAsyncLifetime
 {
     internal const string Workflow = """
-        schemaVersion: 2
+        schemaVersion: 3
         name: test
+        roles: { author: { can: [create, edit, link, review-links, remove] } }
+        flow:
+          draft: { in-review: [author], approved: [author], obsolete: [author] }
+          in-review: { draft: [author] }
+          approved: { draft: [author], obsolete: [author] }
         itemTypes:
           requirement:
             prefix: REQ
@@ -16,24 +21,18 @@ public sealed class ItemTests : IAsyncLifetime
               kind: { type: enum, values: [functional, non-functional, constraint] }
               estimate: { type: integer, min: 0 }
               text: { type: markdown }
-            statuses: [draft, approved]
-            initialStatus: draft
           acceptanceCriterion:
             prefix: AC
             fields:
               title: { type: string, required: true }
               kind: { type: enum, values: [functional, other] }
               estimate: { type: string }
-            statuses: [draft, approved]
-            initialStatus: draft
           testPlan:
             kind: document
             prefix: TP
             fields:
               title: { type: string, required: true }
               text: { type: markdown }
-            statuses: [open, final]
-            initialStatus: open
         """;
 
     private const string Items = "/v1/projects/SHOP/items";
@@ -51,40 +50,49 @@ public sealed class ItemTests : IAsyncLifetime
         await _ana.PostAsync("/v1/projects", new { key = "SHOP", name = "Web shop", workflow = new { name = "test" } });
     }
 
-    // The example of the requirement: AC-1, AC-45, AC-46, AC-77, AC-109, AC-110
+    // The example of the requirement: AC-1, AC-45, AC-46, AC-77, AC-109, AC-110, AC-134, AC-135
     [Fact]
     public async Task What_was_approved_once_is_kept()
     {
         var ben = await ApiUser.SignInAsync(_server, _database, "Ben");
         var item = await CreateAsync("First words");
         item = await UpdateAsync(item, "Better words");
-        Assert.Equal("1 draft True", Describe(item));
+        Assert.Equal("1 draft", Describe(item));
+        item = await SetStatusAsync(item, "in-review");
+        Assert.Equal("item.notDraft", await CodeOfUpdateAsync(item, "Too early"));
+        item = await SetStatusAsync(item, "draft");
+        item = await UpdateAsync(item, "Good words");
         item = await SetStatusAsync(item, "approved");
-        Assert.Equal("1 approved False", Describe(item));
-        item = await UpdateAsync(item, "Changed words");
-        Assert.Equal("2 draft True", Describe(item));
-        item = await SetStatusAsync(item, "approved");
+        Assert.Equal("1 approved", Describe(item));
+        Assert.Equal("item.notDraft", await CodeOfUpdateAsync(item, "Too late"));
         _server.Time.Advance(TimeSpan.FromDays(1));
         item = await SetStatusAsync(item, "draft", ben);
-        Assert.Equal("2 draft False", Describe(item));
-        item = await UpdateAsync(item, "Final words");
-        Assert.Equal("3 draft True", Describe(item));
+        Assert.Equal("2 draft", Describe(item));
+        Assert.Equal(item.ToString(), (await _ana.GetAsync(Address(item))).ToString());
+        Assert.Equal("Good words", await TitleOfVersionAsync(2));
+        item = await UpdateAsync(item, "Changed words");
+        Assert.Equal("2 draft", Describe(item));
 
         var versions = (await _ana.GetAsync($"{Address(item)}/versions")).GetProperty("items").EnumerateArray().ToList();
-        Assert.Equal(["1 approved", "2 draft", "3 draft"], versions.Select(v => $"{v.GetProperty("version")} {v.GetProperty("status")}"));
-        Assert.Equal("Better words", await TitleOfVersionAsync(1));
+        Assert.Equal(
+            ["1 approved Ana", "2 draft Ben"],
+            versions.Select(v => $"{v.GetProperty("version")} {v.GetProperty("status")} {v.GetProperty("createdBy").GetProperty("name")}"));
+        Assert.Equal(new DateTime(2027, 1, 2, 12, 0, 0, DateTimeKind.Utc), versions[1].GetProperty("createdAtUtc").GetDateTime());
+        Assert.Equal("Good words", await TitleOfVersionAsync(1));
         Assert.Equal("Changed words", await TitleOfVersionAsync(2));
-        Assert.Equal("Final words", await TitleOfVersionAsync(3));
 
         var history = (await _ana.GetAsync($"{Address(item)}/status-changes")).GetProperty("items").EnumerateArray().ToList();
         Assert.Equal(
-            ["1 draft approved Ana", "2 draft approved Ana", "2 approved draft Ben"],
+            ["1 draft in-review Ana", "1 in-review draft Ana", "1 draft approved Ana"],
             history.Select(c => $"{c.GetProperty("version")} {c.GetProperty("from")} {c.GetProperty("to")} "
                 + c.GetProperty("changedBy").GetProperty("name")));
-        Assert.Equal(new DateTime(2027, 1, 2, 12, 0, 0, DateTimeKind.Utc), history[2].GetProperty("changedAtUtc").GetDateTime());
 
         async Task<string?> TitleOfVersionAsync(int version) =>
             (await _ana.GetAsync($"{Address(item)}/versions/{version}")).GetProperty("fields").GetProperty("title").GetString();
+
+        async Task<string?> CodeOfUpdateAsync(JsonElement current, string title) => (await _ana.PutAsync(
+            Address(current), new { revision = current.GetProperty("revision").GetInt32(), fields = new { title } }, HttpStatusCode.Conflict))
+            .GetProperty("code").GetString();
     }
 
     // AC-44, AC-23, AC-92
@@ -113,9 +121,9 @@ public sealed class ItemTests : IAsyncLifetime
 
         var approved = await SetStatusAsync(updated, "approved");
         Assert.Equal(approved.ToString(), (await _ana.GetAsync(Address(created))).ToString());
-        var next = await _ana.PutAsync(Address(created), new { revision = 3, path = "~/c", fields = new { title = "Three" } });
-        Assert.Equal(next.ToString(), (await _ana.GetAsync(Address(created))).ToString());
-        Assert.Equal(4, next.GetProperty("revision").GetInt32());
+        var moved = await _ana.PutAsync(Address(created), new { revision = 3, path = "~/c", fields = new { title = "Two", estimate = 6 } });
+        Assert.Equal(moved.ToString(), (await _ana.GetAsync(Address(created))).ToString());
+        Assert.Equal(("1 approved", 4), (Describe(moved), moved.GetProperty("revision").GetInt32()));
     }
 
     // AC-31
@@ -160,7 +168,7 @@ public sealed class ItemTests : IAsyncLifetime
     [Fact]
     public async Task Only_one_of_many_changes_at_the_same_moment_is_stored()
     {
-        var item = await SetStatusAsync(await CreateAsync("One"), "approved");
+        var item = await CreateAsync("One");
 
         var changes = await Task.WhenAll(Enumerable.Range(0, 8).Select(async i =>
         {
@@ -177,7 +185,21 @@ public sealed class ItemTests : IAsyncLifetime
 
         var stored = await _ana.GetAsync(Address(item));
         Assert.Equal(Assert.Single(changes, change => change is not null), stored.GetProperty("fields").GetProperty("title").GetString());
-        Assert.Equal((3, 2), (stored.GetProperty("revision").GetInt32(), stored.GetProperty("version").GetInt32()));
+        Assert.Equal((2, "1 draft"), (stored.GetProperty("revision").GetInt32(), Describe(stored)));
+
+        item = await SetStatusAsync(stored, "approved");
+        var starts = await Task.WhenAll(Enumerable.Range(0, 8).Select(async _ =>
+        {
+            try
+            {
+                return Describe(await SetStatusAsync(item, "draft"));
+            }
+            catch (Xunit.Sdk.TrueException e) when (e.Message.StartsWith("Conflict"))
+            {
+                return null;
+            }
+        }));
+        Assert.Equal("2 draft", Assert.Single(starts, start => start is not null));
         Assert.Equal(2, await CountAsync("ItemVersions"));
     }
 
@@ -212,7 +234,7 @@ public sealed class ItemTests : IAsyncLifetime
         await _ana.PostAsync("/v1/projects", new { key = "OTHER", name = "Other", workflow = new { name = "test" } });
         await _ana.PostAsync("/v1/projects/OTHER/items", new { type = "REQ", fields = new { title = "Stays" } });
         var item = await SetStatusAsync(await CreateAsync("One"), "approved");
-        await UpdateAsync(item, "Two");
+        await UpdateAsync(await SetStatusAsync(item, "draft"), "Two");
 
         await _ana.DeleteAsync("/v1/projects/SHOP");
 
@@ -236,7 +258,7 @@ public sealed class ItemTests : IAsyncLifetime
     private static string? Number(JsonElement item) => item.GetProperty("number").GetString();
 
     private static string Describe(JsonElement item) =>
-        $"{item.GetProperty("version")} {item.GetProperty("status")} {item.GetProperty("versionOpen")}";
+        $"{item.GetProperty("version")} {item.GetProperty("status")}";
 
     private Task<long> CountAsync(string from) => _database.ExecuteAsync($"SELECT COUNT(*) FROM {from}");
 

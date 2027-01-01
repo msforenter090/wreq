@@ -24,6 +24,8 @@ public sealed record CreateProjectRequest(string? Key, string? Name, ProjectWork
 /// <param name="Version">Without it, the project gets the latest version.</param>
 public sealed record ProjectWorkflowRequest(string? Name, int? Version);
 
+public sealed record ChangeWorkflowRequest(int? Version);
+
 public static class ProjectEndpoints
 {
     public static void MapProjects(this IEndpointRouteBuilder v1)
@@ -36,7 +38,7 @@ public static class ProjectEndpoints
             .WithSummary("All projects");
 
         group.MapPost("", CreateAsync)
-            .WithSummary("Create a project on a version of a workflow, which it keeps")
+            .WithSummary("Create a project on a version of a workflow")
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status409Conflict);
@@ -53,6 +55,13 @@ public static class ProjectEndpoints
         group.MapGet("/{key}/workflow", GetWorkflowAsync)
             .WithSummary("The definition of the workflow version that the project is pinned to")
             .ProducesProblem(StatusCodes.Status404NotFound);
+
+        group.MapPut("/{key}/workflow", ChangeWorkflowAsync)
+            .WithSummary("Take over another version of the same workflow, in which only the roles and the flow are different")
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
 
         group.MapGet("/{key}/item-types", ListItemTypesAsync)
             .WithSummary("The item types of a project: all, or only those of the kind item or document")
@@ -92,6 +101,13 @@ public static class ProjectEndpoints
     {
         var result = await projects.GetWorkflowAsync(key, ct);
         return result.IsSuccess ? TypedResults.Ok(DefinedWorkflowAnswer.From(result.Value)) : result.Error.ToAnswer();
+    }
+
+    private static async Task<Results<Ok<ProjectAnswer>, ProblemHttpResult>> ChangeWorkflowAsync(
+        string key, ChangeWorkflowRequest request, IProjectService projects, CancellationToken ct)
+    {
+        var result = await projects.ChangeWorkflowAsync(key, request.Version, ct);
+        return result.IsSuccess ? TypedResults.Ok(ProjectAnswer.From(result.Value)) : result.Error.ToAnswer();
     }
 
     private static async Task<Results<Ok<ListAnswer<ItemTypeAnswer>>, ProblemHttpResult>> ListItemTypesAsync(

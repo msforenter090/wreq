@@ -1,13 +1,17 @@
-The status of the current version of an item can be changed to any status the workflow declares for its type. This creates no new version.
+The status of an item can be changed by one step of the flow that the workflow file describes. The version stays the same, except from `approved` to `draft`: this starts the next version.
 
-- Any status can follow any other, also backwards from `approved` to `draft`. The approved text is kept: the next change of the fields creates a new version.
 - The change needs the revision of the item, like an update of its fields.
 - Each change is kept in the history of the item, with who made it and when.
+- A new version has who started it and when. The version before it stays `approved`.
 
-## What a status says
+| Answer | Code | Means |
+|---|---|---|
+| 200 | | The item with its new status |
+| 400 | `item.invalid` | There is no such status, or the request has no revision |
+| 409 | `item.noSuchStep` | The flow has no such step. The message names the statuses that are possible |
+| 409 | `item.obsolete` | The item is obsolete, so its status is final |
+| 409 | `item.staleRevision`, `item.concurrentUpdate` | The item was changed since. Read it again, then decide |
 
-wreq itself only looks at two things: whether an item is in its initial status, and whether its status is an obsolete one, with which it can be removed. What the others mean is up to each project.
+## What approved says
 
-In this project, `approved` says that the authors agree on the text. The approval by a client is something else: it belongs to a baseline, and is a planned requirement of its own.
-
-Two more things are planned: an order of the statuses, and what else it means when an item is obsolete.
+In this project, `approved` says that the text of one item is agreed. The approval of all requirements at once by a client is something else: it belongs to a baseline, and is a planned requirement of its own.

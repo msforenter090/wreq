@@ -105,11 +105,26 @@ public sealed class ProjectEndpointsTests : IClassFixture<ApiHost>
     public async Task The_workflow_of_a_project_is_answered_like_any_workflow()
     {
         _api.Projects.GetWorkflowAsync("SHOP", Arg.Any<CancellationToken>())
-            .Returns(new DefinedWorkflow(_shop.Workflow, new WorkflowDefinition("small", [], [])));
+            .Returns(new DefinedWorkflow(_shop.Workflow, new WorkflowDefinition("small", [], new Flow([]), [], [])));
 
         var json = await (await _api.Client("agent").GetAsync("/v1/projects/SHOP/workflow", Ct)).ReadAsync(HttpStatusCode.OK);
 
-        Assert.Equal(["name", "version", "createdAtUtc", "createdBy", "itemTypes", "linkTypes"], json.Names());
+        Assert.Equal(["name", "version", "createdAtUtc", "createdBy", "roles", "flow", "itemTypes", "linkTypes"], json.Names());
+    }
+
+    // AC-132
+    [Theory]
+    [InlineData("""{ "version": 3 }""", 3)]
+    [InlineData("{}", null)]
+    public async Task A_project_takes_over_a_version(string body, int? version)
+    {
+        _api.Projects.ChangeWorkflowAsync(default!, default, default).ReturnsForAnyArgs(
+            _shop with { Workflow = _shop.Workflow with { Version = 3 } });
+
+        var answer = await _api.Client().PutAsync("/v1/projects/SHOP/workflow", new StringContent(body, null, "application/json"), Ct);
+
+        Assert.Equal(3, (await answer.ReadAsync(HttpStatusCode.OK)).GetProperty("workflow").GetProperty("version").GetInt32());
+        await _api.Projects.Received(1).ChangeWorkflowAsync("SHOP", version, Arg.Any<CancellationToken>());
     }
 
     // AC-20
@@ -119,7 +134,7 @@ public sealed class ProjectEndpointsTests : IClassFixture<ApiHost>
     [InlineData("?kind=", "")]
     public async Task Item_types_are_listed_for_a_kind(string query, string? kind)
     {
-        IReadOnlyList<ItemType> types = [new("testPlan", ItemKind.Document, "TP", [], ["draft"], "draft", [])];
+        IReadOnlyList<ItemType> types = [new("testPlan", ItemKind.Document, "TP", [])];
         _api.Projects.ListItemTypesAsync(default!, default, default).ReturnsForAnyArgs(Task.FromResult<Result<IReadOnlyList<ItemType>>>(types.ToList()));
 
         var json = await (await _api.Client().GetAsync($"/v1/projects/SHOP/item-types{query}", Ct)).ReadAsync(HttpStatusCode.OK);

@@ -4,9 +4,18 @@
 #   suspect and says which screens to look at again
 # - the kinds of requirement tell usability, accessibility and performance apart instead of calling all three non-functional
 # - a behavioural test says where it runs, because some things only show in a real browser
-# - fewer document types
-schemaVersion: 2
+# - fewer document types, and no role for clients
+schemaVersion: 3
 name: wreq-ui
+
+roles:
+  author:   { can: [create, edit, link, review-links, remove] }
+  reviewer: { can: [] }
+
+flow:
+  draft:     { in-review: [author], obsolete: [author] }
+  in-review: { draft: [author, reviewer], approved: [reviewer] }
+  approved:  { draft: [author], obsolete: [author] }
 
 itemTypes:
   requirement:
@@ -18,9 +27,6 @@ itemTypes:
       estimate:  { type: integer, min: 0 }   # effort in story points
       text:      { type: markdown, required: true }
       rationale: { type: markdown }
-    statuses: [draft, in-review, approved, obsolete]
-    initialStatus: draft
-    obsoleteStatuses: [obsolete]
 
   acceptanceCriterion:
     prefix: AC
@@ -29,9 +35,6 @@ itemTypes:
       given: { type: markdown, required: true }
       when:  { type: markdown, required: true }
       then:  { type: markdown, required: true }
-    statuses: [draft, in-review, approved, obsolete]
-    initialStatus: draft
-    obsoleteStatuses: [obsolete]
 
   # A page, or a part of one that is designed on its own, such as a panel or a form.
   screen:
@@ -42,9 +45,6 @@ itemTypes:
       address:        { type: string }     # where it is shown, e.g. /projects/{key}
       mockup:         { type: markdown }   # a link to the mockup, or a description
       implementation: { type: string }     # the file in the code, e.g. src/Wreq.Web/Components/Shared/MapView.razor
-    statuses: [sketch, agreed, built, obsolete]
-    initialStatus: sketch
-    obsoleteStatuses: [obsolete]
 
   # Describes a test; whether it passes is recorded per run, not as a status.
   behavioralTest:
@@ -58,9 +58,6 @@ itemTypes:
       when:           { type: markdown }
       then:           { type: markdown }
       implementation: { type: string }   # the test in the code, e.g. tests/Web/Map/MapLayoutTests.cs::Name
-    statuses: [draft, ready, automated, obsolete]
-    initialStatus: draft
-    obsoleteStatuses: [obsolete]
 
   # Results of one test run, for example a check of all screens in one browser, written up as a document.
   testReport:
@@ -71,9 +68,6 @@ itemTypes:
       text:    { type: markdown, required: true }
       result:  { type: enum, values: [passed, failed, partial], required: true }
       browser: { type: string }   # with its version and the size of the window
-    statuses: [draft, final, obsolete]
-    initialStatus: draft
-    obsoleteStatuses: [obsolete]
 
   # How a part of the user interface is built, or how it should look and behave throughout.
   designDocument:
@@ -82,9 +76,6 @@ itemTypes:
     fields:
       title: { type: string, required: true }
       text:  { type: markdown, required: true }
-    statuses: [draft, in-review, approved, obsolete]
-    initialStatus: draft
-    obsoleteStatuses: [obsolete]
 
   # Decision record (ADR): one decision, why it was made and what follows from it.
   decision:
@@ -95,9 +86,6 @@ itemTypes:
       decision:     { type: markdown, required: true }
       consequences: { type: markdown }
       alternatives: { type: markdown }
-    statuses: [proposed, accepted, rejected, deprecated, superseded]
-    initialStatus: proposed
-    obsoleteStatuses: [rejected, deprecated, superseded]
 
 linkTypes:
   verifies:    { from: acceptanceCriterion, to: requirement, suspectOnChange: true, required: true }

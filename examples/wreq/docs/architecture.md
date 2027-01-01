@@ -62,12 +62,18 @@ Every address starts with `/v1`. The endpoints are mapped in one group, so a ver
 | `Workflows` | Each version of each workflow file |
 | `Projects` | Each project, with the workflow version it is pinned to |
 | `Items` | Each item, also removed ones, with its current version and its revision |
-| `ItemVersions` | Each version of an item, with its status, and whether it is still open |
+| `ItemVersions` | Each version of an item with its status |
 | `ItemFieldValues` | Each field of a version, in the column for its type |
 | `StatusChanges` | Each change of a status, with who made it and when |
 | `Links` | Each link, also removed ones, with the version of the target it was last reviewed at. Whether it is suspect follows from that, and is not stored |
 | `Users` | Each user, with the hash of the password |
 | `AccessTokens` | Each token, with its hash, the user, and the day it ends |
+
+## The workflow file
+
+The roles, the flow, the item types and the link types of a project are only in its workflow file. The table has the file as it was uploaded, and it is read again when it is needed. Only the four statuses are in the code, because wreq gives them a meaning: a `draft` can be overwritten, and something `obsolete` can be removed.
+
+So a project can take over a file with other roles and another flow by pointing to it, without a change of any item.
 
 ## Two changes at the same moment
 
@@ -76,7 +82,7 @@ Every item has a revision that goes up with each change. A change says which rev
 ## What is never deleted
 
 - Workflow versions
-- Versions of an item, once it has left its initial status
+- Versions of an item, once they were approved
 - Changes of a status
 - Items and links: a removed one is only marked. So the number of an item is never used again
 - Users: they are made inactive, because old versions name them
