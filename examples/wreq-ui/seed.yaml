@@ -180,6 +180,7 @@ items:
 
   - id: REQ-16
     type: requirement
+    status: approved
     path: ~/non-functional/details
     title: Markdown shown safely
     kind: constraint
@@ -209,6 +210,7 @@ items:
   # ---------------------------------------------------------------- Requirements: editing
   - id: REQ-18
     type: requirement
+    status: approved
     path: ~/functional/editing
     title: Form made from the workflow
     kind: functional
@@ -218,6 +220,7 @@ items:
 
   - id: REQ-19
     type: requirement
+    status: approved
     path: ~/non-functional/editing
     title: Markdown preview
     kind: usability
@@ -226,6 +229,7 @@ items:
 
   - id: REQ-20
     type: requirement
+    status: approved
     path: ~/non-functional/editing
     title: Refused values explained at the field
     kind: usability
@@ -235,6 +239,7 @@ items:
 
   - id: REQ-21
     type: requirement
+    status: approved
     path: ~/non-functional/editing
     title: Form says what saving causes
     kind: usability
@@ -243,6 +248,7 @@ items:
 
   - id: REQ-22
     type: requirement
+    status: approved
     path: ~/functional/editing
     title: Changes made elsewhere are not overwritten silently
     kind: functional
@@ -252,6 +258,7 @@ items:
 
   - id: REQ-23
     type: requirement
+    status: approved
     path: ~/non-functional/editing
     title: Typed text is not lost by accident
     kind: usability
@@ -260,6 +267,7 @@ items:
 
   - id: REQ-24
     type: requirement
+    status: approved
     path: ~/functional/editing
     title: Create an item from the one it belongs to
     kind: functional
@@ -269,6 +277,7 @@ items:
 
   - id: REQ-25
     type: requirement
+    status: approved
     path: ~/functional/editing
     title: Add and remove links
     kind: functional
@@ -277,6 +286,7 @@ items:
 
   - id: REQ-26
     type: requirement
+    status: approved
     path: ~/non-functional/editing
     title: Long texts
     kind: constraint
@@ -286,6 +296,7 @@ items:
 
   - id: REQ-41
     type: requirement
+    status: approved
     path: ~/non-functional/editing
     title: Write beside a live preview
     kind: usability
@@ -489,9 +500,11 @@ items:
 
   - id: SCR-6
     type: screen
+    status: built
     path: ~/screens
     title: Item form
     purpose: Create or edit an item. It takes the place of the details panel, so the view beside it can still be used. For a document it takes the whole page, with a live preview.
+    implementation: src/Wreq.Web/Components/Pages/ItemForm.razor
 
   - id: SCR-7
     type: screen
@@ -872,6 +885,7 @@ items:
   # ---------------------------------------------------------------- Acceptance criteria: editing
   - id: AC-25
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/editing
     title: Form fits the item type
     given: An item type with a required string, a Markdown, an enum and a whole number field with minimum 0
@@ -880,6 +894,7 @@ items:
 
   - id: AC-26
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/editing
     title: New item starts with the filters
     given: A list that is limited to a path and to acceptance criteria
@@ -888,6 +903,7 @@ items:
 
   - id: AC-27
     type: acceptanceCriterion
+    status: approved
     path: ~/non-functional/editing
     title: Preview of a Markdown field
     given: A form with `**important**` typed in a Markdown field
@@ -896,6 +912,7 @@ items:
 
   - id: AC-28
     type: acceptanceCriterion
+    status: approved
     path: ~/non-functional/editing
     title: Wrong number explained
     given: A form with the word five typed in a whole number field
@@ -904,6 +921,7 @@ items:
 
   - id: AC-29
     type: acceptanceCriterion
+    status: approved
     path: ~/non-functional/editing
     title: Edit of an approved item announced
     given: An approved requirement at version 2 with one link to it that is not suspect
@@ -912,6 +930,7 @@ items:
 
   - id: AC-30
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/editing
     title: Same field changed twice
     given: A form with a new title, while the title and the text of the item were changed elsewhere
@@ -920,6 +939,7 @@ items:
 
   - id: AC-31
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/editing
     title: Own text saved over a change elsewhere
     given: A form that shows the typed and the stored title
@@ -928,6 +948,7 @@ items:
 
   - id: AC-32
     type: acceptanceCriterion
+    status: approved
     path: ~/non-functional/editing
     title: Question before text is dropped
     given: A form with changes that are not saved
@@ -936,6 +957,7 @@ items:
 
   - id: AC-33
     type: acceptanceCriterion
+    status: approved
     path: ~/non-functional/editing
     title: View switched while editing
     given: A form with changes that are not saved
@@ -944,6 +966,7 @@ items:
 
   - id: AC-34
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/editing
     title: Criterion added to a requirement
     given: A selected requirement
@@ -952,6 +975,7 @@ items:
 
   - id: AC-35
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/editing
     title: Existing items linked
     given: Two requirements that are not linked
@@ -960,6 +984,7 @@ items:
 
   - id: AC-36
     type: acceptanceCriterion
+    status: approved
     path: ~/functional/editing
     title: Last required link stays
     given: An acceptance criterion with one link to a requirement, in a workflow that requires it
@@ -968,6 +993,7 @@ items:
 
   - id: AC-37
     type: acceptanceCriterion
+    status: approved
     path: ~/non-functional/editing
     title: Long document saved
     given: A form for a document with a text of 900 KB
@@ -976,6 +1002,7 @@ items:
 
   - id: AC-54
     type: acceptanceCriterion
+    status: approved
     path: ~/non-functional/editing
     title: Preview follows the typing
     given: A document that is being edited in the wide form
@@ -984,6 +1011,7 @@ items:
 
   - id: AC-55
     type: acceptanceCriterion
+    status: approved
     path: ~/non-functional/editing
     title: Form made wide and narrow again
     given: A requirement that is being edited beside the map, with a new title typed
